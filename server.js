@@ -111,34 +111,12 @@ app.all('/yemot', (req, res) => {
 
         // משמיעים צליל ביפ מובנה של ימות המשיח (m-1006, 0 יחידות, ללא צורך בהעלאת קבצים) וממתינים להקשה הבאה
         res.type('text/plain; charset=utf-8');
-        return res.send(`read=m-1006=k${nextStep},no,1,1,15,NO`);
+        return res.send(`read=m-1006=k${nextStep},no,1,1,15,No`);
     }
 
     // כניסה ראשונית לשלוחה: משמיעים צליל ביפ מובנה (m-1006) וממתינים להקשת ספרה אחת (1-4)
     res.type('text/plain; charset=utf-8');
-    return res.send(`read=m-1006=${expectedKey},no,1,1,15,NO`);
-});
-
-            const sorted = getSortedResponses();
-            const myEntry = sorted.find(r => r.phone === phone);
-
-            // שידור מיידי למסך המקרן
-            broadcast({
-                type: 'VOTE_RECEIVED',
-                roundId: currentRound.roundId,
-                vote: myEntry,
-                allVotes: sorted
-            });
-        }
-
-        // משמיעים קובץ קצר 001 (למשל "נקלט") וממתינים לשאלה הבאה בלי לנתק את השיחה (0 יחידות)
-        res.type('text/plain; charset=utf-8');
-        return res.send(`read=f-001=k${nextStep},no,1,1,30,No,yes,no,,1.2.3.4,10`);
-    }
-
-    // כניסה ראשונית לשלוחה: משמיעים קובץ 000 (למשל "הקישו 1 עד 4") וממתינים להקשה (0 יחידות)
-    res.type('text/plain; charset=utf-8');
-    return res.send(`read=f-000=${expectedKey},no,1,1,30,No,yes,no,,1.2.3.4,10`);
+    return res.send(`read=m-1006=${expectedKey},no,1,1,15,No`);
 });
 
 // =====================================================================
