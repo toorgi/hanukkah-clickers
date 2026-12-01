@@ -81,12 +81,12 @@ app.all('/yemot', (req, res) => {
     const pressedDigit = params[expectedKey];
 
     // אם המשתמש הקיש ספרה (1-4)
-    if (pressedDigit && ['1', '2', '3', '4'].includes(String(pressedDigit))) {
+    if (pressedDigit) {
         const nextStep = currentStep + 1;
         callCounters.set(callId, nextStep);
 
-        // אם יש שאלה פתוחה כרגע והטלפון הזה עדיין לא ענה עליה
-        if (currentRound.active && !currentRound.responses.has(phone)) {
+        // אם יש שאלה פתוחה כרגע, הספרה היא 1-4 והטלפון הזה עדיין לא ענה עליה
+        if (['1', '2', '3', '4'].includes(String(pressedDigit)) && currentRound.active && !currentRound.responses.has(phone)) {
             const now = Date.now();
             const elapsedMs = Math.max(1, now - currentRound.startTime);
 
@@ -96,6 +96,28 @@ app.all('/yemot', (req, res) => {
                 elapsedMs,
                 timestamp: now
             });
+
+            const sorted = getSortedResponses();
+            const myEntry = sorted.find(r => r.phone === phone);
+
+            // שידור מיידי למסך המקרן
+            broadcast({
+                type: 'VOTE_RECEIVED',
+                roundId: currentRound.roundId,
+                vote: myEntry,
+                allVotes: sorted
+            });
+        }
+
+        // משמיעים צליל ביפ מובנה של ימות המשיח (m-1006, 0 יחידות, ללא צורך בהעלאת קבצים) וממתינים להקשה הבאה
+        res.type('text/plain; charset=utf-8');
+        return res.send(`read=m-1006=k${nextStep},no,1,1,15,NO`);
+    }
+
+    // כניסה ראשונית לשלוחה: משמיעים צליל ביפ מובנה (m-1006) וממתינים להקשת ספרה אחת (1-4)
+    res.type('text/plain; charset=utf-8');
+    return res.send(`read=m-1006=${expectedKey},no,1,1,15,NO`);
+});
 
             const sorted = getSortedResponses();
             const myEntry = sorted.find(r => r.phone === phone);
