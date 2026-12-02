@@ -1,3 +1,9 @@
+/**
+ * שרת הקליקרים והאתר של "המרוץ לאור" - משפחת תורג'מן
+ * מגיש את קבצי המשחק מתיקיית public/ ומפעיל חיבור ימות המשיח + WebSocket בזמן אמת
+ */
+
+const path = require('path');
 const express = require('express');
 const http = require('http');
 const WebSocket = require('ws');
@@ -8,10 +14,14 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// הגשת קבצי הממשק, העיצוב, הסקריפטים והשמע ישירות מתיקיית public/
+const PUBLIC_DIR = path.join(__dirname, 'public');
+app.use(express.static(PUBLIC_DIR));
+
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
-// מצב השאלה הפעילה בזמן אמת
+// מצב הסיבוב / השאלה הפעילה בזמן אמת
 let currentRound = {
     active: false,
     roundId: null,
@@ -24,7 +34,9 @@ let currentRound = {
 // מעקב רצף הקשות לכל שיחה פעילה כדי שניתן יהיה להישאר על הקו ברצף
 const callCounters = new Map();
 
-// ניקוי מספר טלפון לפורמט אחיד (למשל 0501234567)
+/**
+ * ניקוי מספר טלפון לפורמט ישראלי אחיד (למשל 0501234567)
+ */
 function normalizePhone(raw) {
     if (!raw) return 'unknown';
     let digits = String(raw).replace(/\D/g, '');
@@ -34,25 +46,35 @@ function normalizePhone(raw) {
     return digits;
 }
 
-// שידור עדכון חי לכל המסכים (המקרן) המחוברים ב-WebSocket
+/**
+ * שידור עדכון חי לכל מסכי המקרן המחוברים ב-WebSocket
+ */
 function broadcast(payload) {
     const msg = JSON.stringify(payload);
     wss.clients.forEach((client) => {
         if (client.readyState === WebSocket.OPEN) {
-            client.send(msg);
+            try {
+                client.send(msg);
+            } catch (err) {
+                console.error('Broadcast error:', err);
+            }
         }
     });
 }
 
-// המרת רשימת התשובות למערך ממוין לפי מהירות (מי לחץ ראשון)
+/**
+ * המרת מפת התשובות למערך ממוין לפי מהירות (מי לחץ ראשון)
+ */
 function getSortedResponses() {
     return Array.from(currentRound.responses.values())
         .sort((a, b) => a.elapsedMs - b.elapsedMs)
         .map((item, idx) => ({ ...item, rank: idx + 1 }));
 }
 
-// דף בדיקה לוודא שהשרת באוויר
-app.get('/', (req, res) => {
+// =====================================================================
+// דף סטטוס לבדיקה מהירה שהשרת באוויר (/status)
+// =====================================================================
+app.get('/status', (req, res) => {
     res.send(`
         <html dir="rtl" lang="he">
         <body style="font-family: sans-serif; text-align: center; padding: 40px; background: #0f172a; color: #fef08a;">
@@ -61,7 +83,10 @@ app.get('/', (req, res) => {
                 מסכי מקרן מחוברים כרגע: <strong>${wss.clients.size}</strong><br>
                 סטטוס שאלה: <strong>${currentRound.active ? 'פתוחה להצבעה ✅' : 'ממתין לשאלה הבאה ⏳'}</strong>
             </p>
-            <p style="color: #94a3b8; font-size: 14px;">כתובת ה-API להגדרת ימות המשיח היא כתובת האתר הזו בתוספת <code>/yemot</code></p>
+            <p style="color: #94a3b8; font-size: 14px;">
+                כתובת המשחק: <a href="/" style="color:#fde047;">למסך התוכנית הראשי</a> •
+                כתובת ה-API לימות המשיח: <code>/yemot</code>
+            </p>
         </body>
         </html>
     `);
@@ -71,52 +96,61 @@ app.get('/', (req, res) => {
 // נקודת הקצה של ימות המשיח (type=api) - בעלות 0 יחידות!
 // =====================================================================
 app.all('/yemot', (req, res) => {
-    const params = { ...req.query, ...req.body };
-    const callId = params.ApiCallId || `call_${Date.now()}`;
-    const phone = normalizePhone(params.ApiPhone);
+    try {
+        const params = { ...req.query, ...req.body };
+        const callId = params.ApiCallId || `call_${Date.now()}`;
+        const phone = normalizePhone(params.ApiPhone);
 
-    // איזה מספר הקשה אנחנו מצפים לקבל כרגע בשיחה הזו
-    const currentStep = callCounters.get(callId) || 1;
-    const expectedKey = `k${currentStep}`;
-    const pressedDigit = params[expectedKey];
+        // איזה מספר הקשה אנחנו מצפים לקבל כרגע בשיחה הזו
+        const currentStep = callCounters.get(callId) || 1;
+        const expectedKey = `k${currentStep}`;
+        const pressedDigit = params[expectedKey];
 
-    // אם המשתמש הקיש ספרה (1-4)
-    if (pressedDigit) {
-        const nextStep = currentStep + 1;
-        callCounters.set(callId, nextStep);
+        // אם המשתמש הקיש ספרה
+        if (pressedDigit) {
+            const nextStep = currentStep + 1;
+            callCounters.set(callId, nextStep);
 
-        // אם יש שאלה פתוחה כרגע, הספרה היא 1-4 והטלפון הזה עדיין לא ענה עליה
-        if (['1', '2', '3', '4'].includes(String(pressedDigit)) && currentRound.active && !currentRound.responses.has(phone)) {
-            const now = Date.now();
-            const elapsedMs = Math.max(1, now - currentRound.startTime);
+            // קליטת הצבעה (1-4) אם יש סיבוב פתוח והמספר עדיין לא ענה בו
+            if (
+                ['1', '2', '3', '4'].includes(String(pressedDigit)) &&
+                currentRound.active &&
+                !currentRound.responses.has(phone)
+            ) {
+                const now = Date.now();
+                const elapsedMs = Math.max(1, now - currentRound.startTime);
 
-            currentRound.responses.set(phone, {
-                phone,
-                answer: String(pressedDigit),
-                elapsedMs,
-                timestamp: now
-            });
+                currentRound.responses.set(phone, {
+                    phone,
+                    answer: String(pressedDigit),
+                    elapsedMs,
+                    timestamp: now
+                });
 
-            const sorted = getSortedResponses();
-            const myEntry = sorted.find(r => r.phone === phone);
+                const sorted = getSortedResponses();
+                const myEntry = sorted.find((r) => r.phone === phone);
 
-            // שידור מיידי למסך המקרן
-            broadcast({
-                type: 'VOTE_RECEIVED',
-                roundId: currentRound.roundId,
-                vote: myEntry,
-                allVotes: sorted
-            });
+                broadcast({
+                    type: 'VOTE_RECEIVED',
+                    roundId: currentRound.roundId,
+                    vote: myEntry,
+                    allVotes: sorted
+                });
+            }
+
+            // צליל ביפ קצר מובנה של ימות המשיח (m-1006, 0 יחידות) והמתנה להקשה הבאה
+            res.type('text/plain; charset=utf-8');
+            return res.send(`read=m-1006=k${nextStep},no,1,1,15,No`);
         }
 
-        // משמיעים צליל ביפ מובנה של ימות המשיח (m-1006, 0 יחידות, ללא צורך בהעלאת קבצים) וממתינים להקשה הבאה
+        // כניסה ראשונית לשלוחה: משמיע ביפ מובנה (או f-000 אם הועלה קובץ פתיח לשלוחה)
         res.type('text/plain; charset=utf-8');
-        return res.send(`read=m-1006=k${nextStep},no,1,1,15,No`);
+        return res.send(`read=m-1006=${expectedKey},no,1,1,15,No`);
+    } catch (err) {
+        console.error('Yemot endpoint error:', err);
+        res.type('text/plain; charset=utf-8');
+        return res.send('read=m-1006=k1,no,1,1,15,No');
     }
-
-    // כניסה ראשונית לשלוחה: משמיעים צליל ביפ מובנה (m-1006) וממתינים להקשת ספרה אחת (1-4)
-    res.type('text/plain; charset=utf-8');
-    return res.send(`read=m-1006=${expectedKey},no,1,1,15,No`);
 });
 
 // =====================================================================
@@ -124,12 +158,16 @@ app.all('/yemot', (req, res) => {
 // =====================================================================
 wss.on('connection', (ws) => {
     // שליחת המצב הנוכחי ברגע שהמקרן מתחבר
-    ws.send(JSON.stringify({
-        type: 'SYNC_STATE',
-        active: currentRound.active,
-        roundId: currentRound.roundId,
-        allVotes: getSortedResponses()
-    }));
+    try {
+        ws.send(JSON.stringify({
+            type: 'SYNC_STATE',
+            active: currentRound.active,
+            roundId: currentRound.roundId,
+            allVotes: getSortedResponses()
+        }));
+    } catch (err) {
+        console.error('Sync send error:', err);
+    }
 
     ws.on('message', (rawMsg) => {
         try {
@@ -160,7 +198,7 @@ wss.on('connection', (ws) => {
                 });
             }
 
-            // אפשרות לבדיקת סימולציה ישירות מהמקרן לפני הערב
+            // הדמיית הצבעה לבדיקת המערכת מהמקרן לפני הערב
             if (data.type === 'SIMULATE_VOTE' && currentRound.active) {
                 const phone = normalizePhone(data.phone);
                 if (!currentRound.responses.has(phone)) {
@@ -175,7 +213,7 @@ wss.on('connection', (ws) => {
                     broadcast({
                         type: 'VOTE_RECEIVED',
                         roundId: currentRound.roundId,
-                        vote: sorted.find(r => r.phone === phone),
+                        vote: sorted.find((r) => r.phone === phone),
                         allVotes: sorted
                     });
                 }
