@@ -1,17 +1,15 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 3)
-   מנוע קליקרים, לובי חי, וידאו דו-כיווני WebRTC, בועות משפריצות ועצירה: public/js/clickers.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – קובץ מתוקן ונקי)
+   מנוע קליקרים, תזמון חכם לטקסט ארוך, תור קריינות, עקיצות AI ובועות שפריץ: public/js/clickers.js
    חושף את האובייקט הגלובלי: window.ClickerHub
 
    כולל:
-   1. מעקב חי בזמן אמת למסך הלובי ("מי כבר מחובר?") + שיוך מהיר למספרים חדשים
-   2. מנוע וידאו ושמע דו-כיווני מובנה (WebRTC) מול האחים בחו"ל (/play):
-      חלונית PiP מרחפת + כפתור "🎤 דבר עם חו״ל" (מגדיל מסך ועוצר זמנית מוזיקה)
-   3. בועות הצבעה "משפריצות" (Pop-Splash) ל-2.0 שניות ב-10 עוגני שוליים בטוחים
-      עם 8 חלקיקי שפריץ – בלי להסתיר אף מילה מהשאלה או התשובות!
-   4. הקפאת תוכנית גלובלית (P / ⏸️ עצור תוכנית) שמקפיאה גם את הנפשת 4 התשובות
-      ומסנכרנת SHOW_PAUSED לשרת, תוך שמירה על הווידאו פתוח!
-   5. באזזר פתוח לכל מקש (0–9), אפס קטיעות ל-33 קובצי המנחה, QR ושחזור נקי
+   1. תזמון דינמי חכם לשאלות ולתשובות ארוכות (computeQuestionTimings) + סנכרון חו"ל
+   2. תור קריינות חכם (Voice Queue): תגובת מנחה ← שם הבית המהיר ← עקיצת AI + באנר
+      והפעלת מעבר אוטומטי רק לאחר סיום מלא של הקריינות (אפס קטיעות!)
+   3. בועות הצבעה "משפריצות" באקראיות ב-16 אזורי שוליים בטוחים (בלי לחזור על מקום)
+      עם 14 חלקיקי שפריץ וכוכבים, טבעת הדף כפולה וטקסט מהירות חי – בלי להסתיר טקסט!
+   4. מעקב חי ללובי ("מי כבר מחובר?"), וידאו דו-כיווני WebRTC, הקפאה גלובלית ובאזזר 0–9
    ============================================================================ */
 
 (function () {
@@ -29,8 +27,9 @@
         ]
     };
 
-    // 8 זוויות התפוצצות לחלקיקי השפריץ סביב כל בועת הצבעה
-    const SPLASH_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+    // 14 זוויות התפוצצות לחלקיקי השפריץ והכוכבים סביב כל בועת הצבעה חיה
+    const SPLASH_PARTICLE_COUNT = 14;
+    const SPLASH_ZONE_COUNT = 16;
 
     // =========================================================================
     // 1. מצב פנימי של הקליקרים, הלובי, הבועות והווידאו
@@ -50,12 +49,14 @@
         roundId: null,
         currentQuestion: null,
         currentMeta: {},
+        currentTimings: null,
         answerStartTime: 0,
         lastTickAt: 0,
         phaseRemainingMs: 0,
         phaseTotalMs: 0,
         lastTickSecond: -1,
         urgentTriggered: false,
+        urgentVoiceTriggered: false,
         allLockedPending: false,
         revealedOptionsSet: new Set(),
 
@@ -72,9 +73,10 @@
         preRevealHouseBackup: null,
         preRevealFastestBackup: null,
 
-        // זמני תפוסה של 10 עוגני השוליים לבועות המשפריצות
-        slotBusyUntil: new Array(10).fill(0),
-        lastUsedSlot: -1,
+        // זמני תפוסה של 16 אזורי השוליים הבטוחים + היסטוריית מיקום לכל בית (לא חוזר לאותו מקום!)
+        zoneBusyUntil: new Array(SPLASH_ZONE_COUNT).fill(0),
+        lastZoneByHouse: {},
+        lastUsedZone: -1,
 
         // טיימרים
         stopwatchTimer: null,
@@ -82,8 +84,9 @@
         autoAdvanceSec: 0,
         goldenAlertTimer: null,
         allLockedTimer: null,
+        roastBannerTimer: null,
 
-        // מנוע הווידאו והשמע הדו-כיווני (WebRTC) מול האחים בחו"ל
+        // מצב שיחת וידאו ושמע דו-כיוונית מובנית מול חו"ל (WebRTC)
         video: {
             pipOpen: false,
             expanded: false,
@@ -204,53 +207,122 @@
     }
 
     // =========================================================================
-    // 3. בועות הצבעה "משפריצות" ל-2.0 שנ׳ ב-10 עוגני שוליים (בלי להסתיר טקסט!)
+    // 2B. באנר עקיצת AI הומוריסטית חיה (#aiRoastBanner)
     // =========================================================================
-    function pickFreeSplashSlot(houseId) {
-        const now = Date.now();
-        // מנסים קודם את העוגן הייעודי של הבית (1..10 -> 0..9) כדי שכל בית יקפוץ במקום שונה!
-        const preferred = Math.abs((Number(houseId) || 1) - 1) % 10;
-        if (state.slotBusyUntil[preferred] <= now) {
-            state.slotBusyUntil[preferred] = now + 2050;
-            state.lastUsedSlot = preferred;
-            return preferred;
+    function showAiRoastBanner(roastInfo, autoHideMs = 0) {
+        if (!roastInfo) return;
+        const banner = document.getElementById('aiRoastBanner');
+        const iconEl = document.getElementById('aiRoastIcon');
+        const titleEl = document.getElementById('aiRoastTitle');
+        const textEl = document.getElementById('aiRoastText');
+        if (!banner) return;
+
+        if (state.roastBannerTimer) {
+            clearTimeout(state.roastBannerTimer);
+            state.roastBannerTimer = null;
         }
 
-        // אחרת בוחרים עוגן פנוי אחר במפוזר
-        for (let step = 1; step < 10; step++) {
-            const candidate = (preferred + step * 3) % 10;
-            if (state.slotBusyUntil[candidate] <= now) {
-                state.slotBusyUntil[candidate] = now + 2050;
-                state.lastUsedSlot = candidate;
-                return candidate;
+        if (iconEl) iconEl.textContent = `${roastInfo.houseIcon || '😈'}🎙️`;
+        if (titleEl) titleEl.textContent = `😈 עקיצת המנחה לבית ${roastInfo.houseShortName || roastInfo.houseName || ''} • בצחוק!`;
+        if (textEl) textEl.textContent = roastInfo.text || '';
+
+        banner.classList.remove('hidden');
+
+        const audio = getAudio();
+        if (audio) audio.playSfx('roast');
+
+        if (autoHideMs > 0) {
+            state.roastBannerTimer = setTimeout(() => {
+                hideAiRoastBanner();
+            }, autoHideMs);
+        }
+    }
+
+    function hideAiRoastBanner() {
+        if (state.roastBannerTimer) {
+            clearTimeout(state.roastBannerTimer);
+            state.roastBannerTimer = null;
+        }
+        const banner = document.getElementById('aiRoastBanner');
+        if (banner) {
+            banner.classList.add('hidden');
+        }
+    }
+
+    // =========================================================================
+    // 3. בועות הצבעה "משפריצות" באקראיות ל-2.0 שנ׳ ב-16 אזורי שוליים בטוחים (v3.5)
+    // =========================================================================
+    function pickRandomSafeSplashZone(houseId) {
+        const now = Date.now();
+        const prevHouseZone = state.lastZoneByHouse[houseId];
+
+        // מעדיפים אזור פנוי שאינו האזור האחרון של הבית וגם אינו האזור האחרון במסך
+        let candidates = [];
+        for (let z = 0; z < SPLASH_ZONE_COUNT; z++) {
+            if (state.zoneBusyUntil[z] <= now && z !== prevHouseZone && z !== state.lastUsedZone) {
+                candidates.push(z);
             }
         }
 
-        // אם כל 10 העוגנים תפוסים בדיוק באותה שנייה – מחליפים את הישן ביותר
-        let oldestIdx = 0;
-        for (let i = 1; i < 10; i++) {
-            if (state.slotBusyUntil[i] < state.slotBusyUntil[oldestIdx]) oldestIdx = i;
+        // אם כמעט הכול תפוס – מרשים כל אזור פנוי השונה מהקודם של הבית
+        if (candidates.length === 0) {
+            for (let z = 0; z < SPLASH_ZONE_COUNT; z++) {
+                if (state.zoneBusyUntil[z] <= now && z !== prevHouseZone) {
+                    candidates.push(z);
+                }
+            }
         }
-        state.slotBusyUntil[oldestIdx] = now + 2050;
-        state.lastUsedSlot = oldestIdx;
-        return oldestIdx;
+
+        // גיבוי אם כל 16 האזורים תפוסים בדיוק באותה אלפית שנייה – מחליפים את הוותיק ביותר
+        let chosen = 0;
+        if (candidates.length > 0) {
+            chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        } else {
+            let oldestIdx = 0;
+            for (let z = 1; z < SPLASH_ZONE_COUNT; z++) {
+                if (state.zoneBusyUntil[z] < state.zoneBusyUntil[oldestIdx]) oldestIdx = z;
+            }
+            chosen = oldestIdx;
+        }
+
+        state.zoneBusyUntil[chosen] = now + 2100;
+        state.lastZoneByHouse[houseId] = chosen;
+        state.lastUsedZone = chosen;
+        return chosen;
     }
 
     function spawnVoteBubble(voteEntry) {
         const layer = document.getElementById('splashBubblesLayer');
         if (!layer || !voteEntry) return;
 
-        const slotIdx = pickFreeSplashSlot(voteEntry.houseId);
+        const zoneIdx = pickRandomSafeSplashZone(voteEntry.houseId);
         const houseColor = voteEntry.houseColor || '#fbbf24';
-        const rotDeg = ((slotIdx % 2 === 0 ? -1 : 1) * (1.8 + Math.random() * 2.4)).toFixed(1);
 
-        const particlesHtml = SPLASH_ANGLES.map((deg, idx) => {
-            const rad = (deg * Math.PI) / 180;
-            const dist = 46 + (idx % 2) * 20;
+        // סטייה אקראית קלה ונטייה חיה כדי שכל בועה תיראה ייחודית ותוססת
+        const jitterX = Math.round((Math.random() - 0.5) * 16);
+        const jitterY = Math.round((Math.random() - 0.5) * 18);
+        const rotDeg = ((Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 5.2)).toFixed(1);
+
+        // טקסט מהירות דינמי לפי זמן התגובה
+        const ms = Number(voteEntry.elapsedMs || 0);
+        const speedTag = ms > 0 && ms < 2000
+            ? '⚡ טיל בליסטי!'
+            : ms > 0 && ms < 4500
+                ? '🔥 נעל מהר!'
+                : '🔒 ננעל!';
+
+        const palette = [houseColor, '#fef08a', '#38bdf8', '#ffffff', '#f472b6'];
+        const particlesHtml = Array.from({ length: SPLASH_PARTICLE_COUNT }, (_, idx) => {
+            const baseAngle = (360 / SPLASH_PARTICLE_COUNT) * idx + (Math.random() - 0.5) * 18;
+            const rad = (baseAngle * Math.PI) / 180;
+            const dist = 48 + Math.round(Math.random() * 40);
             const dx = Math.round(Math.cos(rad) * dist);
             const dy = Math.round(Math.sin(rad) * dist);
-            const pColor = idx % 2 === 0 ? houseColor : '#fef08a';
-            return `<span class="splash-particle" style="--dx:${dx}px; --dy:${dy}px; --p-color:${pColor};"></span>`;
+            const isStar = idx % 3 === 0;
+            const pSize = 6 + Math.round(Math.random() * 6);
+            const pDur = (0.65 + Math.random() * 0.35).toFixed(2);
+            const pColor = palette[idx % palette.length];
+            return `<span class="splash-particle ${isStar ? 'splash-star' : ''}" style="--dx:${dx}px; --dy:${dy}px; --p-color:${pColor}; --p-size:${pSize}px; --p-dur:${pDur}s;"></span>`;
         }).join('');
 
         const overseasTag = voteEntry.source === 'web'
@@ -258,10 +330,13 @@
             : '';
 
         const anchor = document.createElement('div');
-        anchor.className = `splash-anchor splash-slot-${slotIdx}`;
+        anchor.className = `splash-anchor splash-zone-${zoneIdx}`;
+        anchor.style.setProperty('--jx', `${jitterX}px`);
+        anchor.style.setProperty('--jy', `${jitterY}px`);
         anchor.innerHTML = `
-            <div class="splash-bubble-card" style="--splash-color:${houseColor}; --splash-glow:${houseColor}88; --splash-rot:${rotDeg}deg;">
+            <div class="splash-bubble-card" style="--splash-color:${houseColor}; --splash-glow:${houseColor}99; --splash-rot:${rotDeg}deg;">
                 <span class="splash-ring"></span>
+                <span class="splash-ring-outer"></span>
                 ${particlesHtml}
                 <div class="relative z-10 flex items-center justify-between gap-1.5">
                     <div class="flex items-center gap-1.5 min-w-0">
@@ -269,12 +344,12 @@
                         <div class="min-w-0 leading-tight">
                             <div class="font-display font-black text-xs sm:text-sm text-white truncate">${escapeHtml(voteEntry.houseShortName)}</div>
                             <div class="flex items-center gap-1 text-[10px] font-black text-emerald-300">
-                                <span>נעל! ⚡</span>
+                                <span>${speedTag}</span>
                                 ${overseasTag}
                             </div>
                         </div>
                     </div>
-                    <span class="px-1.5 py-0.5 rounded-lg bg-black/70 border border-amber-300/55 font-display font-black text-[11px] text-yellow-200 shrink-0">
+                    <span class="px-1.5 py-0.5 rounded-lg bg-black/75 border border-amber-300/60 font-display font-black text-[11px] text-yellow-200 shrink-0">
                         ${escapeHtml(voteEntry.elapsedSec)}s
                     </span>
                 </div>
@@ -283,12 +358,12 @@
 
         layer.appendChild(anchor);
 
-        // נעלם ומוסר מה-DOM בדיוק אחרי 2.0 שניות!
+        // נעלם ומוסר מה-DOM מיד בתום האנימציה (2.05 שניות)
         setTimeout(() => {
             if (anchor.parentNode) {
                 anchor.parentNode.removeChild(anchor);
             }
-        }, 2050);
+        }, 2100);
     }
 
     function appendCheerNotice(html, extraClass = '', durationMs = 4500) {
@@ -340,7 +415,7 @@
     function clearVoteBubbles() {
         const layer = document.getElementById('splashBubblesLayer');
         if (layer) layer.innerHTML = '';
-        state.slotBusyUntil.fill(0);
+        state.zoneBusyUntil.fill(0);
     }
 
     // =========================================================================
@@ -1275,6 +1350,7 @@
         const data = getData();
         const totalHouses = data ? data.getHouses().length : 10;
         if (state.votes.size >= totalHouses) {
+            const lockedRoundId = state.roundId;
             state.allLockedPending = true;
             stopCountdownTimerOnly();
             if (audio) {
@@ -1283,20 +1359,21 @@
             }
             updateStopwatchVisual(0, 1, 'stopwatch-phase-done', '🔥 כולם נעלו!', 'חושפים!');
 
+            // הגנת roundId למניעת חשיפה בטעות של השאלה הבאה אם המנחה דילג באמצע ההקלטה
+            const revealIfStillSameRound = () => {
+                if (state.roundId !== lockedRoundId || state.phase !== 'answering') return;
+                state.allLockedPending = false;
+                closeAndReveal();
+            };
+
             if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled() && !audio.isMasterMuted()) {
                 audio.playHost('host_all_locked', {
                     interrupt: true,
                     maxDurationMs: 12000,
-                    onEnd: () => {
-                        state.allLockedPending = false;
-                        closeAndReveal();
-                    }
+                    onEnd: revealIfStillSameRound
                 });
             } else {
-                state.allLockedTimer = setTimeout(() => {
-                    state.allLockedPending = false;
-                    closeAndReveal();
-                }, 450);
+                state.allLockedTimer = setTimeout(revealIfStillSameRound, 450);
             }
         }
     }
@@ -1340,9 +1417,15 @@
         }
 
         hideGoldenAlertOverlay();
+        hideAiRoastBanner();
 
         const audio = getAudio();
-        if (audio) audio.stopThinkingPulse();
+        if (audio) {
+            audio.stopThinkingPulse();
+            if (typeof audio.clearVoiceQueue === 'function') {
+                audio.clearVoiceQueue(false);
+            }
+        }
 
         state.lastTickSecond = -1;
         state.paused = false;
@@ -1426,8 +1509,13 @@
     function checkStaggerRevealByElapsed(elapsedMs) {
         const data = getData();
         const audio = getAudio();
-        const stepMs = data && typeof data.getAnimStepMs === 'function' ? data.getAnimStepMs() : 600;
-        const startDelayMs = 450;
+        const baseStepMs = data && typeof data.getAnimStepMs === 'function' ? data.getAnimStepMs() : 600;
+        const startDelayMs = 420;
+
+        // מוודא שכל 4 האפשרויות תמיד יעלו וישאירו לפחות 3.5 שניות קריאה נקיות לפני פתיחת השעון
+        const totalReadMs = state.phaseTotalMs || 8000;
+        const maxSafeStepMs = Math.max(220, Math.floor((totalReadMs - 3500 - startDelayMs) / 3));
+        const stepMs = Math.min(baseStepMs, maxSafeStepMs);
 
         ['1', '2', '3', '4'].forEach((digit, idx) => {
             if (state.revealedOptionsSet.has(digit)) return;
@@ -1443,7 +1531,7 @@
         });
     }
 
-    function triggerReadingHostCue() {
+    function triggerReadingHostCue(readDelaySec) {
         const audio = getAudio();
         if (!audio || !audio.isHostVoiceEnabled || !audio.isHostVoiceEnabled()) return;
 
@@ -1463,9 +1551,10 @@
             audio.playHost('host_s6_cert', { interrupt: idx !== 0 });
             return;
         }
-        if (idx === 0) {
+        // מונע קטיעה של host_question_intro (15 שנ׳) בשאלות קצרות – משמיע רק בשאלות ארוכות או הקלטה קצרה!
+        if (idx === 0 && readDelaySec >= 13) {
             audio.playHost('host_question_intro', { interrupt: false });
-        } else if (idx % 3 === 0) {
+        } else if (idx > 0 && idx % 3 === 0 && readDelaySec >= 6) {
             audio.playHost('host_options_reveal', { interrupt: false });
         }
     }
@@ -1474,14 +1563,27 @@
         stopAllTimers();
         clearVoteBubbles();
 
+        const data = getData();
         state.currentQuestion = questionObj;
         state.currentMeta = Object.assign({}, meta || {});
+        state.currentTimings = data && typeof data.computeQuestionTimings === 'function'
+            ? data.computeQuestionTimings(questionObj)
+            : {
+                readSec: Number((data && data.getSettings().readDelaySec) ?? 8),
+                answerSec: Number((data && data.getSettings().answerDurationSec) ?? 10),
+                addedReadSec: 0,
+                addedAnswerSec: 0,
+                isLongQuestion: false,
+                extraTimeLabel: ''
+            };
+
         state.votes.clear();
         state.lastRevealSummary = null;
         state.buzzerWinner = null;
         state.preRevealHouseBackup = null;
         state.preRevealFastestBackup = null;
         state.urgentTriggered = false;
+        state.urgentVoiceTriggered = false;
         state.paused = false;
         state.revealedOptionsSet.clear();
         state.roundId = `q_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
@@ -1523,8 +1625,14 @@
         }
 
         let advanced = false;
+        const alertRoundId = state.roundId;
         const finishAlert = () => {
-            if (advanced || state.phase !== 'golden_alert') return;
+            if (advanced || state.phase !== 'golden_alert' || state.roundId !== alertRoundId) return;
+            if (isTimerPaused()) {
+                // ממתין להפשרה כדי שהשאלה לא תעלה מאחורי הקלעים בזמן עצירת תוכנית (P)
+                state.goldenAlertTimer = setTimeout(finishAlert, 350);
+                return;
+            }
             advanced = true;
             if (state.goldenAlertTimer) {
                 clearTimeout(state.goldenAlertTimer);
@@ -1553,23 +1661,32 @@
 
         const data = getData();
         const settings = data ? data.getSettings() : { readDelaySec: 8, answerDurationSec: 10 };
-        const readDelaySec = Math.max(0, Math.min(15, Number(settings.readDelaySec ?? 8)));
+        const timings = state.currentTimings || {
+            readSec: Math.max(0, Math.min(15, Number(settings.readDelaySec ?? 8))),
+            answerSec: Math.max(3, Number(settings.answerDurationSec ?? 10)),
+            extraTimeLabel: ''
+        };
+        const readDelaySec = timings.readSec;
+        const answerDurationSec = timings.answerSec;
         const q = state.currentQuestion;
         const meta = state.currentMeta || {};
+        const stageTheme = meta.stageId ? `candle-theme-${meta.stageId}` : '';
 
         sendWs({
             type: 'START_READING',
             roundId: state.roundId,
             stageId: meta.stageId || null,
             stageTitle: meta.stageTitle || '',
+            stageTheme,
             questionTag: q.tag || '',
             questionTitle: q.title || '',
             questionText: q.question || q.title || '',
             options: Array.isArray(q.options) ? q.options : [],
             isGolden: Boolean(q.isGolden),
             isPoll: Boolean(q.isPoll),
-            durationSec: Number(settings.answerDurationSec ?? 10),
-            readDelaySec
+            durationSec: answerDurationSec,
+            readDelaySec,
+            extraTimeLabel: timings.extraTimeLabel || ''
         });
 
         const audio = getAudio();
@@ -1592,9 +1709,10 @@
 
         setStudioMood(q.isGolden ? 'golden' : 'reading');
         notifyPhaseChange();
-        triggerReadingHostCue();
+        triggerReadingHostCue(readDelaySec);
 
-        updateStopwatchVisual(readDelaySec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', 'היכונו...');
+        const readSubLabel = timings.addedReadSec > 0 ? `+${timings.addedReadSec} שנ׳ קריאה` : 'היכונו...';
+        updateStopwatchVisual(readDelaySec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', readSubLabel);
 
         state.stopwatchTimer = setInterval(() => {
             if (isTimerPaused()) {
@@ -1610,7 +1728,7 @@
             checkStaggerRevealByElapsed(elapsedMs);
 
             const remainingSec = state.phaseRemainingMs / 1000;
-            updateStopwatchVisual(remainingSec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', 'היכונו...');
+            updateStopwatchVisual(remainingSec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', readSubLabel);
 
             if (state.phaseRemainingMs <= 0) {
                 stopCountdownTimerOnly();
@@ -1648,13 +1766,19 @@
 
         const data = getData();
         const settings = data ? data.getSettings() : { answerDurationSec: 10 };
-        const answerDurationSec = Math.max(3, Number(settings.answerDurationSec ?? 10));
+        const timings = state.currentTimings || {
+            answerSec: Math.max(3, Number(settings.answerDurationSec ?? 10)),
+            extraTimeLabel: ''
+        };
+        const answerDurationSec = Math.max(3, Number(timings.answerSec ?? settings.answerDurationSec ?? 10));
         const q = state.currentQuestion;
         const meta = state.currentMeta || {};
+        const stageTheme = meta.stageId ? `candle-theme-${meta.stageId}` : '';
 
         state.phase = 'answering';
         state.paused = false;
         state.urgentTriggered = false;
+        state.urgentVoiceTriggered = false;
         state.allLockedPending = false;
         state.answerStartTime = Date.now();
         state.phaseTotalMs = answerDurationSec * 1000;
@@ -1669,7 +1793,9 @@
             type: 'START_ROUND',
             mode: 'quiz',
             roundId: state.roundId,
+            stageId: meta.stageId || null,
             stageTitle: meta.stageTitle || '',
+            stageTheme,
             questionTag: q.tag || '',
             questionTitle: q.title || '',
             questionText: q.question || q.title || '',
@@ -1677,6 +1803,7 @@
             isGolden: Boolean(q.isGolden),
             isPoll: Boolean(q.isPoll),
             durationSec: answerDurationSec,
+            extraTimeLabel: timings.extraTimeLabel || '',
             correctAnswer: q.correct || null
         });
 
@@ -1688,6 +1815,9 @@
         }
 
         updateStopwatchVisual(answerDurationSec, answerDurationSec, 'stopwatch-phase-answer', '📞 הצביעו עכשיו!', 'שניות');
+
+        // הקדמת קריאת 3 השניות האחרונות (~6.1 שנ׳) ל-6 שנ׳ (ב-9+ שנ׳), ל-3 שנ׳ (ב-6–8 שנ׳), ודילוג בשאלות קצרות מ-6 שנ׳
+        const urgentVoiceSec = answerDurationSec >= 9 ? 6 : answerDurationSec >= 6 ? 3 : 0;
 
         state.stopwatchTimer = setInterval(() => {
             if (isTimerPaused()) {
@@ -1707,15 +1837,20 @@
 
             updateStopwatchVisual(remainingSec, answerDurationSec, phaseClass, label, 'שניות');
 
-            // מתחיל את קריאת 3 השניות האחרונות בשנייה 4 (אם משך השאלה >= 6) כדי שתנחת בול בזמן!
-            const urgentVoiceTrigger = answerDurationSec >= 6 ? wholeSec <= 4 && wholeSec > 0 : isUrgent;
-            if (urgentVoiceTrigger && !state.urgentTriggered) {
+            if (urgentVoiceSec > 0 && wholeSec <= urgentVoiceSec && wholeSec > 0 && !state.urgentVoiceTriggered) {
+                state.urgentVoiceTriggered = true;
+                const sfx = getAudio();
+                if (sfx) {
+                    sfx.playHost('host_urgent_3sec', { interrupt: true });
+                }
+            }
+
+            if (isUrgent && !state.urgentTriggered) {
                 state.urgentTriggered = true;
                 setStudioMood('urgent');
                 const sfx = getAudio();
                 if (sfx) {
                     sfx.setThinkingUrgent(true);
-                    sfx.playHost('host_urgent_3sec', { interrupt: true });
                 }
             }
 
@@ -1871,6 +2006,11 @@
         };
         state.lastRevealSummary = summary;
 
+        // עדכון מונה הרצפים עבור אלגוריתם עקיצות ה-AI החכם (v3.5)
+        if (data && typeof data.recordQuestionOutcomes === 'function') {
+            data.recordQuestionOutcomes(summary);
+        }
+
         sendWs({
             type: 'REVEAL_RESULT',
             houses: data ? data.getHouses() : [],
@@ -1890,22 +2030,6 @@
             }
         });
 
-        const audio = getAudio();
-        if (audio) {
-            if (isPoll) {
-                audio.playSfx('victory');
-                audio.burstConfetti(95);
-                audio.playHost('host_poll_done', { interrupt: true });
-            } else if (winners.length > 0) {
-                audio.playSfx('victory');
-                audio.burstConfetti(winners.length >= 3 ? 125 : 85);
-                audio.playHostRandom(['host_reveal_winner_1', 'host_reveal_winner_2'], { interrupt: true });
-            } else {
-                audio.playSfx('wrong');
-                audio.playHost('host_reveal_nobody', { interrupt: true });
-            }
-        }
-
         const app = getApp();
         if (app && typeof app.renderScoreboard === 'function') {
             app.renderScoreboard(scoreDeltas);
@@ -1915,12 +2039,78 @@
             state.callbacks.onReveal(summary);
         }
 
-        const settings = data ? data.getSettings() : { autoFlow: true, revealDurationSec: 6 };
-        if (settings.autoFlow && typeof state.callbacks.onAutoAdvance === 'function') {
-            const revealSec = Math.max(2, Number(settings.revealDurationSec ?? 6));
-            startAutoAdvance(revealSec, state.callbacks.onAutoAdvance);
+        const settings = data ? data.getSettings() : { autoFlow: true, revealDurationSec: 4 };
+        const revealedRoundId = state.roundId;
+
+        const beginPostVoiceAutoAdvance = () => {
+            if (state.phase !== 'revealed' || state.roundId !== revealedRoundId) return;
+            if (settings.autoFlow && typeof state.callbacks.onAutoAdvance === 'function') {
+                const revealSec = Math.max(2, Number(settings.revealDurationSec ?? 4));
+                startAutoAdvance(revealSec, state.callbacks.onAutoAdvance);
+            } else {
+                updateAutoAdvanceBadge('');
+            }
+        };
+
+        const audio = getAudio();
+        if (audio) {
+            const voiceQueue = [];
+
+            if (isPoll) {
+                audio.playSfx('victory');
+                audio.burstConfetti(95);
+                voiceQueue.push({ folder: 'host', key: 'host_poll_done', gapMs: 200 });
+            } else if (winners.length > 0) {
+                audio.playSfx('victory');
+                audio.burstConfetti(winners.length >= 3 ? 125 : 85);
+                const hostKey = typeof audio.pickRandomHostKey === 'function'
+                    ? audio.pickRandomHostKey(['host_reveal_winner_1', 'host_reveal_winner_2'])
+                    : 'host_reveal_winner_1';
+                voiceQueue.push({ folder: 'host', key: hostKey, gapMs: 220 });
+
+                // הכרזת שם הבית המהיר ביותר (h{id}_fast.mp3) מיד אחרי תגובת המנחה!
+                if (settings.houseVoicesEnabled !== false && winners[0] && winners[0].houseId) {
+                    voiceQueue.push({
+                        folder: 'houses',
+                        key: `h${winners[0].houseId}_fast`,
+                        gapMs: 260
+                    });
+                }
+            } else {
+                audio.playSfx('wrong');
+                voiceQueue.push({ folder: 'host', key: 'host_reveal_nobody', gapMs: 240 });
+            }
+
+            // בדיקה חכמה האם לזרוק עכשיו עקיצת AI מצחיקה לבית שפספס/נתקע (פעם ב-3+ שאלות)
+            const roastCandidate = (!isPoll && data && typeof data.pickRoastCandidate === 'function')
+                ? data.pickRoastCandidate(summary)
+                : null;
+
+            if (roastCandidate) {
+                data.markHouseRoasted(roastCandidate.houseId);
+                voiceQueue.push({
+                    folder: 'houses',
+                    key: `h${roastCandidate.houseId}_roast`,
+                    visualFallbackMs: 4200,
+                    gapMs: 240,
+                    onStart: () => showAiRoastBanner(roastCandidate),
+                    onEnd: () => hideAiRoastBanner()
+                });
+            }
+
+            if (voiceQueue.length > 0 && typeof audio.playVoiceQueue === 'function') {
+                if (settings.autoFlow) {
+                    updateAutoAdvanceBadge('🎙️ המנחה מכריז – מיד ממשיכים...');
+                }
+                audio.playVoiceQueue(voiceQueue, {
+                    interrupt: true,
+                    onComplete: beginPostVoiceAutoAdvance
+                });
+            } else {
+                beginPostVoiceAutoAdvance();
+            }
         } else {
-            updateAutoAdvanceBadge('');
+            beginPostVoiceAutoAdvance();
         }
     }
 
@@ -2130,6 +2320,8 @@
             type: 'START_ROUND',
             mode: 'buzzer',
             roundId: state.roundId,
+            stageId: 3,
+            stageTheme: 'candle-theme-3',
             stageTitle: 'נר 3 • אבא המורה נותן ציון',
             questionTitle: (challengeObj && challengeObj.title) || 'באזזר אבא המורה',
             questionText: (challengeObj && challengeObj.prompt) || 'לחץ ראשון לתפוס!',
@@ -2148,9 +2340,15 @@
     }
 
     function stopRound(nextPhase = 'idle') {
+        const wasActive = state.phase !== 'idle' && state.phase !== 'revealed';
         stopAllTimers();
         clearVoteBubbles();
         state.phase = 'idle';
+        state.roundId = null;
+        if (wasActive) {
+            const audio = getAudio();
+            if (audio) audio.stopHostVoice(false);
+        }
         sendWs({ type: 'STOP_ROUND', nextPhase });
         notifyPhaseChange();
     }
@@ -2352,6 +2550,7 @@
         getLobbyData: () => state.lobby,
         getLastRevealSummary: () => state.lastRevealSummary,
         getBuzzerWinner: () => state.buzzerWinner,
+        getCurrentTimings: () => state.currentTimings,
         buildOverseasShareUrl,
         buildQrImageUrl,
 
@@ -2362,6 +2561,8 @@
         clearVoteBubbles,
         spawnVoteBubble,
         spawnOverseasCheerBubble,
+        showAiRoastBanner,
+        hideAiRoastBanner,
 
         getStopwatchSVGMarkup,
         startQuestionFlow,

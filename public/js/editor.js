@@ -1,12 +1,13 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 4)
-   חלונית הגדרות v3 ועורך החלפת כל סוגי השאלות: public/js/editor.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – פעימה 4)
+   חלונית הגדרות v3.5 ועורך החלפת כל סוגי השאלות: public/js/editor.js
    חושף את האובייקט הגלובלי: window.QuestionEditor
 
    כולל:
    1. השהיה אוטומטית של שעון השאלה בפתיחת החלונית וחזרה בסגירה
-   2. לשונית 1 – תזמונים (עד 15 שנ׳ קריאה), מספר טלפון ושלוחה, PIN לחו״ל,
-      מיקסר עוצמות נפרד (BGM % / Host %), קישור Google Meet גיבוי ומתגי אולפן
+   2. לשונית 1 – תזמונים (8 / 10 / 4), מספר טלפון ושלוחה, PIN לחו״ל,
+      מיקסר עוצמות נפרד (BGM % / Host %), קישור Google Meet גיבוי,
+      ו-4 מתגי v3.5: תזמון חכם לטקסט ארוך, קולות בתים, עקיצות AI וכרזת נר
    3. לשונית 2 – עורך שאלות חי (oninput לשמירה מיידית בזמן הקלדה ללא אובדן אות!)
       כולל עדכון אוטומטי של שם זוכה התעודה (recipient) בנר 6
    ============================================================================ */
@@ -137,7 +138,7 @@
     }
 
     // =========================================================================
-    // 4. לשונית 1: תזמונים, טלפון, מיקסר ווליום, PIN וגיבוי Meet
+    // 4. לשונית 1: תזמונים, טלפון, מיקסר ווליום, PIN ומתגי v3.5
     // =========================================================================
     function loadTimingsIntoForm() {
         const data = getData();
@@ -160,10 +161,14 @@
         const giantEl = document.getElementById('settingGiantWinner');
         const hostVoiceEl = document.getElementById('settingHostVoice');
         const autoBuzzerEl = document.getElementById('settingAutoBuzzer');
+        const smartTimersEl = document.getElementById('settingSmartTimers');
+        const houseVoicesEl = document.getElementById('settingHouseVoices');
+        const aiRoastsEl = document.getElementById('settingAiRoasts');
+        const stageBumperEl = document.getElementById('settingStageBumper');
 
         if (readEl) readEl.value = s.readDelaySec ?? 8;
         if (answerEl) answerEl.value = s.answerDurationSec ?? 10;
-        if (revealEl) revealEl.value = s.revealDurationSec ?? 6;
+        if (revealEl) revealEl.value = s.revealDurationSec ?? 4;
         if (phoneEl) phoneEl.value = s.phoneNumber || '077-532-9536';
         if (extEl) extEl.value = s.phoneExt || '7';
         if (animSpeedEl) animSpeedEl.value = s.animSpeed || 'normal';
@@ -182,6 +187,10 @@
         if (giantEl) giantEl.checked = s.giantWinnerEnabled !== false;
         if (hostVoiceEl) hostVoiceEl.checked = s.hostVoiceEnabled !== false;
         if (autoBuzzerEl) autoBuzzerEl.checked = s.autoBuzzer !== false;
+        if (smartTimersEl) smartTimersEl.checked = s.smartTimersEnabled !== false;
+        if (houseVoicesEl) houseVoicesEl.checked = s.houseVoicesEnabled !== false;
+        if (aiRoastsEl) aiRoastsEl.checked = s.aiRoastsEnabled !== false;
+        if (stageBumperEl) stageBumperEl.checked = s.stageBumperEnabled !== false;
     }
 
     function saveTimings() {
@@ -193,7 +202,7 @@
 
         const readVal = Math.max(0, Math.min(15, Number(document.getElementById('settingReadDelay')?.value ?? 8)));
         const answerVal = Math.max(3, Math.min(60, Number(document.getElementById('settingAnswerTime')?.value ?? 10)));
-        const revealVal = Math.max(2, Math.min(30, Number(document.getElementById('settingRevealTime')?.value ?? 6)));
+        const revealVal = Math.max(2, Math.min(30, Number(document.getElementById('settingRevealTime')?.value ?? 4)));
         const phoneVal = String(document.getElementById('settingPhoneNumber')?.value || '077-532-9536').trim() || '077-532-9536';
         const extVal = String(document.getElementById('settingPhoneExt')?.value || '7').trim() || '7';
         const animSpeedVal = document.getElementById('settingAnimSpeed')?.value || 'normal';
@@ -205,6 +214,10 @@
         const giantVal = Boolean(document.getElementById('settingGiantWinner')?.checked);
         const hostVoiceVal = Boolean(document.getElementById('settingHostVoice')?.checked);
         const autoBuzzerVal = Boolean(document.getElementById('settingAutoBuzzer')?.checked);
+        const smartTimersVal = document.getElementById('settingSmartTimers') ? Boolean(document.getElementById('settingSmartTimers').checked) : true;
+        const houseVoicesVal = document.getElementById('settingHouseVoices') ? Boolean(document.getElementById('settingHouseVoices').checked) : true;
+        const aiRoastsVal = document.getElementById('settingAiRoasts') ? Boolean(document.getElementById('settingAiRoasts').checked) : true;
+        const stageBumperVal = document.getElementById('settingStageBumper') ? Boolean(document.getElementById('settingStageBumper').checked) : true;
 
         data.saveSettings({
             readDelaySec: readVal,
@@ -220,7 +233,11 @@
             autoFlow: autoFlowVal,
             giantWinnerEnabled: giantVal,
             hostVoiceEnabled: hostVoiceVal,
-            autoBuzzer: autoBuzzerVal
+            autoBuzzer: autoBuzzerVal,
+            smartTimersEnabled: smartTimersVal,
+            houseVoicesEnabled: houseVoicesVal,
+            aiRoastsEnabled: aiRoastsVal,
+            stageBumperEnabled: stageBumperVal
         });
 
         if (audio) {
@@ -229,8 +246,9 @@
             if (typeof audio.setHostVolume === 'function') audio.setHostVolume(hostVolVal);
             audio.playSfx('click');
         }
-        if (app && typeof app.syncPhoneDisplays === 'function') {
-            app.syncPhoneDisplays();
+        if (app) {
+            if (typeof app.syncPhoneDisplays === 'function') app.syncPhoneDisplays();
+            if (typeof app.syncDrawerTogglesUI === 'function') app.syncDrawerTogglesUI();
         }
         if (clickers) {
             if (typeof clickers.syncStateToServer === 'function') clickers.syncStateToServer();
@@ -260,8 +278,11 @@
             if (typeof audio.setHostVolume === 'function') audio.setHostVolume(reset.hostVolume);
             audio.playSfx('click');
         }
-        if (app && typeof app.showToast === 'function') {
-            app.showToast('↺ ההגדרות אופסו לברירת המחדל (8 / 10 / 6 שנ׳)');
+        if (app) {
+            if (typeof app.syncDrawerTogglesUI === 'function') app.syncDrawerTogglesUI();
+            if (typeof app.showToast === 'function') {
+                app.showToast('↺ ההגדרות אופסו לברירת המחדל (8 / 10 / 4 שנ׳)');
+            }
         }
     }
 
@@ -537,7 +558,6 @@
 
         stage.items[idx][field] = value;
 
-        // עדכון אוטומטי של זוכה התעודה (recipient) בנר 6 כשמשנים תשובה נכונה!
         if (stage.type === 'certificates' && (field === 'correct' || field === 'options')) {
             const cIdx = Math.max(0, Math.min(3, parseInt(stage.items[idx].correct || '1', 10) - 1));
             const opts = Array.isArray(stage.items[idx].options) ? stage.items[idx].options : [];

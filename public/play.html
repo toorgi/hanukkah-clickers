@@ -38,10 +38,54 @@
             inset: 0;
             pointer-events: none;
             z-index: 0;
+            transition: background 0.85s ease;
             background:
                 radial-gradient(ellipse 80% 42% at 50% 0%, rgba(251, 191, 36, 0.16), transparent 65%),
                 radial-gradient(ellipse 55% 38% at 15% 88%, rgba(34, 211, 238, 0.12), transparent 68%),
                 radial-gradient(ellipse 55% 38% at 85% 88%, rgba(16, 185, 129, 0.11), transparent 68%);
+        }
+
+        /* 8 עולמות צבע יוקרתיים בסנכרון חי עם הנר הפעיל במקרן */
+        body.candle-theme-1 .studio-glow {
+            background:
+                radial-gradient(ellipse 80% 48% at 50% 0%, rgba(56, 189, 248, 0.25), transparent 66%),
+                radial-gradient(ellipse 60% 42% at 85% 90%, rgba(251, 191, 36, 0.16), transparent 68%);
+        }
+        body.candle-theme-2 .studio-glow {
+            background:
+                radial-gradient(ellipse 82% 48% at 50% 0%, rgba(192, 132, 252, 0.28), transparent 66%),
+                radial-gradient(ellipse 60% 42% at 15% 88%, rgba(244, 114, 182, 0.18), transparent 68%);
+        }
+        body.candle-theme-3 .studio-glow {
+            background:
+                radial-gradient(ellipse 82% 48% at 50% 0%, rgba(244, 63, 94, 0.28), transparent 66%),
+                radial-gradient(ellipse 60% 42% at 85% 88%, rgba(251, 146, 60, 0.2), transparent 68%);
+        }
+        body.candle-theme-4 .studio-glow {
+            background:
+                radial-gradient(ellipse 82% 48% at 50% 0%, rgba(251, 146, 60, 0.28), transparent 66%),
+                radial-gradient(ellipse 60% 42% at 15% 88%, rgba(234, 179, 8, 0.2), transparent 68%);
+        }
+        body.candle-theme-5 .studio-glow {
+            background:
+                radial-gradient(ellipse 82% 48% at 50% 0%, rgba(52, 211, 153, 0.26), transparent 66%),
+                radial-gradient(ellipse 60% 42% at 85% 88%, rgba(20, 184, 166, 0.18), transparent 68%);
+        }
+        body.candle-theme-6 .studio-glow {
+            background:
+                radial-gradient(ellipse 82% 48% at 50% 0%, rgba(253, 224, 71, 0.24), transparent 66%),
+                radial-gradient(ellipse 60% 42% at 15% 88%, rgba(99, 102, 241, 0.22), transparent 68%);
+        }
+        body.candle-theme-7 .studio-glow {
+            background:
+                radial-gradient(ellipse 82% 48% at 50% 0%, rgba(232, 121, 249, 0.28), transparent 66%),
+                radial-gradient(ellipse 60% 42% at 85% 88%, rgba(34, 211, 238, 0.2), transparent 68%);
+        }
+        body.candle-theme-8 .studio-glow,
+        body.candle-theme-podium .studio-glow {
+            background:
+                radial-gradient(ellipse 85% 52% at 50% 0%, rgba(254, 240, 138, 0.3), transparent 66%),
+                radial-gradient(ellipse 65% 45% at 50% 100%, rgba(245, 158, 11, 0.24), transparent 68%);
         }
 
         .glass-panel {
@@ -1087,6 +1131,21 @@
                 state.showPaused = Boolean(sync.showPaused || (sync.screen && sync.screen.paused));
                 state.screen = sync.screen || { phase: 'idle', paused: state.showPaused };
 
+                // סנכרון עולם הצבע של הנר הפעיל גם בטלפונים שבחו"ל
+                if (document && document.body) {
+                    const themeClasses = [
+                        'candle-theme-1', 'candle-theme-2', 'candle-theme-3', 'candle-theme-4',
+                        'candle-theme-5', 'candle-theme-6', 'candle-theme-7', 'candle-theme-8',
+                        'candle-theme-podium'
+                    ];
+                    document.body.classList.remove(...themeClasses);
+                    const targetTheme = state.screen.stageTheme ||
+                        (state.screen.phase === 'podium' ? 'candle-theme-podium' : (state.screen.stageId ? `candle-theme-${state.screen.stageId}` : ''));
+                    if (targetTheme && themeClasses.includes(targetTheme)) {
+                        document.body.classList.add(targetTheme);
+                    }
+                }
+
                 if (sync.myVote) {
                     state.myVote = sync.myVote;
                 } else if (prevRoundId !== state.roundId || state.screen.phase === 'reading' || state.screen.phase === 'idle') {
@@ -1407,6 +1466,7 @@
                                 <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-amber-200 font-black text-xs">
                                     ${escapeHtml(s.questionTag || s.stageTitle || 'שאלת קליקרים')}
                                 </span>
+                                ${s.extraTimeLabel ? `<span class="px-2 py-0.5 rounded-lg bg-sky-950/90 border border-sky-400/60 text-sky-200 font-black text-[11px]">${escapeHtml(s.extraTimeLabel)}</span>` : ''}
                             </div>
                             <span id="liveTimerText" class="font-display font-black text-sm ${state.showPaused ? 'text-amber-300' : isAnswering ? 'text-emerald-300' : 'text-sky-300'}">
                                 ${state.showPaused ? '⏸️ מושהה' : isAnswering ? `${s.durationSec || 10} שנ׳` : '⏳ קראו...'}

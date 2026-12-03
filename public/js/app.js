@@ -1,23 +1,28 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 4)
-   מנהל המשחק הראשי ומנוע קיצורי המקלדת: public/js/app.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – קובץ מתוקן ונקי)
+   מנהל המשחק הראשי, 8 עולמות הצבע, שולחן הבמאי וקיצורי מקלדת: public/js/app.js
    חושף את האובייקט הגלובלי: window.GameApp
 
    כולל:
-   1. פתיחת שידור חי למסך הלובי או ישר לחנוכייה + סנכרון טלפון בכל המסכים
-   2. כפתור ומנגנון עצור/המשך תוכנית גלובלי (P / Pause) שמקפיא שעון, שמע ושרת
-      תוך שמירה על שיחת הווידאו מול חו"ל פתוחה ופעילה!
-   3. ניהול ערכת נושא (🌑 כהה עמוק כברירת מחדל / 🎭 אולפן כחול – מקש D)
-   4. ניווט חלק בין הלובי החי, החנוכייה, הנרות, מצעד המהפכים והפודיום
+   1. תיקון פתיחת השידור: host_welcome.mp3 מתנגן במלואו מבלי להיחתך בכניסה ללובי/חנוכייה!
+   2. 8 עולמות צבע יוקרתיים במעבר חלק בין נרות 1–8 + פודיום 24K + כרזת כניסה קולנועית (מוקפאת ב-P)
+   3. מגירת "🎛️ שולחן הבמאי" (מקש B) + מתג Clean TV Mode + מתג עקיצות AI + עקיצה ידנית
+   4. כפתור ומנגנון עצור/המשך תוכנית גלובלי (P / Pause) המקפיא שעון, שמע, קיצורי התקדמות ושרת
    5. מנוע קיצורי מקלדת מלא למנחה:
-      P, M, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?/H, Esc
+      P, M, B, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?/H, Esc
    ============================================================================ */
 
 (function () {
     'use strict';
 
+    const CANDLE_THEME_CLASSES = [
+        'candle-theme-1', 'candle-theme-2', 'candle-theme-3', 'candle-theme-4',
+        'candle-theme-5', 'candle-theme-6', 'candle-theme-7', 'candle-theme-8',
+        'candle-theme-podium'
+    ];
+
     // =========================================================================
-    // 1. מצב הניווט, ההקפאה הגלובלית והתצוגה הפעילה
+    // 1. מצב הניווט, ההקפאה הגלובלית, המגירה וכרזת הנר
     // =========================================================================
     const appState = {
         currentView: 'home',   // 'lobby' | 'home' | 'stage' | 'summary' | 'podium'
@@ -26,7 +31,11 @@
         votedHouseIds: new Set(),
         toastTimer: null,
         broadcastStarted: false,
-        globalFrozen: false
+        globalFrozen: false,
+        drawerOpen: false,
+        bumperActive: false,
+        bumperTimer: null,
+        bumperOnFinish: null
     };
 
     // =========================================================================
@@ -73,8 +82,90 @@
     }
 
     // =========================================================================
-    // 3. סנכרון תצוגת טלפון וערכת נושא (🌑 כהה עמוק / 🎭 אולפן כחול)
+    // 3. עולמות הצבע ל-8 הנרות, ערכת נושא, Clean TV Mode ומגירת שולחן הבמאי (B)
     // =========================================================================
+    function applyCandleTheme(themeKey) {
+        if (!document || !document.body) return;
+        document.body.classList.remove(...CANDLE_THEME_CLASSES);
+        if (!themeKey) return;
+
+        const cls = themeKey === 'podium'
+            ? 'candle-theme-podium'
+            : `candle-theme-${Number(themeKey)}`;
+        if (CANDLE_THEME_CLASSES.includes(cls)) {
+            document.body.classList.add(cls);
+        }
+    }
+
+    function hideStageBumper(invokeCallback = false) {
+        if (appState.bumperTimer) {
+            clearTimeout(appState.bumperTimer);
+            appState.bumperTimer = null;
+        }
+        appState.bumperActive = false;
+
+        const overlay = document.getElementById('stageBumperOverlay');
+        if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        const cb = appState.bumperOnFinish;
+        appState.bumperOnFinish = null;
+        if (invokeCallback && typeof cb === 'function') {
+            cb();
+        }
+    }
+
+    function showStageBumper(stage, onDone) {
+        const data = getData();
+        const audio = getAudio();
+        const theme = data && typeof data.getStageTheme === 'function' ? data.getStageTheme(stage.id) : null;
+        const overlay = document.getElementById('stageBumperOverlay');
+
+        if (!overlay || !theme) {
+            if (typeof onDone === 'function') onDone();
+            return;
+        }
+
+        hideStageBumper(false);
+        appState.bumperActive = true;
+        appState.bumperOnFinish = onDone;
+
+        const iconEl = document.getElementById('stageBumperIcon');
+        const tagEl = document.getElementById('stageBumperTag');
+        const titleEl = document.getElementById('stageBumperTitle');
+        const subEl = document.getElementById('stageBumperSub');
+
+        if (iconEl) iconEl.textContent = theme.icon || stage.icon || '🕯️';
+        if (tagEl) tagEl.textContent = theme.badge || `נר ${stage.id}`;
+        if (titleEl) titleEl.textContent = theme.title || stage.title;
+        if (subEl) subEl.textContent = theme.subtitle || '';
+
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+
+        if (audio) {
+            audio.playSfx('candle');
+            audio.burstGoldSparks(75);
+            if ([1, 2, 5].includes(Number(stage.id))) {
+                audio.playHost('host_candle_lit', { interrupt: true });
+            }
+        }
+
+        // הקפאת טיימר כרזת הנר בזמן עצירת תוכנית גלובלית (P)
+        const finishBumperWhenReady = () => {
+            if (!appState.bumperActive) return;
+            if (appState.globalFrozen) {
+                appState.bumperTimer = setTimeout(finishBumperWhenReady, 300);
+                return;
+            }
+            hideStageBumper(true);
+        };
+
+        appState.bumperTimer = setTimeout(finishBumperWhenReady, 2100);
+    }
+
     function syncPhoneDisplays() {
         const data = getData();
         if (!data) return;
@@ -98,10 +189,7 @@
         }
         const btn = document.getElementById('themeToggleBtn');
         if (btn) {
-            btn.textContent = resolved === 'obsidian' ? '🌑' : '🎭';
-            btn.title = resolved === 'obsidian'
-                ? 'מצב כהה עמוק פעיל – לחץ למעבר לאולפן כחול (מקש D)'
-                : 'מצב אולפן כחול פעיל – לחץ למעבר לכהה עמוק (מקש D)';
+            btn.textContent = resolved === 'obsidian' ? '🌑 כהה / אולפן (D)' : '🎭 אולפן / כהה (D)';
         }
     }
 
@@ -117,6 +205,107 @@
         if (audio) audio.playSfx('click');
         showToast(next === 'obsidian' ? '🌑 מצב כהה עמוק (למקרן ללא סנוור)' : '🎭 מצב אולפן כחול חגיגי');
         return next;
+    }
+
+    function syncDrawerTogglesUI() {
+        const data = getData();
+        const s = data ? data.getSettings() : {};
+        const cleanOn = s.cleanTvMode !== false;
+        const roastsOn = s.aiRoastsEnabled !== false;
+
+        if (document && document.body) {
+            document.body.classList.toggle('clean-tv-mode', cleanOn);
+        }
+
+        const cleanBtn = document.getElementById('cleanTvToggleBtn');
+        if (cleanBtn) {
+            cleanBtn.textContent = cleanOn ? '📺 מסך נקי: פעיל' : '📺 מסך נקי: כבוי';
+            cleanBtn.className = cleanOn
+                ? 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-400/55 text-emerald-200 text-xs font-black transition'
+                : 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-300 text-xs font-black transition';
+        }
+
+        const roastBtn = document.getElementById('roastQuickToggleBtn');
+        const roastLbl = document.getElementById('roastQuickToggleLabel');
+        if (roastBtn) {
+            roastBtn.className = roastsOn
+                ? 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/60 text-fuchsia-200 text-xs font-black transition'
+                : 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-400 text-xs font-black opacity-75 transition';
+        }
+        if (roastLbl) {
+            roastLbl.textContent = roastsOn ? 'עקיצות: פעיל' : 'עקיצות: כבוי';
+        }
+    }
+
+    function toggleDirectorDrawer(forceOpen) {
+        const drawer = document.getElementById('directorDrawer');
+        const backdrop = document.getElementById('directorDrawerBackdrop');
+        if (!drawer) return;
+
+        const next = typeof forceOpen === 'boolean' ? forceOpen : !appState.drawerOpen;
+        appState.drawerOpen = next;
+
+        drawer.classList.toggle('drawer-open', next);
+        if (backdrop) {
+            backdrop.classList.toggle('hidden', !next);
+        }
+        if (next) {
+            syncDrawerTogglesUI();
+        }
+    }
+
+    function toggleCleanTvMode(forceState) {
+        const data = getData();
+        const audio = getAudio();
+        const cur = data ? data.getSettings().cleanTvMode !== false : true;
+        const next = typeof forceState === 'boolean' ? forceState : !cur;
+
+        if (data) data.saveSettings({ cleanTvMode: next });
+        syncDrawerTogglesUI();
+        if (audio) audio.playSfx('click');
+        showToast(next ? '📺 מצב שידור נקי הופעל (אפס עומס על המסך)' : '🎛️ מוצגים כפתורי שליטה נוספים על הבמה');
+        return next;
+    }
+
+    function toggleAiRoastsQuick() {
+        const data = getData();
+        const audio = getAudio();
+        const cur = data ? data.getSettings().aiRoastsEnabled !== false : true;
+        const next = !cur;
+
+        if (data) data.saveSettings({ aiRoastsEnabled: next });
+        syncDrawerTogglesUI();
+        if (audio) audio.playSfx('click');
+        showToast(next ? '😈 עקיצות AI הומוריסטיות הופעלו!' : '🔇 עקיצות AI הושתקו');
+        return next;
+    }
+
+    function triggerManualRoast() {
+        const data = getData();
+        const audio = getAudio();
+        const clickers = getClickers();
+        if (!data) return;
+
+        toggleDirectorDrawer(false);
+        const roast = data.pickRandomRoastHouse();
+        if (!roast) return;
+
+        data.markHouseRoasted(roast.houseId);
+
+        if (audio && typeof audio.playHouseVoice === 'function') {
+            audio.playHouseVoice(roast.houseId, 'roast', {
+                interrupt: true,
+                visualFallbackMs: 4400,
+                onStart: () => {
+                    if (clickers) clickers.showAiRoastBanner(roast);
+                },
+                onEnd: () => {
+                    if (clickers) clickers.hideAiRoastBanner();
+                }
+            });
+        } else if (clickers) {
+            clickers.showAiRoastBanner(roast, 4400);
+        }
     }
 
     // =========================================================================
@@ -189,7 +378,7 @@
     }
 
     // =========================================================================
-    // 5. הזנקת שידור חי (לובי / חנוכייה + פתיחת שמע ומסך מלא בלחיצה)
+    // 5. הזנקת שידור חי (מתוקן v3.5: host_welcome.mp3 מתנגן במלואו ללא קטיעה!)
     // =========================================================================
     function startStudioBroadcast(enterFullscreen = true, targetView = 'lobby') {
         appState.broadcastStarted = true;
@@ -208,32 +397,34 @@
             } catch (err) {}
         }
 
+        if (targetView === 'lobby') {
+            openLobby({ keepHostVoice: true });
+            showToast('🏠 לובי החיבורים פתוח – רואים בזמן אמת מי מחובר!');
+        } else {
+            goHome({ keepHostVoice: true });
+            showToast('🎬 השידור החי של "המרוץ לאור" יצא לדרך!');
+        }
+
         const audio = getAudio();
         if (audio) {
             audio.unlockAudio();
             audio.startBgm();
             audio.burstGoldSparks(80);
-            audio.playHost('host_welcome', { interrupt: true });
-        }
-
-        if (targetView === 'lobby') {
-            openLobby();
-            showToast('🏠 לובי החיבורים פתוח – רואים בזמן אמת מי מחובר!');
-        } else {
-            goHome();
-            showToast('🎬 השידור החי של "המרוץ לאור" יצא לדרך!');
+            audio.playHost('host_welcome', { interrupt: true, maxDurationMs: 20000 });
         }
     }
 
     // =========================================================================
     // 6. ניווט בין הלובי החי, החנוכייה, הנרות, מצעד המהפכים והפודיום
     // =========================================================================
-    function openLobby() {
+    function openLobby(opts = {}) {
         const clickers = getClickers();
         const views = getViews();
         const audio = getAudio();
 
-        if (audio) audio.stopHostVoice(false);
+        hideStageBumper(false);
+        applyCandleTheme(null);
+        if (audio && !opts.keepHostVoice) audio.stopHostVoice(false);
         if (clickers) clickers.stopRound('idle');
 
         appState.currentView = 'lobby';
@@ -247,12 +438,14 @@
         syncPhoneDisplays();
     }
 
-    function goHome() {
+    function goHome(opts = {}) {
         const clickers = getClickers();
         const views = getViews();
         const audio = getAudio();
 
-        if (audio) audio.stopHostVoice(false);
+        hideStageBumper(false);
+        applyCandleTheme(null);
+        if (audio && !opts.keepHostVoice) audio.stopHostVoice(false);
         if (clickers) clickers.stopRound('idle');
 
         appState.currentView = 'home';
@@ -261,6 +454,24 @@
         clearVotedMarks();
 
         if (views) views.renderHome();
+        syncPhoneDisplays();
+    }
+
+    function renderStageContentNow(stage, itemIndex, options = {}) {
+        const views = getViews();
+        if (!views || !stage) return;
+
+        if (stage.type === 'quiz' || stage.type === 'certificates') {
+            views.renderQuizStage(stage, itemIndex, options);
+        } else if (stage.type === 'buzzer') {
+            views.renderBuzzerStage(stage, itemIndex);
+        } else if (stage.type === 'wheel') {
+            views.renderWheelStage(stage, true);
+        } else if (stage.type === 'noa') {
+            views.renderNoaStage(stage);
+        } else {
+            goHome();
+        }
         syncPhoneDisplays();
     }
 
@@ -277,6 +488,7 @@
             return;
         }
 
+        hideStageBumper(false);
         if (clickers) clickers.stopRound();
 
         const isNewStageEntry = appState.activeStageId !== Number(stage.id);
@@ -285,35 +497,44 @@
         appState.activeItemIndex = Math.max(0, Number(itemIndex) || 0);
         clearVotedMarks();
 
-        // שמירת צילום דירוג בתחילת נר חדש + מניעת התנגשות קול מנחה בכניסה לנר 6
+        // החלת עולם הצבע היוקרתי הייחודי לנר הפעיל (v3.5)
+        applyCandleTheme(stage.id);
+
+        const settings = data.getSettings();
+        const showBumper = Boolean(
+            isNewStageEntry &&
+            appState.activeItemIndex === 0 &&
+            !options.skipBumper &&
+            settings.stageBumperEnabled !== false
+        );
+
         if (isNewStageEntry) {
             data.snapshotStageStart(stage.id);
-            if (audio) {
-                audio.playSfx('candle');
-                if ([1, 2, 5].includes(stage.id)) {
-                    audio.playHost('host_candle_lit', { interrupt: true });
+        }
+
+        if (showBumper) {
+            showStageBumper(stage, () => {
+                if (appState.currentView === 'stage' && appState.activeStageId === Number(stage.id)) {
+                    renderStageContentNow(stage, appState.activeItemIndex, options);
                 }
+            });
+            return;
+        }
+
+        if (isNewStageEntry && audio) {
+            audio.playSfx('candle');
+            if ([1, 2, 5].includes(stage.id)) {
+                audio.playHost('host_candle_lit', { interrupt: true });
             }
         }
 
-        if (stage.type === 'quiz' || stage.type === 'certificates') {
-            views.renderQuizStage(stage, appState.activeItemIndex, options);
-        } else if (stage.type === 'buzzer') {
-            views.renderBuzzerStage(stage, appState.activeItemIndex);
-        } else if (stage.type === 'wheel') {
-            views.renderWheelStage(stage, true);
-        } else if (stage.type === 'noa') {
-            views.renderNoaStage(stage);
-        } else {
-            goHome();
-        }
-        syncPhoneDisplays();
+        renderStageContentNow(stage, appState.activeItemIndex, options);
     }
 
     function prevItem() {
         if (appState.currentView !== 'stage' || !appState.activeStageId) return;
         if (appState.activeItemIndex > 0) {
-            openStage(appState.activeStageId, appState.activeItemIndex - 1);
+            openStage(appState.activeStageId, appState.activeItemIndex - 1, { skipBumper: true });
         }
     }
 
@@ -336,7 +557,7 @@
 
         const items = Array.isArray(stage.items) ? stage.items : [];
         if (appState.activeItemIndex + 1 < items.length) {
-            openStage(stage.id, appState.activeItemIndex + 1);
+            openStage(stage.id, appState.activeItemIndex + 1, { skipBumper: true });
         } else {
             if (clickers) clickers.stopRound('idle');
             appState.currentView = 'summary';
@@ -358,6 +579,8 @@
         const views = getViews();
         const audio = getAudio();
 
+        hideStageBumper(false);
+        applyCandleTheme('podium');
         if (audio) audio.stopHostVoice(false);
         if (clickers) clickers.stopRound('podium');
 
@@ -397,13 +620,15 @@
 
     function refreshCurrentView(skipGoldenAlert = false) {
         syncPhoneDisplays();
+        syncDrawerTogglesUI();
         if (appState.currentView === 'lobby') {
             openLobby();
         } else if (appState.currentView === 'home') {
             goHome();
         } else if (appState.currentView === 'stage' && appState.activeStageId) {
             openStage(appState.activeStageId, appState.activeItemIndex, {
-                skipGoldenAlert: Boolean(skipGoldenAlert)
+                skipGoldenAlert: Boolean(skipGoldenAlert),
+                skipBumper: true
             });
         } else if (appState.currentView === 'summary' && appState.activeStageId) {
             const data = getData();
@@ -558,7 +783,7 @@
         if (appState.globalFrozen) setGlobalFreeze(false);
         closeModal();
         renderScoreboard();
-        if (clickers) clickers.syncStateToServer({ phase: 'idle' });
+        if (clickers) clickers.syncStateToServer({ phase: 'idle', stageTheme: '' });
         goHome();
 
         if (audio) audio.playSfx('click');
@@ -576,7 +801,7 @@
     }
 
     // =========================================================================
-    // 9. מנוע קיצורי המקלדת המלא למנחה (P, M, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?, Esc)
+    // 9. מנוע קיצורי המקלדת המלא למנחה (P, M, B, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?, Esc)
     // =========================================================================
     function isBlockingModalOpen() {
         const ids = ['studioStartGate', 'customModal', 'clickerModal', 'settingsModal', 'shortcutsModal'];
@@ -592,6 +817,11 @@
     }
 
     function handleSmartAdvanceKey() {
+        if (appState.bumperActive) {
+            hideStageBumper(true);
+            return;
+        }
+
         const clickers = getClickers();
         const views = getViews();
 
@@ -634,12 +864,13 @@
             const tag = (target && target.tagName) || '';
             const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target && target.isContentEditable);
 
-            // Esc עובד תמיד לסגירת חלוניות
             if (e.code === 'Escape') {
                 const views = getViews();
                 const clickers = getClickers();
                 const editor = window.QuestionEditor;
 
+                if (appState.bumperActive) hideStageBumper(true);
+                toggleDirectorDrawer(false);
                 toggleShortcutsModal(false);
                 if (views) views.closeGiantWinnerOverlay(true);
                 closeModal();
@@ -650,7 +881,6 @@
 
             if (isTyping) return;
 
-            // מקש ? או H – עזרת קיצורי מקלדת
             if (e.key === '?' || e.code === 'KeyH') {
                 if (!document.getElementById('studioStartGate')?.classList.contains('hidden')) return;
                 e.preventDefault();
@@ -662,6 +892,13 @@
 
             const audio = getAudio();
             const clickers = getClickers();
+
+            // B – פתיחה / סגירה של מגירת שולחן הבמאי (v3.5)
+            if (e.code === 'KeyB') {
+                e.preventDefault();
+                toggleDirectorDrawer();
+                return;
+            }
 
             // P או Pause – עצור / המשך תוכנית גלובלית
             if (e.code === 'KeyP' || e.code === 'Pause') {
@@ -699,6 +936,7 @@
             // L – מעבר מהיר ללובי חיבורים וחזרה לחנוכייה
             if (e.code === 'KeyL') {
                 e.preventDefault();
+                toggleDirectorDrawer(false);
                 if (appState.currentView === 'lobby') goHome();
                 else openLobby();
                 return;
@@ -728,6 +966,10 @@
             // R – הרץ שאלה מחדש נקי
             if (e.code === 'KeyR' && appState.currentView === 'stage' && clickers) {
                 e.preventDefault();
+                if (appState.globalFrozen) {
+                    showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
+                    return;
+                }
                 clickers.rerunQuestion();
                 return;
             }
@@ -735,6 +977,10 @@
             // Enter או חץ שמאלה – צעד קדימה חכם
             if (e.code === 'Enter' || e.code === 'ArrowLeft') {
                 e.preventDefault();
+                if (appState.globalFrozen) {
+                    showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
+                    return;
+                }
                 handleSmartAdvanceKey();
                 return;
             }
@@ -742,6 +988,10 @@
             // חץ ימינה – חזרה לשאלה הקודמת
             if (e.code === 'ArrowRight' && appState.currentView === 'stage') {
                 e.preventDefault();
+                if (appState.globalFrozen) {
+                    showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
+                    return;
+                }
                 prevItem();
                 return;
             }
@@ -750,6 +1000,10 @@
             if (e.code === 'Space') {
                 if (!isGiantOverlayOpen() && (appState.currentView === 'home' || appState.activeStageId === 7 || appState.activeStageId === 8)) {
                     e.preventDefault();
+                    if (appState.globalFrozen) {
+                        showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
+                        return;
+                    }
                     triggerNoaAction();
                 }
             }
@@ -770,9 +1024,9 @@
         const audio = getAudio();
         const clickers = getClickers();
 
-        // החלת מצב כהה עמוק כברירת מחדל (או ההעדפה השמורה) וסנכרון מספר הטלפון
         const savedTheme = data ? data.getSettings().theme : 'obsidian';
         applyThemeUI(savedTheme);
+        syncDrawerTogglesUI();
         syncPhoneDisplays();
         updateGlobalFreezeUI();
 
@@ -805,8 +1059,14 @@
         triggerNoaAction,
         refreshCurrentView,
 
+        applyCandleTheme,
         syncPhoneDisplays,
         toggleTheme,
+        toggleDirectorDrawer,
+        toggleCleanTvMode,
+        toggleAiRoastsQuick,
+        syncDrawerTogglesUI,
+        triggerManualRoast,
         setGlobalFreeze,
         toggleGlobalFreeze,
         isFrozen: () => appState.globalFrozen,

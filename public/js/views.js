@@ -1,17 +1,18 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 4)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – פעימה 4)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
    כולל:
    1. מסך הלובי החי הייעודי ("מי כבר מחובר?"): 10 כרטיסי בתים בזמן אמת
       (טלפון כשר 077-532-9536 שלוחה 7 + אחים בחו"ל /play + וידאו), QR ושיוך מהיר
-   2. פס שלישיית המובילים בטורניר (🥇🥈🥉) בראש במת השאלות ובמסך הזוכים הענק
-   3. הצגת מספר הטלפון ושלוחה 7 בכל המסכים (לובי, חנוכייה, שאלות ובאזזר)
-   4. חנוכייה מלכותית 3D עם Parallax וגיצים עולים
-   5. נר 3 (נעילת מתן ציון כפול + איפוס אוטומטי לטיימר ב-0 + הקפאה גלובלית)
-   6. נר 7 (שיוך אוטומטי מדויק של שמות גלגל הגברים והנשים לבית הנכון + קלף 3D)
-   7. נר 8 + מצעד המהפכים המונפש + פודיום מדורג משורשר onEnd ללא שום קטיעות!
+   2. תצוגת תזמון חכם לשאלות ותשובות ארוכות (📖 תגית תוספת זמן + שעון מותאם)
+   3. פס שלישיית המובילים בטורניר (🥇🥈🥉) בראש במת השאלות ובמסך הזוכים הענק
+   4. חנוכייה מלכותית 3D עם Parallax
+   5. נר 3 (באזזר 0–9 + קולות הבתים בציון 100 + עקיצת AI בציון 0 + נעילת כפילות)
+   6. נר 7 (סיבוב דרמטי 5.6 שנ׳ + Fade-Out חלק + הכרזת שם הבית + קלף 3D)
+   7. מצעד המהפכים המונפש (הכרזת מוביל חדש במהפך) + פודיום מדורג משורשר
+      עם קריאת שמות 3 הבתים המנצחים האמיתיים ללא שום קטיעות!
    ============================================================================ */
 
 (function () {
@@ -57,7 +58,7 @@
         noaBonusGiven: false,
         noaChosenId: null,
 
-        // מצב טקס הפודיום המדורג (משורשר onEnd עם token למניעת חפיפות)
+        // מצב טקס הפודיום המדורג (משורשר Voice Queue עם token למניעת חפיפות)
         podiumTimers: [],
         podiumCeremonyToken: 0,
         podiumFullyRevealed: false
@@ -147,6 +148,11 @@
         clearPodiumTimers();
         viewState.wheelSpinning = false;
         closeGiantWinnerOverlay(false);
+
+        const clickers = getClickers();
+        if (clickers && typeof clickers.hideAiRoastBanner === 'function') {
+            clickers.hideAiRoastBanner();
+        }
     }
 
     // =========================================================================
@@ -281,10 +287,11 @@
             return '';
         }
 
+        const info = getPhoneDisplayParts();
         return `
             <div class="rounded-2xl bg-amber-950/60 border-2 border-amber-400/70 p-3 flex flex-col gap-2 shrink-0">
                 <div class="text-xs sm:text-sm font-black text-yellow-200">
-                    📞 מספרים חדשים שחייגו ל-077-532-9536 וטרם שויכו לבית (שיוך מיידי בלחיצה):
+                    📞 מספרים חדשים שחייגו ל-${info.phone} וטרם שויכו לבית (שיוך מיידי בלחיצה):
                 </div>
                 <div class="flex flex-wrap gap-2">
                     ${unmapped.map((u, idx) => `
@@ -359,7 +366,6 @@
                         </div>
                     </div>
 
-                    <!-- QR קטן ונקי לסריקה מהירה -->
                     ${qrSrc ? `
                         <div class="hidden sm:flex items-center gap-2 bg-white p-1.5 rounded-xl shadow-lg shrink-0">
                             <img src="${qrSrc}" alt="QR לחו״ל" class="w-16 h-16 block rounded">
@@ -370,15 +376,12 @@
                     ` : ''}
                 </div>
 
-                <!-- מספרים לא ממופים על הקו (אם יש) -->
                 <div id="lobbyUnmappedContainer">${buildLobbyUnmappedHtml(lobby)}</div>
 
-                <!-- רשת 10 כרטיסי הבתים בזמן אמת -->
                 <div id="lobbyHousesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 flex-1 min-h-0 content-center overflow-y-auto pr-0.5">
                     ${buildLobbyHouseCardsHtml(lobby)}
                 </div>
 
-                <!-- סרגל פעולות תחתון -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-400/20 shrink-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="ClickerHub.toggleVideoPip(true)"
@@ -407,7 +410,7 @@
     function updateLobbyUI(lobby) {
         if (!lobby) return;
         const grid = document.getElementById('lobbyHousesGrid');
-        if (!grid) return; // מסך הלובי אינו פתוח כרגע
+        if (!grid) return;
 
         grid.innerHTML = buildLobbyHouseCardsHtml(lobby);
 
@@ -500,7 +503,7 @@
 
         if (clickers) {
             clickers.setStudioMood('lobby');
-            clickers.syncStateToServer({ phase: 'idle' });
+            clickers.syncStateToServer({ phase: 'idle', stageTheme: '' });
         }
 
         const stages = data.getStages();
@@ -534,7 +537,6 @@
                     </h1>
                 </div>
 
-                <!-- החנוכייה המלכותית התלת-ממדית עם Parallax -->
                 <div id="menorahStageRoot" class="menorah-stage w-full max-w-6xl mx-auto px-1 sm:px-4">
                     <div class="menorah-parallax-inner">
                         <div class="menorah-halo-glow"></div>
@@ -589,11 +591,11 @@
                         🏠 לובי חיבורים (L)
                     </button>
                     <button onclick="ClickerHub.toggleVideoPip(true)"
-                            class="px-4 py-2.5 rounded-2xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/55 text-cyan-200 font-extrabold text-xs sm:text-sm transition">
+                            class="clean-tv-hide px-4 py-2.5 rounded-2xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/55 text-cyan-200 font-extrabold text-xs sm:text-sm transition">
                         🎥 וידאו חי חו״ל (V)
                     </button>
                     <button onclick="QuestionEditor.openModal('questions')"
-                            class="px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-200 font-extrabold text-xs sm:text-sm transition">
+                            class="clean-tv-hide px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-200 font-extrabold text-xs sm:text-sm transition">
                         📝 עריכת שאלות
                     </button>
                 </div>
@@ -604,7 +606,7 @@
     }
 
     // =========================================================================
-    // 6. במת השאלות והתשובות v3 (פס שלישיית צמרת + מד נעילות + טלפון + בועות)
+    // 6. במת השאלות והתשובות v3.5 (תזמון חכם לטקסט ארוך + צמרת + מד נעילות)
     // =========================================================================
     function updateHouseLockMeter(votes) {
         const data = getData();
@@ -660,7 +662,7 @@
                 <div class="premium-card border-2 border-amber-400/50 rounded-3xl p-8 text-center max-w-xl">
                     <div class="text-5xl mb-3">📝</div>
                     <h2 class="font-display text-2xl font-black text-amber-300 mb-2">אין עדיין שאלות בנר זה</h2>
-                    <p class="text-slate-300 text-sm font-bold mb-5">ניתן להוסיף שאלות או לשחזר את שאלות המקור מתוך כפתור ההגדרות.</p>
+                    <p class="text-slate-300 text-sm font-bold mb-5">ניתן להוסיף שאלות או לשחזר את שאלות המקור מתוך מגירת הבמאי ← עורך שאלות.</p>
                     <div class="flex justify-center gap-3">
                         <button onclick="QuestionEditor.openModal('questions')" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black">⚙️ פתח עורך שאלות</button>
                         <button onclick="GameApp.goHome()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-white font-bold">🏠 חזרה לחנוכייה</button>
@@ -675,11 +677,15 @@
         const isCert = stage.type === 'certificates';
         const isGolden = Boolean(item.isGolden);
         const isPoll = Boolean(item.isPoll);
-        const settings = data.getSettings();
         const houses = data.getHouses();
         const totalHouses = houses.length;
-        const shouldHidePre = Number(settings.readDelaySec ?? 8) > 0;
         const info = getPhoneDisplayParts();
+
+        // חישוב זמן קריאה ומענה חכם לפי אורך השאלה ו-4 התשובות (v3.5)
+        const timings = typeof data.computeQuestionTimings === 'function'
+            ? data.computeQuestionTimings(item)
+            : { readSec: 8, answerSec: 10, extraTimeLabel: '' };
+        const shouldHidePre = Number(timings.readSec ?? 8) > 0;
 
         const currentTop3 = data.getTop3Houses();
         viewState.preRevealLeaderId = currentTop3[0] && currentTop3[0].score > 0 ? currentTop3[0].id : null;
@@ -697,13 +703,13 @@
         const qFontClass = qText.length > 105 ? 'q-text-long' : 'q-text-dynamic';
 
         const stopwatchMarkup = clickers
-            ? clickers.getStopwatchSVGMarkup(settings.readDelaySec, '⏳ קריאת השאלה', 'stopwatch-phase-read')
+            ? clickers.getStopwatchSVGMarkup(timings.readSec, '⏳ קריאת השאלה', 'stopwatch-phase-read')
             : '';
 
         container.innerHTML = `
             <div class="question-stage-card ${isGolden ? 'question-stage-golden' : ''} w-full h-full max-w-5xl rounded-3xl p-3 sm:p-4 flex flex-col justify-between gap-2 overflow-hidden fade-slide-in">
 
-                <!-- שורה 1: כותרת הנר, טלפון, מונה נעילות, קיצורי במאי וניווט -->
+                <!-- שורה 1: כותרת הנר, מונה נעילות וניווט נקי -->
                 <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-amber-400/20 shrink-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <span class="px-2.5 py-1 rounded-xl bg-gradient-to-l ${stage.color || 'from-blue-600 to-indigo-700'} text-white font-display font-black text-xs sm:text-sm shadow">
@@ -728,12 +734,12 @@
                             📞 נעלו: 0/${totalHouses}
                         </span>
                         <button id="directorPauseBtn" onclick="GameApp.toggleGlobalFreeze()"
-                                class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition"
+                                class="clean-tv-hide px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition"
                                 title="עצור / המשך תוכנית (מקש P)">
                             ⏸️ עצור
                         </button>
                         <button onclick="ClickerHub.rerunQuestion()"
-                                class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-sky-500/30 border border-slate-600 text-sky-200 text-xs font-black transition"
+                                class="clean-tv-hide px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-sky-500/30 border border-slate-600 text-sky-200 text-xs font-black transition"
                                 title="הרץ שאלה זו מחדש נקי (מקש R)">
                             🔁 מחדש
                         </button>
@@ -772,11 +778,16 @@
                     </div>
                 ` : ''}
 
-                <!-- שורה 2: כרטיס השאלה/התעודה + שעון העצר העגול -->
+                <!-- שורה 2: כרטיס השאלה/התעודה + תגית זמן מורחב לטקסט ארוך + שעון עגול -->
                 <div class="question-prompt-box question-zoom-in rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-4 shrink-0">
                     <div class="flex-1 min-w-0 space-y-1 text-right">
-                        <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-black text-amber-300">
+                        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-black text-amber-300">
                             <span>${escapeHtml(item.tag || (isCert ? 'תעודת הסמכה משפחתית' : 'שאלת קליקרים'))}</span>
+                            ${timings.extraTimeLabel ? `
+                                <span class="px-2.5 py-0.5 rounded-full bg-sky-950/90 border border-sky-400/65 text-sky-200 text-[11px] font-black shadow">
+                                    ${escapeHtml(timings.extraTimeLabel)}
+                                </span>
+                            ` : ''}
                         </div>
                         ${isCert && item.title ? `
                             <h2 class="font-display font-black text-xl sm:text-3xl text-yellow-200 leading-snug drop-shadow">
@@ -885,10 +896,10 @@
         if (pauseBtn) {
             if (paused) {
                 pauseBtn.textContent = '▶️ המשך';
-                pauseBtn.className = 'px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shadow animate-pulse transition';
+                pauseBtn.className = 'clean-tv-hide px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shadow animate-pulse transition';
             } else {
                 pauseBtn.textContent = '⏸️ עצור';
-                pauseBtn.className = 'px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition';
+                pauseBtn.className = 'clean-tv-hide px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition';
             }
         }
 
@@ -948,7 +959,6 @@
         const winners = Array.isArray(summary.winners) ? summary.winners : [];
         const data = getData();
 
-        // בדיקה אם התחלף המקום ה-1 בשלישיית הצמרת של הטורניר!
         const newTop3 = data ? data.getTop3Houses() : [];
         const newLeaderId = newTop3[0] && newTop3[0].score > 0 ? newTop3[0].id : null;
         viewState.leaderChangedOnLastReveal = Boolean(
@@ -1153,7 +1163,6 @@
             }
         }
 
-        // עדכון פס שלישיית המובילים המעודכן בתחתית מסך הזוכים הענק
         updateTop3Bars(viewState.leaderChangedOnLastReveal);
 
         overlay.classList.remove('hidden');
@@ -1187,7 +1196,7 @@
     }
 
     // =========================================================================
-    // 8. נר 3: אבא המורה (באזזר 0–9 + חסימת ציון כפול + איפוס טיימר אוטומטי)
+    // 8. נר 3: אבא המורה (באזזר 0–9 + קולות בתים ועקיצות + חסימת ציון כפול)
     // =========================================================================
     function updateBuzzerGradeButtonsUI() {
         const disabled = viewState.buzzerGraded;
@@ -1322,7 +1331,6 @@
         const item = viewState.buzzerStage && viewState.buzzerStage.items[viewState.buzzerItemIndex];
         const box = document.getElementById('buzzerWinnerBox');
 
-        // פתיחה מחודשת של באזזר מאפשרת הענקת ציון חדשה!
         viewState.buzzerGraded = false;
         updateBuzzerGradeButtonsUI();
 
@@ -1379,7 +1387,6 @@
         }
 
         const item = viewState.buzzerStage && viewState.buzzerStage.items[viewState.buzzerItemIndex];
-        // איפוס אוטומטי אם הטיימר כבר הגיע ל-0!
         if (viewState.buzzerTimerRemaining <= 0) {
             viewState.buzzerTimerRemaining = Number((item && item.timerSec) || 15);
             const elInit = document.getElementById('buzzerChallengeTimer');
@@ -1434,6 +1441,7 @@
         const app = getApp();
         const clickers = getClickers();
         const item = viewState.buzzerStage && viewState.buzzerStage.items[viewState.buzzerItemIndex];
+        const settings = data ? data.getSettings() : {};
 
         if (viewState.buzzerGraded) {
             if (app) app.showToast('✅ ציון כבר הוענק לאתגר זה! (פתח באזזר מחדש או בחר בית אחר לסיבוב נוסף)');
@@ -1455,14 +1463,32 @@
             if (grade === 100) {
                 audio.playSfx('grade100');
                 audio.burstConfetti(110);
-                audio.playHost('host_grade_100', { interrupt: true });
+                const queue = [{ folder: 'host', key: 'host_grade_100', gapMs: 180 }];
+                if (houseId && settings.houseVoicesEnabled !== false) {
+                    queue.push({ folder: 'houses', key: `h${houseId}_win` });
+                }
+                audio.playVoiceQueue(queue, { interrupt: true });
             } else if (grade === 70) {
                 audio.playSfx('grade70');
                 audio.burstGoldSparks(45);
                 audio.playHost('host_grade_70', { interrupt: true });
             } else {
                 audio.playSfx('grade0');
-                audio.playHost('host_grade_0', { interrupt: true });
+                const queue = [{ folder: 'host', key: 'host_grade_0', gapMs: 220 }];
+                if (houseId && settings.aiRoastsEnabled !== false && data && typeof data.getHouseRoastInfo === 'function') {
+                    const roast = data.getHouseRoastInfo(houseId);
+                    if (roast) {
+                        data.markHouseRoasted(houseId);
+                        queue.push({
+                            folder: 'houses',
+                            key: `h${houseId}_roast`,
+                            visualFallbackMs: 4000,
+                            onStart: () => { if (clickers) clickers.showAiRoastBanner(roast); },
+                            onEnd: () => { if (clickers) clickers.hideAiRoastBanner(); }
+                        });
+                    }
+                }
+                audio.playVoiceQueue(queue, { interrupt: true });
             }
         }
 
@@ -1481,7 +1507,7 @@
     }
 
     // =========================================================================
-    // 9. נר 7: גלגל המשימות + שיוך אוטומטי לבתים + קלף 3D מתהפך + טיימר
+    // 9. נר 7: גלגל המשימות + Fade-Out חלק + הכרזת שם הבית + קלף 3D מתהפך
     // =========================================================================
     const WHEEL_SLICE_COLORS = [
         '#2563eb', '#d97706', '#059669', '#dc2626', '#7c3aed',
@@ -1496,7 +1522,6 @@
         }
         const grp = data.WHEEL_GROUPS[viewState.wheelGroupId];
         if (!grp) return [];
-        // שיוך אוטומטי מדויק של כל שם פרטי (אליאב/משה/שמואל/חנה/מרית...) לבית שלו!
         return grp.members.map((name) => ({
             label: name,
             fullName: name,
@@ -1521,7 +1546,10 @@
 
         data.lightCandle(stage.id);
         setHeaderBadge(`${stage.icon} נר 7: ${stage.title}`);
-        if (clickers) clickers.setStudioMood('lobby');
+        if (clickers) {
+            clickers.setStudioMood('lobby');
+            clickers.syncStateToServer({ phase: 'idle', stageId: 7, stageTheme: 'candle-theme-7' });
+        }
 
         if (playIntroVoice && audio) {
             audio.playHost('host_wheel_intro', { interrupt: true });
@@ -1768,14 +1796,16 @@
         if (flipInner) flipInner.classList.remove('is-flipped');
 
         const startAngle = viewState.wheelAngle;
-        const extraSpins = (5 + Math.random() * 3) * Math.PI * 2;
+        const extraSpins = (6 + Math.random() * 3) * Math.PI * 2;
         const targetAngle = startAngle + extraSpins;
-        const duration = 3900;
+        const duration = 5600; // הארכה דרמטית מותאמת להקלטת הסיבוב (v3.5)
         const startTime = performance.now();
         const arc = (Math.PI * 2) / members.length;
         let lastSliceIndex = -1;
 
         const audio = getAudio();
+        const data = getData();
+        const settings = data ? data.getSettings() : {};
         if (audio) {
             audio.playHost('host_wheel_spin', { interrupt: true });
         }
@@ -1783,7 +1813,7 @@
         function step(now) {
             const elapsed = now - startTime;
             const t = Math.min(1, elapsed / duration);
-            const eased = 1 - Math.pow(1 - t, 3);
+            const eased = 1 - Math.pow(1 - t, 3.2);
             viewState.wheelAngle = startAngle + (targetAngle - startAngle) * eased;
             drawWheel();
 
@@ -1806,13 +1836,28 @@
                 viewState.wheelWinnerHouseId = winner.houseId;
                 viewState.wheelCurrentTask = pickRandomWheelTask();
 
+                renderWheelResultCard();
+
                 if (audio) {
                     audio.playSfx('wheelWin');
                     audio.playSfx('cardFlip');
                     audio.burstConfetti(90);
-                    audio.playHost('host_wheel_win', { interrupt: true });
+
+                    // Fade-Out חלק לקול הסיבוב לפני הכרזת הזוכה ושם הבית!
+                    const playWinQueue = () => {
+                        const queue = [{ folder: 'host', key: 'host_wheel_win', gapMs: 180 }];
+                        if (winner.houseId && settings.houseVoicesEnabled !== false) {
+                            queue.push({ folder: 'houses', key: `h${winner.houseId}_win` });
+                        }
+                        audio.playVoiceQueue(queue, { interrupt: true });
+                    };
+
+                    if (typeof audio.fadeOutHostVoice === 'function') {
+                        audio.fadeOutHostVoice(320, playWinQueue);
+                    } else {
+                        playWinQueue();
+                    }
                 }
-                renderWheelResultCard();
             }
         }
 
@@ -1909,7 +1954,10 @@
         viewState.noaBonusGiven = false;
         viewState.noaChosenId = null;
         setHeaderBadge('👑 נר 8: הבחירה של נועה');
-        if (clickers) clickers.setStudioMood('golden');
+        if (clickers) {
+            clickers.setStudioMood('golden');
+            clickers.syncStateToServer({ phase: 'idle', stageId: 8, stageTheme: 'candle-theme-8' });
+        }
         if (audio) audio.playHost('host_noa_intro', { interrupt: true });
 
         const choices = Array.isArray(stage.choices) ? stage.choices : [];
@@ -1961,7 +2009,6 @@
         const stage = data.getStage(8);
         const bonus = Number((stage && stage.bonusPoints) || 15);
 
-        // אם כבר נבחרה אפשרות בעבר – משאירים את הבחירה המקורית של נועה ורק מפוצצים קונפטי!
         const effectiveChoiceId = viewState.noaBonusGiven && viewState.noaChosenId ? viewState.noaChosenId : choiceId;
         const choice = stage && stage.choices && stage.choices.find((c) => c.id === effectiveChoiceId);
         const label = choice ? `${choice.icon} ${choice.title}` : '🎁 מתנה מנועה!';
@@ -1997,7 +2044,7 @@
     }
 
     // =========================================================================
-    // 11. מצעד המהפכים המונפש בסוף כל נר (כל 10 הבתים + שיאן מהירות)
+    // 11. מצעד המהפכים המונפש בסוף כל נר (כולל הכרזת מוביל חדש במהפך!)
     // =========================================================================
     function renderStageSummary(stage) {
         cleanup();
@@ -2010,6 +2057,7 @@
         data.lightCandle(stage.id);
         setHeaderBadge(`🏁 מצעד המהפכים – סיום נר ${stage.id}`);
 
+        const settings = data.getSettings();
         const analytics = data.getStageAnalytics(stage.id);
         const sorted = analytics.sortedNow;
         const maxScore = Math.max(1, sorted[0] ? sorted[0].score : 1);
@@ -2017,13 +2065,22 @@
 
         if (clickers) {
             clickers.setStudioMood(analytics.leaderChanged ? 'golden' : 'reveal');
-            clickers.syncStateToServer({ phase: 'idle' });
+            clickers.syncStateToServer({ phase: 'idle', stageId: stage.id, stageTheme: `candle-theme-${stage.id}` });
         }
 
         if (audio) {
             audio.playSfx(analytics.leaderChanged ? 'victory' : 'candle');
             audio.burstGoldSparks(analytics.leaderChanged ? 90 : 65);
-            audio.playHost(analytics.leaderChanged ? 'host_upset_alert' : 'host_stage_summary', { interrupt: true });
+
+            if (analytics.leaderChanged) {
+                const queue = [{ folder: 'host', key: 'host_upset_alert', gapMs: 220 }];
+                if (analytics.newLeader && settings.houseVoicesEnabled !== false) {
+                    queue.push({ folder: 'houses', key: `h${analytics.newLeader.id}_win` });
+                }
+                audio.playVoiceQueue(queue, { interrupt: true });
+            } else {
+                audio.playHost('host_stage_summary', { interrupt: true });
+            }
         }
 
         const fastest = analytics.fastestRecord;
@@ -2116,7 +2173,7 @@
     }
 
     // =========================================================================
-    // 12. טקס פודיום המנצחים המדורג: משורשר onEnd – אפס קטיעות בקול המנחה!
+    // 12. טקס פודיום המנצחים המדורג: Voice Queue משורשר עם שמות 3 המנצחים האמיתיים!
     // =========================================================================
     function revealPodiumStepElement(id) {
         const el = document.getElementById(id);
@@ -2145,13 +2202,23 @@
         const skipBtn = document.getElementById('podiumSkipBtn');
         if (skipBtn) skipBtn.classList.add('hidden');
 
+        const data = getData();
         const audio = getAudio();
+        const sorted = data ? data.getSortedHousesSnapshot() : [];
+        const first = sorted[0];
+        const houseVoicesOn = !data || data.getSettings().houseVoicesEnabled !== false;
+
         if (audio) {
             audio.stopHostVoice(false);
             audio.playSfx('fanfare');
-            audio.burstConfetti(170);
-            audio.burstGoldSparks(85);
-            audio.playHost('host_podium_1', { interrupt: true, maxDurationMs: 18000 });
+            audio.burstConfetti(185);
+            audio.burstGoldSparks(90);
+
+            const queue = [{ folder: 'host', key: 'host_podium_1', gapMs: 220 }];
+            if (houseVoicesOn && first) {
+                queue.push({ folder: 'houses', key: `h${first.id}_win` });
+            }
+            audio.playVoiceQueue(queue, { interrupt: true });
         }
     }
 
@@ -2171,7 +2238,13 @@
         const skipBtn = document.getElementById('podiumSkipBtn');
         if (skipBtn) skipBtn.classList.remove('hidden');
 
+        const data = getData();
         const audio = getAudio();
+        const sorted = data ? data.getSortedHousesSnapshot() : [];
+        const first = sorted[0];
+        const second = sorted[1];
+        const third = sorted[2];
+        const houseVoicesOn = !data || data.getSettings().houseVoicesEnabled !== false;
         const hostOn = Boolean(audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled() && !audio.isMasterMuted());
 
         const runStep1Winner = () => {
@@ -2183,9 +2256,14 @@
 
             if (audio) {
                 audio.playSfx('fanfare');
-                audio.burstConfetti(210);
-                audio.burstGoldSparks(105);
-                audio.playHost('host_podium_1', { interrupt: true, maxDurationMs: 18000 });
+                audio.burstConfetti(220);
+                audio.burstGoldSparks(110);
+
+                const queue = [{ folder: 'host', key: 'host_podium_1', gapMs: 220 }];
+                if (houseVoicesOn && first) {
+                    queue.push({ folder: 'houses', key: `h${first.id}_win` });
+                }
+                audio.playVoiceQueue(queue, { interrupt: true });
             }
         };
 
@@ -2203,10 +2281,13 @@
                 audio.burstGoldSparks(45);
             }
             if (hostOn && audio) {
-                audio.playHost('host_podium_2', {
+                const queue = [{ folder: 'host', key: 'host_podium_2', gapMs: 220 }];
+                if (houseVoicesOn && second) {
+                    queue.push({ folder: 'houses', key: `h${second.id}_win` });
+                }
+                audio.playVoiceQueue(queue, {
                     interrupt: true,
-                    maxDurationMs: 12000,
-                    onEnd: () => schedulePodiumStep(450, myToken, runDrumrollThenFirst)
+                    onComplete: () => schedulePodiumStep(450, myToken, runDrumrollThenFirst)
                 });
             } else {
                 schedulePodiumStep(2000, myToken, runDrumrollThenFirst);
@@ -2219,10 +2300,13 @@
             if (audio) audio.playSfx('podiumStep');
 
             if (hostOn && audio) {
-                audio.playHost('host_podium_3', {
+                const queue = [{ folder: 'host', key: 'host_podium_3', gapMs: 220 }];
+                if (houseVoicesOn && third) {
+                    queue.push({ folder: 'houses', key: `h${third.id}_win` });
+                }
+                audio.playVoiceQueue(queue, {
                     interrupt: true,
-                    maxDurationMs: 16000,
-                    onEnd: () => schedulePodiumStep(450, myToken, runStep2Second)
+                    onComplete: () => schedulePodiumStep(450, myToken, runStep2Second)
                 });
             } else {
                 schedulePodiumStep(2000, myToken, runStep2Second);
@@ -2242,7 +2326,7 @@
         setHeaderBadge('🏆 טקס פודיום המנצחים הגדול');
         if (clickers) {
             clickers.setStudioMood('golden');
-            clickers.syncStateToServer({ phase: 'podium' });
+            clickers.syncStateToServer({ phase: 'podium', stageTheme: 'candle-theme-podium' });
         }
 
         const sorted = data.getSortedHousesSnapshot();

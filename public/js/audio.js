@@ -1,15 +1,15 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 3)
-   מנוע שמע אולפני, 33 קולות מנחה ללא קטיעות, מיקסר, הקפאה וקונפטי: public/js/audio.js
-   חושף את האובייקט הגלובלי: window.AudioFX
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – קובץ שמע מתוקן ונקי)
+   קובץ: public/js/audio.js | חושף את האובייקט הגלובלי: window.AudioFX
 
    כולל:
-   1. מיקסר עוצמות נפרד (BGM % / Host %) עם שמירה בהגדרות
-   2. השתקת כל השמע במכה אחת (toggleMasterMute / קיצור M)
-   3. הקפאה והפשרה גלובלית (freezeAudio / unfreezeAudio) עבור "⏸️ עצור תוכנית"
-   4. עמעום אוטומטי חכם בזמן שיחת וידאו חיה עם חו"ל (duckForVideoTalk)
-   5. אפס קטיעות בכל 33 קובצי המנחה (maxDurationMs מותאם לאורך האמיתי עד 18 שנ׳)
-   6. נגן מוזיקת רקע מהענן (/api/audio-list) ומהמחשב + סאונד-בורד חי + קונפטי
+   1. תור קריינות חכם (Voice Queue) – משמיע ברצף נקי: מנחה ← שם הבית המנצח ← עקיצת AI
+      כולל שרשור תקין גם כשנקרא עם interrupt: false בזמן שקטע מנחה בודד פעיל
+   2. תמיכה מלאה ב-30 קולות הבתים והעקיצות (public/audio/houses/h{id}_{fast|win|roast}.mp3)
+      + גיבוי ויזואלי אוטומטי לעקיצות והפשרה תקינה מ-Pause
+   3. Fade-Out חלק לקריינות (לעצירת גלגל המשימות ללא קטיעה חדה)
+   4. מיקסר עוצמות נפרד (BGM % / Host %), השתקת הכול (M), הקפאה גלובלית (P) ועמעום לווידאו
+   5. סאונד-בורד חי (👏 / 🥁 / 🎺), תזמון אקורד fanfare מדויק, פעימת מתח, קונפטי וניצוצות
    ============================================================================ */
 
 (function () {
@@ -27,26 +27,40 @@
     let isFrozen = false;
     let wasBgmPlayingBeforeFreeze = false;
     let wasHostPlayingBeforeFreeze = false;
+    let wasVisualFallbackBeforeFreeze = false;
     let wasPulseActiveBeforeFreeze = false;
     let wasPulseUrgentBeforeFreeze = false;
 
-    // עמעום בזמן שיחה חיה עם האחים בחו"ל
-    let talkDuckActive = false;
-
-    // מצב מוזיקת הרקע (BGM)
+    // מצב מוזיקת רקע (BGM) + Auto-Ducking
     let bgmPlaying = false;
     let bgmBaseVolume = 0.35;
     let bgmDucked = false;
-    let bgmLoadedSrc = null;
     let bgmFadeRaf = null;
+    let bgmLoadedSrc = '';
     let cloudBgmList = [];
+    let talkDuckActive = false;
 
-    // מצב נגן מנחה האולפן (33 הקלטות MP3)
+    // מצב נגן מנחה האולפן (33 הקלטות host/ + 30 קולות בתים houses/)
     let hostBaseVolume = 1.0;
     let hostPlaying = false;
+    let visualFallbackActive = false;
     let hostSafetyTimer = null;
     let hostOnEndCallback = null;
+    let hostFadeRaf = null;
     const lastRandomPickByGroup = {};
+
+    // זיהוי קבצים זמינים בענן (למניעת בקשות שווא ודילוג מיידי אם קובץ לא הועלה)
+    let cloudInventoryLoaded = false;
+    const availableHostFiles = new Set();
+    const availableHouseFiles = new Set();
+
+    // תור קריינות חכם (Voice Queue – מונע חפיפות וקטיעות)
+    let voiceQueueToken = 0;
+    let voiceQueueActive = false;
+    let voiceQueueItems = [];
+    let voiceQueueOnComplete = null;
+    let voiceQueueGapTimer = null;
+    let voiceQueuePendingResume = false;
 
     // מצב פעימת המתח (Thinking Pulse)
     let pulseTimer = null;
@@ -139,9 +153,9 @@
         } catch (err) {}
     }
 
-    function playChord(notes, stepDelay = 0.06, duration = 0.35, type = 'triangle', volume = 0.14) {
+    function playChord(notes, stepDelay = 0.06, duration = 0.35, type = 'triangle', volume = 0.14, baseOffset = 0) {
         notes.forEach((freq, idx) => {
-            playTone(freq, idx * stepDelay, duration, type, volume);
+            playTone(freq, (baseOffset || 0) + idx * stepDelay, duration, type, volume);
         });
     }
 
@@ -227,7 +241,7 @@
 
             case 'golden':
                 playChord([587.33, 739.99, 880.0, 1174.66, 1479.98], 0.06, 0.5, 'sawtooth', 0.11);
-                playChord([1174.66, 1479.98, 1760.0], 0.08, 0.55, 'sine', 0.12);
+                playChord([1174.66, 1479.98, 1760.0], 0.08, 0.55, 'sine', 0.12, 0.18);
                 break;
 
             case 'openClickers':
@@ -245,9 +259,13 @@
                 break;
 
             case 'vote':
-                // צליל שפריץ פופ קופצני לבועת ההצבעה
                 playTone(640, 0, 0.07, 'sine', 0.14, 1180);
                 playNoiseBurst(0.02, 0.045, 2400, 1.5, 0.07, 'highpass');
+                break;
+
+            case 'roast':
+                playTone(392.0, 0, 0.12, 'triangle', 0.14, 311.13);
+                playTone(523.25, 0.1, 0.16, 'sine', 0.14, 659.25);
                 break;
 
             case 'duplicate':
@@ -291,7 +309,7 @@
                 playTone(523.25, 0.34, 0.15, 'triangle', 0.18);
                 playTone(659.25, 0.52, 0.26, 'triangle', 0.2);
                 playTone(783.99, 0.8, 0.26, 'triangle', 0.2);
-                playChord([523.25, 659.25, 783.99, 1046.5], 0.02, 0.9, 'triangle', 0.16);
+                playChord([523.25, 659.25, 783.99, 1046.5], 0.02, 0.9, 'triangle', 0.16, 1.08);
                 break;
 
             case 'buzzer':
@@ -354,7 +372,7 @@
                 playNoiseBurst(t, 0.095, freq, 1.3, 0.13 * env, 'bandpass');
             }
             setTimeout(() => {
-                if (!hostPlaying) duckBgm(false);
+                if (!hostPlaying && !voiceQueueActive) duckBgm(false);
             }, 2200);
             return;
         }
@@ -372,7 +390,7 @@
             playNoiseBurst(1.72, 0.25, 2200, 0.8, 0.2, 'highpass');
             playTone(110, 1.72, 0.25, 'sine', 0.22, 55);
             setTimeout(() => {
-                if (!hostPlaying) duckBgm(false);
+                if (!hostPlaying && !voiceQueueActive) duckBgm(false);
             }, 2050);
             return;
         }
@@ -382,8 +400,8 @@
             playSfx('fanfare');
             burstGoldSparks(55);
             setTimeout(() => {
-                if (!hostPlaying) duckBgm(false);
-            }, 1700);
+                if (!hostPlaying && !voiceQueueActive) duckBgm(false);
+            }, 2150);
         }
     }
 
@@ -437,11 +455,11 @@
         if (!btn) return;
         if (masterMuted) {
             btn.textContent = '🔇';
-            btn.className = 'px-2 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-800 border border-rose-500 text-rose-200 text-xs font-extrabold transition';
+            btn.className = 'px-2.5 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-800 border border-rose-500 text-rose-200 text-xs font-extrabold transition';
             btn.title = 'כל השמע מושתק – לחץ להפעלה (קיצור: M)';
         } else {
             btn.textContent = '🔊';
-            btn.className = 'px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition';
+            btn.className = 'px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition';
             btn.title = 'השתק / הפעל את כל השמע במכה אחת (קיצור: M)';
         }
     }
@@ -466,10 +484,6 @@
         return masterMuted;
     }
 
-    /**
-     * הקפאת כל ערוצי המשחק (BGM, מנחה, פעימת מתח) עבור "⏸️ עצור תוכנית" –
-     * מבלי לפגוע בשיחת הווידאו והשמע מול האחים בחו"ל!
-     */
     function freezeAudio() {
         if (isFrozen) return;
         isFrozen = true;
@@ -479,6 +493,7 @@
 
         wasBgmPlayingBeforeFreeze = Boolean(bgmEl && !bgmEl.paused && bgmPlaying);
         wasHostPlayingBeforeFreeze = Boolean(hostEl && hostPlaying && !hostEl.paused);
+        wasVisualFallbackBeforeFreeze = Boolean(visualFallbackActive);
         wasPulseActiveBeforeFreeze = Boolean(pulseTimer);
         wasPulseUrgentBeforeFreeze = Boolean(pulseUrgent);
 
@@ -488,6 +503,11 @@
         }
         if (hostEl && hostPlaying && !hostEl.paused) {
             try { hostEl.pause(); } catch (err) {}
+        }
+        if (voiceQueueGapTimer) {
+            clearTimeout(voiceQueueGapTimer);
+            voiceQueueGapTimer = null;
+            voiceQueuePendingResume = true;
         }
         clearHostTimers();
     }
@@ -506,7 +526,18 @@
             hostEl.play().catch(() => {});
             hostSafetyTimer = setTimeout(() => {
                 if (hostPlaying) finishHostPlayback(true);
-            }, 15000);
+            }, 18500);
+        } else if (wasVisualFallbackBeforeFreeze && visualFallbackActive) {
+            hostSafetyTimer = setTimeout(() => {
+                hostSafetyTimer = null;
+                visualFallbackActive = false;
+                const cb = hostOnEndCallback;
+                hostOnEndCallback = null;
+                if (typeof cb === 'function') cb();
+            }, 1800);
+        } else if (voiceQueuePendingResume && voiceQueueActive) {
+            voiceQueuePendingResume = false;
+            runNextVoiceQueueStep(voiceQueueToken);
         }
         if (wasPulseActiveBeforeFreeze) {
             startThinkingPulse(wasPulseUrgentBeforeFreeze);
@@ -514,6 +545,7 @@
 
         wasBgmPlayingBeforeFreeze = false;
         wasHostPlayingBeforeFreeze = false;
+        wasVisualFallbackBeforeFreeze = false;
         wasPulseActiveBeforeFreeze = false;
     }
 
@@ -532,22 +564,22 @@
     }
 
     // =========================================================================
-    // 7. מנוע מנחה האולפן האנושי (33 קבצי MP3 – אפס קטיעות!)
+    // 7. מנוע מנחה האולפן (33 host/ + 30 houses/) ותור קריינות ללא קטיעות
     // =========================================================================
     function updateHostButtonUI() {
         const btn = document.getElementById('hostToggleBtn');
         const label = document.getElementById('hostToggleLabel');
         if (btn) {
             if (hostVoiceEnabled) {
-                btn.className = 'flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-black transition';
+                btn.className = 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-black transition';
                 btn.title = 'קול מנחה האולפן פעיל – לחץ להשתקה';
             } else {
-                btn.className = 'flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-400 text-xs font-black opacity-75 transition';
+                btn.className = 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-400 text-xs font-black opacity-75 transition';
                 btn.title = 'קול מנחה האולפן מושתק – לחץ להפעלה';
             }
         }
         if (label) {
-            label.textContent = hostVoiceEnabled ? 'מנחה' : 'מושתק';
+            label.textContent = hostVoiceEnabled ? 'מנחה פעיל' : 'מנחה מושתק';
         }
     }
 
@@ -590,12 +622,35 @@
             clearTimeout(hostSafetyTimer);
             hostSafetyTimer = null;
         }
+        if (hostFadeRaf) {
+            cancelAnimationFrame(hostFadeRaf);
+            hostFadeRaf = null;
+        }
+    }
+
+    function clearVoiceQueue(invokeComplete = false) {
+        voiceQueueToken += 1;
+        voiceQueueActive = false;
+        voiceQueueItems = [];
+        voiceQueuePendingResume = false;
+        if (voiceQueueGapTimer) {
+            clearTimeout(voiceQueueGapTimer);
+            voiceQueueGapTimer = null;
+        }
+        const cb = voiceQueueOnComplete;
+        voiceQueueOnComplete = null;
+        if (invokeComplete && typeof cb === 'function') {
+            try { cb(); } catch (err) {}
+        }
     }
 
     function finishHostPlayback(invokeCallback = true) {
         clearHostTimers();
         hostPlaying = false;
-        duckBgm(false);
+        visualFallbackActive = false;
+        if (!voiceQueueActive) {
+            duckBgm(false);
+        }
 
         const cb = hostOnEndCallback;
         hostOnEndCallback = null;
@@ -607,6 +662,7 @@
     }
 
     function stopHostVoice(invokeCallback = false) {
+        clearVoiceQueue(false);
         const el = document.getElementById('hostVoiceAudio');
         if (el) {
             try {
@@ -614,9 +670,40 @@
                 el.onerror = null;
                 el.pause();
                 el.currentTime = 0;
+                el.volume = hostBaseVolume;
             } catch (err) {}
         }
         finishHostPlayback(invokeCallback);
+    }
+
+    /**
+     * החלשה חלקה של קול המנחה (למשל בעצירת גלגל המשימות לפני הכרזת הזוכה)
+     */
+    function fadeOutHostVoice(durationMs = 360, onDone) {
+        const el = document.getElementById('hostVoiceAudio');
+        if (!el || !hostPlaying || el.paused) {
+            stopHostVoice(false);
+            if (typeof onDone === 'function') onDone();
+            return;
+        }
+
+        clearHostTimers();
+        const startVol = el.volume;
+        const startTime = performance.now();
+        const dur = Math.max(80, Number(durationMs) || 360);
+
+        function step(now) {
+            const t = Math.min(1, (now - startTime) / dur);
+            el.volume = Math.max(0.01, startVol * (1 - t));
+            if (t < 1) {
+                hostFadeRaf = requestAnimationFrame(step);
+            } else {
+                hostFadeRaf = null;
+                stopHostVoice(false);
+                if (typeof onDone === 'function') onDone();
+            }
+        }
+        hostFadeRaf = requestAnimationFrame(step);
     }
 
     function pauseHostVoice() {
@@ -633,48 +720,93 @@
             el.play().catch(() => {});
             hostSafetyTimer = setTimeout(() => {
                 if (hostPlaying) finishHostPlayback(true);
-            }, 15000);
+            }, 18500);
         }
     }
 
-    /**
-     * ניגון קובץ מנחה מתוך audio/host/{clipKey}.mp3 עם maxDurationMs נדיב (18 שנ׳)
-     * כדי שאף אחד מ-33 הקבצים לא ייחתך באמצע לעולם!
-     */
-    function playHost(clipKey, options = {}) {
-        const onEnd = typeof options.onEnd === 'function' ? options.onEnd : null;
+    function hasCloudClip(folder, cleanName) {
+        const fileName = `${cleanName}.mp3`;
+        if (!cloudInventoryLoaded) return true;
+        if (folder === 'houses') {
+            return availableHouseFiles.size === 0 ? false : availableHouseFiles.has(fileName);
+        }
+        return availableHostFiles.size === 0 ? true : availableHostFiles.has(fileName);
+    }
 
-        if (!hostVoiceEnabled || masterMuted || isFrozen || !clipKey) {
-            if (onEnd) setTimeout(onEnd, 60);
+    function playSingleClipInternal(folder, clipKey, options = {}) {
+        const onStart = typeof options.onStart === 'function' ? options.onStart : null;
+        const onEnd = typeof options.onEnd === 'function' ? options.onEnd : null;
+        const visualFallbackMs = Math.max(0, Number(options.visualFallbackMs || 0));
+        const data = getData();
+        const settings = data ? data.getSettings() : {};
+
+        const cleanName = String(clipKey || '').replace(/\.mp3$/i, '');
+        if (!cleanName || isFrozen) {
+            if (onEnd) setTimeout(onEnd, 40);
             return false;
         }
 
-        const interrupt = options.interrupt !== false;
-        if (hostPlaying && !interrupt) {
-            if (onEnd) setTimeout(onEnd, 60);
+        // בדיקת מתגים ייעודיים לקולות בתים ועקיצות
+        if (folder === 'houses') {
+            const isRoast = cleanName.endsWith('_roast');
+            if (isRoast && settings.aiRoastsEnabled === false) {
+                if (onEnd) setTimeout(onEnd, 40);
+                return false;
+            }
+            if (!isRoast && settings.houseVoicesEnabled === false) {
+                if (onEnd) setTimeout(onEnd, 40);
+                return false;
+            }
+        }
+
+        const canPlayAudio = hostVoiceEnabled && !masterMuted && hasCloudClip(folder, cleanName);
+        if (!canPlayAudio) {
+            if (visualFallbackMs > 0 && onStart) {
+                try { onStart(); } catch (err) {}
+                visualFallbackActive = true;
+                hostOnEndCallback = onEnd;
+                hostSafetyTimer = setTimeout(() => {
+                    hostSafetyTimer = null;
+                    visualFallbackActive = false;
+                    const cb = hostOnEndCallback;
+                    hostOnEndCallback = null;
+                    if (typeof cb === 'function') cb();
+                }, visualFallbackMs);
+                return true;
+            }
+            if (onEnd) setTimeout(onEnd, 40);
             return false;
         }
 
         const el = document.getElementById('hostVoiceAudio');
         if (!el) {
-            if (onEnd) setTimeout(onEnd, 60);
+            if (onEnd) setTimeout(onEnd, 40);
             return false;
         }
 
-        stopHostVoice(false);
+        clearHostTimers();
+        try {
+            el.onended = null;
+            el.onerror = null;
+            el.pause();
+            el.currentTime = 0;
+        } catch (err) {}
 
-        const cleanName = String(clipKey).replace(/\.mp3$/i, '');
-        const srcUrl = `audio/host/${encodeURIComponent(cleanName)}.mp3`;
+        const dir = folder === 'houses' ? 'audio/houses' : 'audio/host';
+        const srcUrl = `${dir}/${encodeURIComponent(cleanName)}.mp3`;
 
         hostPlaying = true;
         hostOnEndCallback = onEnd;
         duckBgm(true);
 
+        if (onStart) {
+            try { onStart(); } catch (err) {}
+        }
+
         el.onended = () => finishHostPlayback(true);
         el.onerror = () => finishHostPlayback(true);
 
-        // טיימאאוט בטיחות נדיב (18 שניות כברירת מחדל) – הקובץ עצמו מפעיל onended מיד בסיומו!
-        const safetyMs = Number(options.maxDurationMs || 18000);
+        const safetyMs = Number(options.maxDurationMs || 18500);
         hostSafetyTimer = setTimeout(() => {
             if (hostPlaying) {
                 finishHostPlayback(true);
@@ -698,17 +830,181 @@
         }
     }
 
-    function playHostRandom(clipKeys, options = {}) {
-        if (!Array.isArray(clipKeys) || clipKeys.length === 0) return false;
-        if (clipKeys.length === 1) return playHost(clipKeys[0], options);
+    function runNextVoiceQueueStep(myToken) {
+        if (myToken !== voiceQueueToken || !voiceQueueActive) return;
 
+        if (isFrozen) {
+            voiceQueuePendingResume = true;
+            return;
+        }
+
+        if (voiceQueueItems.length === 0) {
+            voiceQueueActive = false;
+            duckBgm(false);
+            const doneCb = voiceQueueOnComplete;
+            voiceQueueOnComplete = null;
+            if (typeof doneCb === 'function') {
+                try { doneCb(); } catch (err) {}
+            }
+            return;
+        }
+
+        const nextItem = voiceQueueItems.shift();
+        const folder = nextItem.folder === 'houses' ? 'houses' : 'host';
+        const gapAfterMs = Math.max(0, Number(nextItem.gapMs ?? 180));
+
+        const proceedAfterItem = () => {
+            if (typeof nextItem.onEnd === 'function') {
+                try { nextItem.onEnd(); } catch (err) {}
+            }
+            if (myToken !== voiceQueueToken || !voiceQueueActive) return;
+            if (voiceQueueItems.length === 0) {
+                runNextVoiceQueueStep(myToken);
+                return;
+            }
+            if (isFrozen) {
+                voiceQueuePendingResume = true;
+                return;
+            }
+            voiceQueueGapTimer = setTimeout(() => {
+                voiceQueueGapTimer = null;
+                runNextVoiceQueueStep(myToken);
+            }, gapAfterMs);
+        };
+
+        playSingleClipInternal(folder, nextItem.key, {
+            maxDurationMs: nextItem.maxDurationMs || 18500,
+            visualFallbackMs: nextItem.visualFallbackMs || 0,
+            onStart: nextItem.onStart,
+            onEnd: proceedAfterItem
+        });
+    }
+
+    function playVoiceQueue(items, options = {}) {
+        const onComplete = typeof options.onComplete === 'function' ? options.onComplete : null;
+        const interrupt = options.interrupt !== false;
+        const cleanList = Array.isArray(items) ? items.filter((it) => it && it.key) : [];
+
+        if (cleanList.length === 0 || isFrozen) {
+            if (onComplete) setTimeout(onComplete, 60);
+            return false;
+        }
+
+        if (interrupt) {
+            stopHostVoice(false);
+        } else if (voiceQueueActive) {
+            voiceQueueItems.push(...cleanList);
+            if (onComplete) {
+                const prevDone = voiceQueueOnComplete;
+                voiceQueueOnComplete = () => {
+                    if (typeof prevDone === 'function') prevDone();
+                    onComplete();
+                };
+            }
+            return true;
+        } else if (hostPlaying || visualFallbackActive) {
+            // שרשור אוטומטי לסיום קטע בודד שכבר מתנגן (מונע תקיעת תור כשה-interrupt הוא false)
+            voiceQueueToken += 1;
+            const chainedToken = voiceQueueToken;
+            voiceQueueActive = true;
+            voiceQueueItems = cleanList.slice();
+            voiceQueueOnComplete = onComplete;
+            voiceQueuePendingResume = false;
+
+            const prevEnd = hostOnEndCallback;
+            hostOnEndCallback = () => {
+                if (typeof prevEnd === 'function') {
+                    try { prevEnd(); } catch (err) {}
+                }
+                if (chainedToken !== voiceQueueToken || !voiceQueueActive) return;
+                if (isFrozen) {
+                    voiceQueuePendingResume = true;
+                    return;
+                }
+                voiceQueueGapTimer = setTimeout(() => {
+                    voiceQueueGapTimer = null;
+                    runNextVoiceQueueStep(chainedToken);
+                }, 180);
+            };
+            return true;
+        }
+
+        voiceQueueToken += 1;
+        const myToken = voiceQueueToken;
+        voiceQueueActive = true;
+        voiceQueueItems = cleanList.slice();
+        voiceQueueOnComplete = onComplete;
+        voiceQueuePendingResume = false;
+
+        runNextVoiceQueueStep(myToken);
+        return true;
+    }
+
+    function playHost(clipKey, options = {}) {
+        const onEnd = typeof options.onEnd === 'function' ? options.onEnd : null;
+        const interrupt = options.interrupt !== false;
+
+        if (!hostVoiceEnabled || masterMuted || isFrozen || !clipKey) {
+            if (onEnd) setTimeout(onEnd, 50);
+            return false;
+        }
+
+        if ((hostPlaying || voiceQueueActive) && !interrupt) {
+            if (onEnd) setTimeout(onEnd, 50);
+            return false;
+        }
+
+        if (interrupt) {
+            stopHostVoice(false);
+        }
+
+        return playSingleClipInternal('host', clipKey, {
+            maxDurationMs: options.maxDurationMs || 18500,
+            onStart: options.onStart,
+            onEnd
+        });
+    }
+
+    function pickRandomHostKey(clipKeys) {
+        if (!Array.isArray(clipKeys) || clipKeys.length === 0) return '';
+        if (clipKeys.length === 1) return clipKeys[0];
         const groupKey = clipKeys.join('|');
         const lastKey = lastRandomPickByGroup[groupKey];
         const candidates = clipKeys.filter((k) => k !== lastKey);
         const picked = candidates[Math.floor(Math.random() * candidates.length)] || clipKeys[0];
         lastRandomPickByGroup[groupKey] = picked;
+        return picked;
+    }
 
+    function playHostRandom(clipKeys, options = {}) {
+        const picked = pickRandomHostKey(clipKeys);
+        if (!picked) return false;
         return playHost(picked, options);
+    }
+
+    function playHouseVoice(houseId, variant = 'fast', options = {}) {
+        const id = Number(houseId);
+        if (!id) {
+            if (typeof options.onEnd === 'function') setTimeout(options.onEnd, 40);
+            return false;
+        }
+        const safeVar = ['fast', 'win', 'roast'].includes(variant) ? variant : 'fast';
+        const clipKey = `h${id}_${safeVar}`;
+        const interrupt = options.interrupt !== false;
+
+        if ((hostPlaying || voiceQueueActive) && !interrupt) {
+            if (typeof options.onEnd === 'function') setTimeout(options.onEnd, 40);
+            return false;
+        }
+        if (interrupt) {
+            stopHostVoice(false);
+        }
+        return playSingleClipInternal('houses', clipKey, {
+            maxDurationMs: options.maxDurationMs || 15000,
+            visualFallbackMs: options.visualFallbackMs || 0,
+            onStart: options.onStart,
+            onEnd: options.onEnd
+        });
     }
 
     // =========================================================================
@@ -785,7 +1081,7 @@
         if (!select) return;
 
         if (!Array.isArray(tracks) || tracks.length === 0) {
-            select.innerHTML = `<option value="">🎵 בחר שיר (📂 מהמחשב)</option>`;
+            select.innerHTML = '<option value="">🎵 בחר שיר (📂 מהמחשב)</option>';
             return;
         }
 
@@ -814,9 +1110,20 @@
         fetch('/api/audio-list')
             .then((res) => (res.ok ? res.json() : null))
             .then((json) => {
-                if (!json || !Array.isArray(json.bgm)) return;
-                cloudBgmList = json.bgm;
-                populateBgmSelector(cloudBgmList);
+                if (!json) return;
+                cloudInventoryLoaded = true;
+                if (Array.isArray(json.host)) {
+                    availableHostFiles.clear();
+                    json.host.forEach((f) => availableHostFiles.add(f));
+                }
+                if (Array.isArray(json.houses)) {
+                    availableHouseFiles.clear();
+                    json.houses.forEach((f) => availableHouseFiles.add(f));
+                }
+                if (Array.isArray(json.bgm)) {
+                    cloudBgmList = json.bgm;
+                    populateBgmSelector(cloudBgmList);
+                }
             })
             .catch(() => {});
     }
@@ -862,7 +1169,7 @@
         if (idx >= list.length) {
             bgmPlaying = false;
             updateBgmButtonUI();
-            showAudioToast('📂 לחץ על 📂 ליד כפתור המוזיקה כדי לטעון שיר MP3 מהמחשב');
+            showAudioToast('📂 לחץ על 📂 מהמחשב במגירת הבמאי כדי לטעון שיר MP3');
             return;
         }
 
@@ -1210,6 +1517,11 @@
 
         playHost,
         playHostRandom,
+        pickRandomHostKey,
+        playHouseVoice,
+        playVoiceQueue,
+        clearVoiceQueue,
+        fadeOutHostVoice,
         stopHostVoice,
         pauseHostVoice,
         resumeHostVoice,
@@ -1217,6 +1529,8 @@
         setHostVoiceEnabled,
         setHostVolume,
         isHostVoiceEnabled: () => hostVoiceEnabled,
+        isVoiceActive: () => Boolean(hostPlaying || voiceQueueActive),
+        getHouseVoicesCount: () => availableHouseFiles.size,
 
         loadCloudAudioList,
         selectCloudBgm,

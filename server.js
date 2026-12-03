@@ -29,6 +29,7 @@ app.use(express.urlencoded({ extended: true }));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const AUDIO_BGM_DIR = path.join(PUBLIC_DIR, 'audio', 'bgm');
 const AUDIO_HOST_DIR = path.join(PUBLIC_DIR, 'audio', 'host');
+const AUDIO_HOUSES_DIR = path.join(PUBLIC_DIR, 'audio', 'houses');
 
 // הגשת כל קבצי הממשק, העיצוב, הסקריפטים וקבצי השמע מתיקיית public/
 app.use(express.static(PUBLIC_DIR));
@@ -78,6 +79,7 @@ const gameState = {
         phase: 'idle', // idle | reading | answering | revealed | buzzer_waiting | buzzer_locked | podium
         stageId: null,
         stageTitle: '',
+        stageTheme: '',
         questionTag: '',
         questionTitle: '',
         questionText: '',
@@ -86,6 +88,7 @@ const gameState = {
         isPoll: false,
         durationSec: 10,
         readDelaySec: 8,
+        extraTimeLabel: '',
         phaseStartedAt: null,
         paused: false,
         pauseReason: '',
@@ -605,13 +608,16 @@ app.get('/play', (req, res) => {
 app.get('/api/audio-list', (req, res) => {
     const bgmList = listMp3Files(AUDIO_BGM_DIR, '/audio/bgm');
     const hostList = listMp3Files(AUDIO_HOST_DIR, '/audio/host');
+    const housesList = listMp3Files(AUDIO_HOUSES_DIR, '/audio/houses');
     const rootSongs = listMp3Files(PUBLIC_DIR, '');
 
     res.json({
         ok: true,
         bgm: [...bgmList, ...rootSongs],
         hostCount: hostList.length,
-        host: hostList.map((f) => f.name)
+        host: hostList.map((f) => f.name),
+        housesCount: housesList.length,
+        houses: housesList.map((f) => f.name)
     });
 });
 
@@ -627,13 +633,14 @@ app.get('/status', (req, res) => {
     const onlinePlayers = getOnlinePlayersSummary();
     const bgmCount = listMp3Files(AUDIO_BGM_DIR, '/audio/bgm').length;
     const hostCount = listMp3Files(AUDIO_HOST_DIR, '/audio/host').length;
+    const housesCount = listMp3Files(AUDIO_HOUSES_DIR, '/audio/houses').length;
     const lobby = buildLobbySnapshot();
 
     res.send(`
         <html dir="rtl" lang="he">
-        <head><meta charset="utf-8"><title>סטטוס שרת v3.0 - המרוץ לאור</title></head>
+        <head><meta charset="utf-8"><title>סטטוס שרת v3.5 - המרוץ לאור</title></head>
         <body style="font-family: sans-serif; text-align: center; padding: 36px; background: #030611; color: #fef08a; line-height: 1.8;">
-            <h1>🕎 שרת "המרוץ לאור" (מהדורת אולפן v3.0) פעיל בענן!</h1>
+            <h1>🕎 שרת "המרוץ לאור" (מהדורת אולפן v3.5) פעיל בענן!</h1>
             <div style="max-width: 620px; margin: 20px auto; padding: 22px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
                 <p style="font-size: 17px; margin: 6px 0;">
                     ☎️ מספר המשחק (ימות המשיח): <strong>${gameState.phoneNumber} (שלוחה ${gameState.phoneExt})</strong><br>
@@ -642,7 +649,7 @@ app.get('/status', (req, res) => {
                     ✈️ אחים מחו״ל מחוברים ב-/play: <strong>${counts.players}</strong>
                     ${onlinePlayers.length ? `(${onlinePlayers.map((p) => p.houseName).join(', ')})` : ''}<br>
                     📞 סטטוס סיבוב: <strong>${gameState.showPaused ? 'מושהה ⏸️' : currentRound.active ? 'פתוח להצבעה ✅' : 'ממתין לשאלה הבאה ⏳'}</strong><br>
-                    🎙️ קבצי מנחה בענן: <strong>${hostCount}</strong> • 🎵 שירי רקע בענן: <strong>${bgmCount}</strong><br>
+                    🎙️ קבצי מנחה בענן: <strong>${hostCount}</strong> • 🗣️ קולות בתים ועקיצות: <strong>${housesCount}</strong> • 🎵 שירי רקע: <strong>${bgmCount}</strong><br>
                     🔑 קוד כניסה לחו״ל (PIN): <strong>${gameState.pin}</strong>
                 </p>
             </div>
@@ -888,6 +895,7 @@ wss.on('connection', (ws) => {
                     phase: 'reading',
                     stageId: data.stageId || null,
                     stageTitle: data.stageTitle || '',
+                    stageTheme: data.stageTheme || (data.stageId ? `candle-theme-${data.stageId}` : ''),
                     questionTag: data.questionTag || '',
                     questionTitle: data.questionTitle || '',
                     questionText: data.questionText || '',
@@ -896,6 +904,7 @@ wss.on('connection', (ws) => {
                     isPoll: Boolean(data.isPoll),
                     durationSec: Number(data.durationSec || 10),
                     readDelaySec: Number(data.readDelaySec || 8),
+                    extraTimeLabel: String(data.extraTimeLabel || ''),
                     phaseStartedAt: Date.now(),
                     paused: Boolean(gameState.showPaused),
                     pauseReason: gameState.pauseReason || '',
@@ -926,7 +935,9 @@ wss.on('connection', (ws) => {
                 gameState.screen = {
                     ...gameState.screen,
                     phase: mode === 'buzzer' ? 'buzzer_waiting' : 'answering',
+                    stageId: data.stageId !== undefined ? data.stageId : gameState.screen.stageId,
                     stageTitle: data.stageTitle || gameState.screen.stageTitle,
+                    stageTheme: data.stageTheme || gameState.screen.stageTheme || (data.stageId ? `candle-theme-${data.stageId}` : ''),
                     questionTag: data.questionTag || gameState.screen.questionTag,
                     questionTitle: data.questionTitle || gameState.screen.questionTitle,
                     questionText: data.questionText || data.questionTitle || gameState.screen.questionText,
@@ -934,6 +945,7 @@ wss.on('connection', (ws) => {
                     isGolden: data.isGolden !== undefined ? Boolean(data.isGolden) : gameState.screen.isGolden,
                     isPoll: data.isPoll !== undefined ? Boolean(data.isPoll) : gameState.screen.isPoll,
                     durationSec: Number(data.durationSec || gameState.screen.durationSec || 10),
+                    extraTimeLabel: data.extraTimeLabel !== undefined ? String(data.extraTimeLabel || '') : (gameState.screen.extraTimeLabel || ''),
                     phaseStartedAt: currentRound.startTime,
                     paused: Boolean(gameState.showPaused),
                     pauseReason: gameState.pauseReason || '',
@@ -1353,5 +1365,5 @@ wss.on('close', () => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-    console.log(`Hanukkah Studio Server v3.0 listening on port ${PORT}`);
+    console.log(`Hanukkah Studio Server v3.5 listening on port ${PORT}`);
 });

@@ -1,0 +1,1239 @@
+/\* ============================================================================
+המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – קובץ CSS מלא ונקי)
+קובץ עיצוב ראשי: public/css/styles.css
+
+כולל:
+
+1. שתי ערכות נושא: Obsidian Deep Dark (ברירת מחדל למקרן) + Studio Blue
+
+2. 8 עולמות צבע יוקרתיים במעבר חלק בין נרות 1–8 + פודיום 24K
+
+3. תאורת אולפן חכמה לפי המתח (קריאה / מענה / אדרנלין אדום / זהב)
+
+4. מגירת שולחן הבמאי + Clean TV Mode + כרזת כניסת נר + באנר עקיצות AI
+
+5. בועות הצבעה משפריצות ב-16 אזורי שוליים בטוחים + חלקיקי שפריץ וכוכבים
+
+6. חלונית וידאו PiP מרחפת + מסך לובי חי + פס שלישיית צמרת
+
+7. חנוכייה תלת-ממדית Parallax + קלף 3D מתהפך + שעון עצר עגול + פודיום
+   ============================================================================ \*/
+
+:root {
+\--font-body: 'Heebo', system-ui, -apple-system, sans-serif;
+\--font-display: 'Rubik', 'Heebo', sans-serif;
+\--gold-bright: #fef08a;
+\--gold-main: #fbbf24;
+\--gold-deep: #d97706;
+\--card-bg-dark: rgba(6, 10, 22, 0.92);
+\--card-bg-soft: rgba(12, 18, 36, 0.88);
+}
+
+* {
+  box-sizing: border-box;
+  \-webkit-tap-highlight-color: transparent;
+  }
+
+html,
+body {
+margin: 0;
+padding: 0;
+font-family: var(--font-body);
+background-color: #02040a;
+color: #f8fafc;
+}
+
+.font-display {
+font-family: var(--font-display);
+}
+
+/\* ============================================================================
+
+1. רקעי האולפן, ערכות הנושא ותאורת המתח החכמה
+   ============================================================================ \*/
+   .studio-bg {
+   position: fixed;
+   inset: 0;
+   z-index: 0;
+   pointer-events: none;
+   transition: background 0.85s ease, filter 0.6s ease;
+   }
+
+/\* ערכת נושא 1 (ברירת מחדל): Obsidian Deep Dark – שחור חצות חד ללא סנוור \*/
+body.theme-obsidian .studio-bg {
+background:
+radial-gradient(ellipse 70% 44% at 50% -4%, rgba(251, 191, 36, 0.14), transparent 64%),
+radial-gradient(ellipse 46% 36% at 12% 88%, rgba(30, 64, 175, 0.18), transparent 68%),
+radial-gradient(ellipse 46% 36% at 88% 88%, rgba(16, 185, 129, 0.12), transparent 68%),
+linear-gradient(168deg, #02040a 0%, #060b18 52%, #020409 100%);
+}
+
+body.theme-obsidian .app-header,
+body.theme-obsidian .app-footer {
+background: rgba(3, 6, 15, 0.92);
+}
+
+/\* ערכת נושא 2: Studio Royal Blue – אווירת שעשועון טלוויזיה כחולה חגיגית \*/
+body.theme-studio .studio-bg {
+background:
+radial-gradient(ellipse 76% 48% at 50% -2%, rgba(254, 240, 138, 0.24), transparent 65%),
+radial-gradient(ellipse 52% 40% at 15% 85%, rgba(59, 130, 246, 0.34), transparent 70%),
+radial-gradient(ellipse 52% 40% at 85% 85%, rgba(99, 102, 241, 0.28), transparent 70%),
+linear-gradient(165deg, #071433 0%, #0e245c 48%, #09183d 100%);
+}
+
+body.theme-studio .app-header,
+body.theme-studio .app-footer {
+background: rgba(7, 17, 44, 0.9);
+}
+
+/\* אלומות אור אולפן עליונות + וינייט רך \*/
+.studio-beams {
+position: fixed;
+inset: 0;
+z-index: 0;
+pointer-events: none;
+background:
+conic-gradient(from 195deg at 18% -10%, rgba(251, 191, 36, 0.08) 0deg, transparent 22deg, transparent 360deg),
+conic-gradient(from 142deg at 82% -10%, rgba(56, 189, 248, 0.08) 0deg, transparent 22deg, transparent 360deg);
+opacity: 0.78;
+animation: studioBeamSway 11s ease-in-out infinite alternate;
+}
+
+.studio-vignette {
+position: fixed;
+inset: 0;
+z-index: 0;
+pointer-events: none;
+background: radial-gradient(circle at 50% 50%, transparent 54%, rgba(0, 0, 0, 0.58) 100%);
+}
+
+@keyframes studioBeamSway {
+0%   { opacity: 0.65; transform: scale(1) translateX(-1%); }
+100% { opacity: 0.95; transform: scale(1.03) translateX(1%); }
+}
+
+/\* מצבי תאורה דינמיים לפי שלב השאלה \*/
+body.mood-reading .studio-beams {
+filter: hue-rotate(-14deg) brightness(1.05);
+}
+
+body.mood-answering .studio-beams {
+filter: hue-rotate(48deg) brightness(1.18);
+}
+
+body.mood-golden .studio-bg {
+background:
+radial-gradient(ellipse 80% 50% at 50% 0%, rgba(253, 224, 71, 0.3), transparent 64%),
+radial-gradient(ellipse 54% 42% at 15% 85%, rgba(217, 119, 6, 0.25), transparent 68%),
+linear-gradient(165deg, #120b02 0%, #241604 50%, #0b0702 100%);
+}
+
+body.mood-reveal .studio-beams {
+filter: brightness(1.3);
+}
+
+/\* הקפאת תוכנית גלובלית (P) – מעמעמת בעדינות את הבמה בעוד הווידאו נשאר בהיר \*/
+body.show-frozen #mainContainer {
+filter: saturate(0.65) brightness(0.76);
+transition: filter 0.35s ease;
+}
+
+/\* ============================================================================
+1B. 8 עולמות צבע יוקרתיים לכל נר (v3.5 – מעבר צבעים חלק ומובחן לכל שלב!)
+============================================================================ \*/
+body.candle-theme-1 .studio-bg {
+background:
+radial-gradient(ellipse 72% 46% at 50% -4%, rgba(56, 189, 248, 0.22), transparent 64%),
+radial-gradient(ellipse 46% 38% at 12% 86%, rgba(30, 64, 175, 0.26), transparent 68%),
+radial-gradient(ellipse 46% 38% at 88% 86%, rgba(251, 191, 36, 0.14), transparent 68%),
+linear-gradient(165deg, #020614 0%, #061229 48%, #02050f 100%);
+}
+body.candle-theme-1 .question-stage-card { border-color: rgba(56, 189, 248, 0.54); }
+
+body.candle-theme-2 .studio-bg {
+background:
+radial-gradient(ellipse 74% 48% at 50% -4%, rgba(192, 132, 252, 0.24), transparent 64%),
+radial-gradient(ellipse 48% 38% at 12% 86%, rgba(107, 33, 168, 0.26), transparent 68%),
+radial-gradient(ellipse 48% 38% at 88% 86%, rgba(244, 114, 182, 0.16), transparent 68%),
+linear-gradient(165deg, #080312 0%, #15092b 48%, #07030f 100%);
+}
+body.candle-theme-2 .question-stage-card { border-color: rgba(192, 132, 252, 0.58); }
+
+body.candle-theme-3 .studio-bg {
+background:
+radial-gradient(ellipse 76% 48% at 50% -4%, rgba(244, 63, 94, 0.26), transparent 64%),
+radial-gradient(ellipse 48% 38% at 12% 86%, rgba(153, 27, 27, 0.28), transparent 68%),
+radial-gradient(ellipse 48% 38% at 88% 86%, rgba(245, 158, 11, 0.18), transparent 68%),
+linear-gradient(165deg, #120307 0%, #240710 48%, #0d0205 100%);
+}
+body.candle-theme-3 .question-stage-card { border-color: rgba(251, 113, 133, 0.62); }
+
+body.candle-theme-4 .studio-bg {
+background:
+radial-gradient(ellipse 76% 48% at 50% -4%, rgba(251, 146, 60, 0.25), transparent 64%),
+radial-gradient(ellipse 48% 38% at 12% 86%, rgba(154, 52, 18, 0.28), transparent 68%),
+radial-gradient(ellipse 48% 38% at 88% 86%, rgba(234, 179, 8, 0.18), transparent 68%),
+linear-gradient(165deg, #120702 0%, #241005 48%, #0d0502 100%);
+}
+body.candle-theme-4 .question-stage-card { border-color: rgba(251, 146, 60, 0.6); }
+
+body.candle-theme-5 .studio-bg {
+background:
+radial-gradient(ellipse 76% 48% at 50% -4%, rgba(52, 211, 153, 0.24), transparent 64%),
+radial-gradient(ellipse 48% 38% at 12% 86%, rgba(6, 95, 70, 0.28), transparent 68%),
+radial-gradient(ellipse 48% 38% at 88% 86%, rgba(251, 191, 36, 0.15), transparent 68%),
+linear-gradient(165deg, #020d0a 0%, #051d17 48%, #020908 100%);
+}
+body.candle-theme-5 .question-stage-card { border-color: rgba(52, 211, 153, 0.56); }
+
+body.candle-theme-6 .studio-bg {
+background:
+radial-gradient(ellipse 76% 48% at 50% -4%, rgba(253, 224, 71, 0.22), transparent 64%),
+radial-gradient(ellipse 48% 38% at 12% 86%, rgba(49, 46, 129, 0.28), transparent 68%),
+radial-gradient(ellipse 48% 38% at 88% 86%, rgba(245, 158, 11, 0.18), transparent 68%),
+linear-gradient(165deg, #040717 0%, #0d1536 48%, #040612 100%);
+}
+body.candle-theme-6 .question-stage-card { border-color: rgba(253, 224, 71, 0.62); }
+
+body.candle-theme-7 .studio-bg {
+background:
+radial-gradient(ellipse 76% 48% at 50% -4%, rgba(232, 121, 249, 0.25), transparent 64%),
+radial-gradient(ellipse 48% 38% at 12% 86%, rgba(134, 25, 143, 0.26), transparent 68%),
+radial-gradient(ellipse 48% 38% at 88% 86%, rgba(34, 211, 238, 0.18), transparent 68%),
+linear-gradient(165deg, #100314 0%, #22072b 48%, #090310 100%);
+}
+body.candle-theme-7 .question-stage-card { border-color: rgba(244, 114, 182, 0.62); }
+
+body.candle-theme-8 .studio-bg,
+body.candle-theme-podium .studio-bg {
+background:
+radial-gradient(ellipse 80% 52% at 50% -2%, rgba(254, 240, 138, 0.28), transparent 64%),
+radial-gradient(ellipse 52% 42% at 15% 84%, rgba(180, 83, 9, 0.24), transparent 68%),
+radial-gradient(ellipse 52% 42% at 85% 84%, rgba(217, 119, 6, 0.22), transparent 68%),
+linear-gradient(165deg, #100902 0%, #211304 48%, #090602 100%);
+}
+
+/\* במצב אדרנלין אדום ב-3 השניות האחרונות – המתח תמיד גובר על צבע הנר! \*/
+body.mood-urgent .studio-bg {
+background:
+radial-gradient(ellipse 80% 52% at 50% 0%, rgba(244, 63, 94, 0.36), transparent 64%),
+radial-gradient(ellipse 58% 45% at 15% 65%, rgba(249, 115, 22, 0.24), transparent 68%),
+linear-gradient(165deg, #13030a 0%, #260613 50%, #0c0207 100%) !important;
+}
+
+body.mood-urgent .studio-vignette {
+box-shadow: inset 0 0 90px rgba(244, 63, 94, 0.45);
+animation: urgentEdgePulse 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes urgentEdgePulse {
+0%   { box-shadow: inset 0 0 60px rgba(244, 63, 94, 0.28); }
+100% { box-shadow: inset 0 0 125px rgba(244, 63, 94, 0.58); }
+}
+
+/\* ============================================================================
+1C. מגירת "🎛️ שולחן הבמאי" + מסך שידור נקי + כרזת כניסת נר + באנר עקיצות AI
+============================================================================ \*/
+.director-drawer-panel {
+background: linear-gradient(170deg, rgba(4, 7, 16, 0.98) 0%, rgba(10, 16, 34, 0.98) 100%);
+backdrop-filter: blur(22px);
+\-webkit-backdrop-filter: blur(22px);
+transform: translateX(-105%);
+transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.director-drawer-panel.drawer-open {
+transform: translateX(0);
+}
+
+.drawer-section {
+padding: 0.75rem;
+border-radius: 1rem;
+background: rgba(15, 23, 42, 0.68);
+border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+/\* במצב שידור נקי (Clean TV Mode) מסתירים כפתורי ניהול משניים מהבמה \*/
+body.clean-tv-mode .clean-tv-hide {
+display: none !important;
+}
+
+.stage-bumper-card {
+background:
+radial-gradient(circle at 50% 15%, rgba(254, 240, 138, 0.28), transparent 60%),
+linear-gradient(145deg, rgba(12, 18, 42, 0.96) 0%, rgba(24, 34, 74, 0.94) 55%, rgba(6, 10, 24, 0.98) 100%);
+box-shadow:
+0 0 80px rgba(251, 191, 36, 0.45),
+0 28px 70px rgba(0, 0, 0, 0.88),
+inset 0 2px 12px rgba(255, 255, 255, 0.22);
+animation: goldenAlertPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ai-roast-card {
+background: linear-gradient(135deg, rgba(46, 16, 101, 0.96) 0%, rgba(15, 23, 42, 0.97) 58%, rgba(88, 28, 135, 0.95) 100%);
+box-shadow:
+0 18px 46px rgba(0, 0, 0, 0.85),
+0 0 36px rgba(217, 70, 239, 0.48);
+animation: popBounceIn 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/\* ============================================================================
+2\. כרטיסי זכוכית פרימיום, מסך כניסה, התרעת נר הזהב ואנימציות בסיס
+============================================================================ \*/
+.studio-gate-card,
+.premium-card {
+background: linear-gradient(155deg, rgba(8, 13, 28, 0.96) 0%, rgba(14, 21, 44, 0.94) 100%);
+box-shadow:
+0 24px 64px rgba(0, 0, 0, 0.85),
+inset 0 1px 0 rgba(255, 255, 255, 0.12);
+backdrop-filter: blur(18px);
+\-webkit-backdrop-filter: blur(18px);
+}
+
+.question-stage-card {
+background: linear-gradient(158deg, rgba(6, 10, 24, 0.92) 0%, rgba(11, 18, 38, 0.88) 100%);
+border: 2px solid rgba(251, 191, 36, 0.36);
+box-shadow:
+0 22px 58px rgba(0, 0, 0, 0.78),
+inset 0 1px 0 rgba(255, 255, 255, 0.1);
+backdrop-filter: blur(16px);
+\-webkit-backdrop-filter: blur(16px);
+transition: border-color 0.55s ease, box-shadow 0.55s ease;
+}
+
+.question-stage-golden {
+border-color: rgba(253, 224, 71, 0.88) !important;
+box-shadow:
+0 0 48px rgba(251, 191, 36, 0.34),
+0 24px 62px rgba(0, 0, 0, 0.85),
+inset 0 1px 0 rgba(254, 240, 138, 0.35) !important;
+}
+
+.question-prompt-box {
+background: linear-gradient(145deg, rgba(15, 23, 42, 0.88) 0%, rgba(5, 9, 20, 0.94) 100%);
+border: 1.5px solid rgba(251, 191, 36, 0.35);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.golden-alert-card {
+background:
+radial-gradient(circle at 50% 20%, rgba(254, 240, 138, 0.38), transparent 60%),
+linear-gradient(140deg, #78350f 0%, #b45309 38%, #d97706 72%, #713f12 100%);
+box-shadow:
+0 0 90px rgba(251, 191, 36, 0.7),
+0 28px 70px rgba(0, 0, 0, 0.88),
+inset 0 2px 12px rgba(255, 255, 255, 0.45);
+animation: goldenAlertPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes goldenAlertPop {
+0%   { opacity: 0; transform: scale(0.68) translateY(24px); }
+100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/\* ברק זהב חולף (Gold Sheen) \*/
+.gold-sheen {
+position: relative;
+overflow: hidden;
+}
+
+.gold-sheen::after {
+content: '';
+position: absolute;
+top: -20%;
+left: -135%;
+width: 65%;
+height: 150%;
+background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.42) 50%, transparent 80%);
+transform: skewX(-22deg);
+animation: goldSheenSweep 4.2s ease-in-out infinite;
+pointer-events: none;
+}
+
+@keyframes goldSheenSweep {
+0%, 58% { left: -135%; }
+100%    { left: 165%; }
+}
+
+.fade-slide-in {
+animation: fadeSlideIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fadeSlideIn {
+0%   { opacity: 0; transform: translateY(14px) scale(0.985); }
+100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.pop-bounce-in {
+animation: popBounceIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes popBounceIn {
+0%   { opacity: 0; transform: scale(0.76); }
+100% { opacity: 1; transform: scale(1); }
+}
+
+.question-zoom-in {
+animation: questionZoomIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes questionZoomIn {
+0%   { opacity: 0; transform: scale(0.94) translateY(10px); }
+100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.kbd-chip {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+padding: 0.2rem 0.55rem;
+border-radius: 0.5rem;
+background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+border: 1px solid rgba(251, 191, 36, 0.55);
+color: #fef08a;
+font-family: var(--font-display);
+font-weight: 900;
+font-size: 0.75rem;
+box-shadow: 0 2px 0 rgba(0, 0, 0, 0.75);
+}
+
+/\* גדלי גופן דינמיים לשאלות ארוכות וקצרות \*/
+.q-text-dynamic {
+font-size: clamp(1.2rem, 2.25vw, 2.05rem);
+line-height: 1.3;
+}
+
+.q-text-long {
+font-size: clamp(1.02rem, 1.75vw, 1.58rem);
+line-height: 1.35;
+}
+
+.opt-text-dynamic {
+font-size: clamp(0.95rem, 1.45vw, 1.32rem);
+line-height: 1.3;
+}
+
+/\* ============================================================================
+3\. בועות הצבעה "משפריצות" באקראיות ל-2.0 שניות ב-16 אזורי שוליים בטוחים (v3.5)
+============================================================================ \*/
+.splash-anchor {
+position: fixed;
+pointer-events: none;
+z-index: 42;
+width: 210px;
+max-width: 24vw;
+transform: translate(var(--jx, 0px), var(--jy, 0px));
+}
+
+/\* 16 אזורי שוליים בטוחים (שול שמאל, שול ימין, פינות עליונות ותחתונות – לעולם לא על הטקסט!) \*/
+.splash-slot-0,  .splash-zone-0  { left: 0.65rem; top: 9%; }
+.splash-slot-1,  .splash-zone-1  { left: 0.85rem; top: 22%; }
+.splash-slot-2,  .splash-zone-2  { left: 0.65rem; top: 36%; }
+.splash-slot-3,  .splash-zone-3  { left: 0.9rem;  top: 50%; }
+.splash-slot-4,  .splash-zone-4  { left: 0.65rem; top: 64%; }
+.splash-zone-5                   { left: 0.85rem; top: 77%; }
+
+.splash-slot-5,  .splash-zone-6  { right: 0.65rem; top: 9%; }
+.splash-slot-6,  .splash-zone-7  { right: 0.85rem; top: 22%; }
+.splash-slot-7,  .splash-zone-8  { right: 0.65rem; top: 36%; }
+.splash-slot-8,  .splash-zone-9  { right: 0.9rem;  top: 50%; }
+.splash-slot-9,  .splash-zone-10 { right: 0.65rem; top: 64%; }
+.splash-zone-11                  { right: 0.85rem; top: 77%; }
+
+/\* 4 פינות-קצה עליונות ותחתונות לפיזור מגוון במיוחד \*/
+.splash-zone-12 { left: 12%;  top: 4.1rem; }
+.splash-zone-13 { right: 12%; top: 4.1rem; }
+.splash-zone-14 { left: 12%;  bottom: 5.2rem; }
+.splash-zone-15 { right: 12%; bottom: 5.2rem; }
+
+.splash-bubble-card {
+position: relative;
+border-radius: 1.2rem;
+padding: 0.55rem 0.78rem;
+background: linear-gradient(135deg, rgba(6, 12, 28, 0.97) 0%, rgba(18, 42, 78, 0.95) 100%);
+border: 2.5px solid var(--splash-color, #fbbf24);
+box-shadow:
+0 14px 32px rgba(0, 0, 0, 0.82),
+0 0 32px var(--splash-glow, rgba(251, 191, 36, 0.6)),
+inset 0 1px 0 rgba(255, 255, 255, 0.3);
+animation: splashPopLifecycle 2.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+transform-origin: center center;
+}
+
+/\* חלקיקי שפריץ עגולים + ניצוצות כוכב מתפוצצים החוצה מהבועה! \*/
+.splash-particle {
+position: absolute;
+left: 50%;
+top: 50%;
+width: var(--p-size, 9px);
+height: var(--p-size, 9px);
+border-radius: 999px;
+background: var(--p-color, #fde047);
+box-shadow: 0 0 12px var(--p-color, #fde047);
+pointer-events: none;
+animation: splashDropletFly var(--p-dur, 0.85s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-star {
+border-radius: 2px;
+transform-origin: center;
+clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+width: 14px !important;
+height: 14px !important;
+}
+
+/\* טבעת הדף כפולה ברגע הפגיעה \*/
+.splash-ring {
+position: absolute;
+inset: -4px;
+border-radius: 1.4rem;
+border: 2.5px solid var(--splash-color, #fde047);
+pointer-events: none;
+animation: splashRingBurst 0.68s ease-out forwards;
+}
+
+.splash-ring-outer {
+position: absolute;
+inset: -8px;
+border-radius: 1.65rem;
+border: 1.5px solid #fef08a;
+pointer-events: none;
+animation: splashRingBurst 0.92s ease-out 0.08s forwards;
+}
+
+@keyframes splashPopLifecycle {
+0% {
+opacity: 0;
+transform: scale(0.22) rotate(var(--splash-rot, 0deg));
+}
+12% {
+opacity: 1;
+transform: scale(1.18) rotate(var(--splash-rot, 0deg));
+}
+22% {
+opacity: 1;
+transform: scale(0.95) rotate(var(--splash-rot, 0deg));
+}
+30% {
+opacity: 1;
+transform: scale(1.03) rotate(var(--splash-rot, 0deg));
+}
+82% {
+opacity: 1;
+transform: scale(1) translateY(-6px) rotate(var(--splash-rot, 0deg));
+}
+100% {
+opacity: 0;
+transform: scale(0.68) translateY(-24px) rotate(var(--splash-rot, 0deg));
+}
+}
+
+@keyframes splashDropletFly {
+0% {
+opacity: 1;
+transform: translate(-50%, -50%) scale(1.25) rotate(0deg);
+}
+100% {
+opacity: 0;
+transform: translate(calc(-50% + var(--dx, 48px)), calc(-50% + var(--dy, -48px))) scale(0.15) rotate(140deg);
+}
+}
+
+@keyframes splashRingBurst {
+0%   { opacity: 0.95; transform: scale(0.88); }
+100% { opacity: 0;    transform: scale(1.48); }
+}
+
+/\* שכבת ד"שים מחו"ל והודעות הקשה כפולה \*/
+.cheer-bubble-item {
+border-radius: 1.1rem;
+padding: 0.6rem 0.85rem;
+background: linear-gradient(135deg, rgba(8, 47, 73, 0.96) 0%, rgba(15, 23, 42, 0.95) 100%);
+border: 2px solid rgba(34, 211, 238, 0.72);
+box-shadow: 0 14px 32px rgba(0, 0, 0, 0.75), 0 0 24px rgba(34, 211, 238, 0.35);
+animation: popBounceIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.cheer-bubble-dup {
+background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
+border-color: rgba(148, 163, 184, 0.55);
+box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+}
+
+.cheer-bubble-leaving {
+opacity: 0;
+transform: translateX(-22px) scale(0.92);
+}
+
+/\* ============================================================================
+4\. חלונית וידאו ושמע דו-כיווני PiP מרחפת (WebRTC)
+============================================================================ \*/
+.video-pip-window {
+width: 340px;
+max-width: 92vw;
+height: 295px;
+border-radius: 1.25rem;
+border: 2px solid rgba(34, 211, 238, 0.72);
+background: rgba(4, 8, 18, 0.96);
+box-shadow:
+0 20px 52px rgba(0, 0, 0, 0.88),
+0 0 34px rgba(34, 211, 238, 0.28);
+backdrop-filter: blur(18px);
+transition: width 0.3s ease, height 0.3s ease, inset 0.3s ease;
+}
+
+.video-pip-expanded {
+inset: 4.5rem 2.5rem 5.5rem 2.5rem !important;
+width: auto !important;
+max-width: none !important;
+height: auto !important;
+z-index: 82 !important;
+border-width: 3px;
+border-color: #fde047;
+box-shadow: 0 0 80px rgba(0, 0, 0, 0.95), 0 0 42px rgba(251, 191, 36, 0.35);
+}
+
+.video-mirror {
+transform: scaleX(-1);
+}
+
+/\* ============================================================================
+5\. מסך הלובי החי ("מי כבר מחובר?") + פס שלישיית הצמרת + מד 10 הבתים
+============================================================================ \*/
+.lobby-house-card {
+border-radius: 1.15rem;
+padding: 0.75rem 0.9rem;
+background: linear-gradient(155deg, rgba(12, 18, 36, 0.92), rgba(7, 11, 24, 0.96));
+border: 2px solid rgba(71, 85, 105, 0.5);
+transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.25s ease;
+}
+
+.lobby-status-connected {
+border-color: #34d399;
+background: linear-gradient(150deg, rgba(6, 78, 59, 0.55) 0%, rgba(10, 22, 34, 0.94) 100%);
+box-shadow: 0 0 24px rgba(52, 211, 153, 0.25);
+}
+
+.lobby-status-disconnected {
+border-color: rgba(244, 63, 94, 0.75);
+background: linear-gradient(150deg, rgba(136, 19, 55, 0.42) 0%, rgba(15, 15, 28, 0.95) 100%);
+}
+
+.lobby-status-waiting {
+opacity: 0.78;
+}
+
+/\* פס שלישיית המובילים בטורניר \*/
+.top3-tournament-strip {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 0.45rem;
+padding: 0.4rem 0.75rem;
+border-radius: 0.95rem;
+background: linear-gradient(90deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.75) 50%, rgba(15, 23, 42, 0.9) 100%);
+border: 1.5px solid rgba(251, 191, 36, 0.35);
+transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.top3-pill {
+display: inline-flex;
+align-items: center;
+gap: 0.35rem;
+padding: 0.2rem 0.6rem;
+border-radius: 999px;
+font-size: 0.78rem;
+font-weight: 800;
+color: #f8fafc;
+border: 1px solid rgba(148, 163, 184, 0.35);
+background: rgba(2, 6, 23, 0.75);
+}
+
+.top3-pill-1 {
+border-color: rgba(253, 224, 71, 0.8);
+background: linear-gradient(135deg, rgba(217, 119, 6, 0.35), rgba(15, 23, 42, 0.9));
+box-shadow: 0 0 14px rgba(251, 191, 36, 0.28);
+}
+
+.top3-pill-2 {
+border-color: rgba(203, 213, 225, 0.65);
+background: linear-gradient(135deg, rgba(100, 116, 139, 0.32), rgba(15, 23, 42, 0.9));
+}
+
+.top3-pill-3 {
+border-color: rgba(251, 146, 60, 0.65);
+background: linear-gradient(135deg, rgba(154, 52, 18, 0.32), rgba(15, 23, 42, 0.9));
+}
+
+/\* מד נעילות חי של 10 הבתים \*/
+.house-lock-meter {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 0.35rem;
+}
+
+.house-lock-chip {
+display: inline-flex;
+align-items: center;
+gap: 0.25rem;
+padding: 0.18rem 0.5rem;
+border-radius: 999px;
+font-size: 0.72rem;
+font-weight: 800;
+background: rgba(15, 23, 42, 0.85);
+border: 1px solid rgba(100, 116, 139, 0.45);
+color: #94a3b8;
+transition: all 0.25s ease;
+}
+
+.lock-chip-locked {
+background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.2));
+border-color: #34d399;
+color: #ecfdf5;
+box-shadow: 0 0 12px rgba(52, 211, 153, 0.38);
+transform: scale(1.05);
+}
+
+.lock-chip-waiting {
+background: rgba(217, 119, 6, 0.28);
+border-color: #fbbf24;
+color: #fef08a;
+animation: pulseWaitingChip 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes pulseWaitingChip {
+0%   { transform: scale(1); opacity: 0.8; }
+100% { transform: scale(1.07); opacity: 1; }
+}
+
+/\* ============================================================================
+6\. שעון העצר העגול (SVG Stopwatch)
+============================================================================ \*/
+.stopwatch-wrap {
+position: relative;
+width: 102px;
+height: 102px;
+border-radius: 999px;
+display: flex;
+align-items: center;
+justify-content: center;
+background: radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.96) 55%, rgba(2, 6, 23, 0.98) 100%);
+box-shadow: 0 10px 26px rgba(0, 0, 0, 0.75);
+transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+.stopwatch-svg {
+width: 100%;
+height: 100%;
+transform: rotate(-90deg);
+}
+
+.stopwatch-track {
+fill: none;
+stroke: rgba(148, 163, 184, 0.2);
+stroke-width: 8;
+}
+
+.stopwatch-progress {
+fill: none;
+stroke: #38bdf8;
+stroke-width: 8.5;
+stroke-linecap: round;
+transition: stroke-dashoffset 0.12s linear, stroke 0.3s ease;
+}
+
+.stopwatch-phase-read .stopwatch-progress   { stroke: #38bdf8; }
+.stopwatch-phase-read                       { box-shadow: 0 0 24px rgba(56, 189, 248, 0.32), 0 10px 24px rgba(0, 0, 0, 0.7); }
+
+.stopwatch-phase-answer .stopwatch-progress { stroke: #34d399; }
+.stopwatch-phase-answer                     { box-shadow: 0 0 28px rgba(52, 211, 153, 0.45), 0 10px 24px rgba(0, 0, 0, 0.7); }
+
+.stopwatch-phase-urgent .stopwatch-progress { stroke: #fb7185; }
+.stopwatch-phase-urgent {
+box-shadow: 0 0 36px rgba(244, 63, 94, 0.72), 0 10px 24px rgba(0, 0, 0, 0.8);
+animation: urgentWatchPulse 0.48s ease-in-out infinite alternate;
+}
+
+.stopwatch-phase-paused .stopwatch-progress { stroke: #fbbf24; }
+.stopwatch-phase-paused                     { box-shadow: 0 0 26px rgba(251, 191, 36, 0.45); }
+
+.stopwatch-phase-done .stopwatch-progress   { stroke: #fde047; }
+.stopwatch-phase-done                       { box-shadow: 0 0 28px rgba(253, 224, 71, 0.5); }
+
+@keyframes urgentWatchPulse {
+0%   { transform: scale(1); }
+100% { transform: scale(1.07); }
+}
+
+/\* ============================================================================
+7\. תיבות 4 התשובות התלת-ממדיות + הנפשה אחת-אחת + הדגשת תשובה נכונה
+============================================================================ \*/
+.answer-card-3d {
+position: relative;
+display: flex;
+align-items: center;
+gap: 0.85rem;
+padding: 0.78rem 1rem;
+border-radius: 1.25rem;
+background: linear-gradient(155deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 32, 0.96) 100%);
+border: 2px solid rgba(148, 163, 184, 0.32);
+box-shadow:
+0 10px 24px rgba(0, 0, 0, 0.55),
+inset 0 1px 0 rgba(255, 255, 255, 0.12);
+transition: transform 0.35s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.option-hidden-pre {
+opacity: 0;
+transform: translateY(18px) scale(0.92);
+pointer-events: none;
+}
+
+.option-stagger-in {
+animation: optionStaggerIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes optionStaggerIn {
+0%   { opacity: 0; transform: translateY(18px) scale(0.9); }
+100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.answer-key-badge {
+width: 3rem;
+height: 3rem;
+border-radius: 0.95rem;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+font-family: var(--font-display);
+font-weight: 900;
+color: #ffffff;
+line-height: 1;
+flex-shrink: 0;
+box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.35);
+}
+
+.answer-key-1 { background: linear-gradient(145deg, #3b82f6, #1d4ed8); }
+.answer-key-2 { background: linear-gradient(145deg, #10b981, #047857); }
+.answer-key-3 { background: linear-gradient(145deg, #f59e0b, #b45309); }
+.answer-key-4 { background: linear-gradient(145deg, #f43f5e, #be123c); }
+
+.answer-card-correct {
+border-color: #fde047 !important;
+background: linear-gradient(145deg, rgba(6, 95, 70, 0.95) 0%, rgba(16, 185, 129, 0.42) 100%) !important;
+box-shadow:
+0 0 38px rgba(52, 211, 153, 0.6),
+0 0 24px rgba(253, 224, 71, 0.45),
+0 14px 32px rgba(0, 0, 0, 0.72) !important;
+transform: scale(1.025);
+z-index: 5;
+}
+
+.answer-card-dimmed {
+opacity: 0.24;
+filter: saturate(0.35);
+transform: scale(0.97);
+}
+
+/\* ============================================================================
+8\. מסך הזוכים הענק (#giantWinnerOverlay)
+============================================================================ \*/
+.giant-winner-shell {
+background:
+radial-gradient(ellipse 75% 40% at 50% 0%, rgba(251, 191, 36, 0.24), transparent 62%),
+linear-gradient(160deg, rgba(7, 11, 24, 0.98) 0%, rgba(15, 23, 46, 0.97) 100%);
+box-shadow: 0 0 80px rgba(251, 191, 36, 0.26), 0 30px 75px rgba(0, 0, 0, 0.9);
+animation: popBounceIn 0.4s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+}
+
+.giant-top-card {
+background: linear-gradient(145deg, rgba(120, 53, 15, 0.52) 0%, rgba(15, 23, 42, 0.92) 55%, rgba(6, 78, 59, 0.45) 100%);
+border: 2px solid rgba(253, 224, 71, 0.85);
+box-shadow: 0 0 42px rgba(251, 191, 36, 0.32), 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+.giant-other-card {
+background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(10, 16, 32, 0.96));
+border: 1.5px solid rgba(251, 191, 36, 0.35);
+animation: fadeSlideIn 0.38s ease both;
+}
+
+/\* ============================================================================
+9\. החנוכייה המלכותית התלת-ממדית (3D Parallax Menorah)
+============================================================================ \*/
+.menorah-stage {
+perspective: 1100px;
+}
+
+.menorah-parallax-inner {
+position: relative;
+transform-style: preserve-3d;
+transform: rotateY(var(--tilt-x, 0deg)) rotateX(var(--tilt-y, 0deg));
+transition: transform 0.22s ease-out;
+}
+
+.menorah-halo-glow {
+position: absolute;
+left: 50%;
+top: 42%;
+transform: translate(-50%, -50%);
+width: 78%;
+height: 220px;
+border-radius: 999px;
+background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.24) 0%, rgba(245, 158, 11, 0.08) 50%, transparent 74%);
+filter: blur(22px);
+pointer-events: none;
+z-index: 0;
+}
+
+.menorah-candle-btn {
+display: flex;
+flex-direction: column;
+align-items: center;
+transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+cursor: pointer;
+}
+
+.menorah-candle-btn:hover {
+transform: translateY(-8px) scale(1.04);
+}
+
+.menorah-flame-wrap {
+position: relative;
+height: 36px;
+width: 28px;
+display: flex;
+align-items: flex-end;
+justify-content: center;
+margin-bottom: -2px;
+}
+
+.menorah-flame-halo {
+position: absolute;
+bottom: 2px;
+width: 44px;
+height: 44px;
+border-radius: 999px;
+background: radial-gradient(circle, rgba(254, 240, 138, 0.68) 0%, rgba(249, 115, 22, 0.2) 52%, transparent 72%);
+animation: flameHaloBeat 1.5s ease-in-out infinite alternate;
+}
+
+.menorah-flame-outer {
+position: relative;
+width: 18px;
+height: 30px;
+border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+background: linear-gradient(180deg, #ffffff 0%, #fef08a 38%, #f59e0b 78%, #ea580c 100%);
+box-shadow: 0 0 18px rgba(251, 191, 36, 0.92), 0 -4px 12px rgba(249, 115, 22, 0.7);
+transform-origin: center bottom;
+animation: candleFlameDance 1.25s ease-in-out infinite alternate;
+display: flex;
+align-items: flex-end;
+justify-content: center;
+padding-bottom: 4px;
+}
+
+.menorah-flame-inner {
+width: 8px;
+height: 15px;
+border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+background: linear-gradient(180deg, #ffffff 0%, #fef9c3 65%, #38bdf8 100%);
+}
+
+@keyframes candleFlameDance {
+0%   { transform: scale(1) rotate(-3deg); }
+50%  { transform: scale(1.07, 0.94) rotate(2.5deg); }
+100% { transform: scale(0.95, 1.08) rotate(-2deg); }
+}
+
+@keyframes flameHaloBeat {
+0%   { opacity: 0.72; transform: scale(0.92); }
+100% { opacity: 1;    transform: scale(1.12); }
+}
+
+.menorah-candle-body {
+position: relative;
+border-radius: 0.9rem 0.9rem 0.4rem 0.4rem;
+border-width: 2px;
+transition: all 0.28s ease;
+}
+
+.menorah-candle-lit {
+background: linear-gradient(90deg, #d97706 0%, #fde047 45%, #fef08a 58%, #f59e0b 100%);
+border-color: #fef9c3;
+box-shadow:
+0 0 32px rgba(251, 191, 36, 0.58),
+inset 0 2px 8px rgba(255, 255, 255, 0.72);
+}
+
+.menorah-candle-unlit {
+background: linear-gradient(90deg, #0f172a 0%, #27354d 48%, #0f172a 100%);
+border-color: rgba(148, 163, 184, 0.45);
+box-shadow:
+0 12px 24px rgba(0, 0, 0, 0.6),
+inset 0 1px 4px rgba(255, 255, 255, 0.18);
+}
+
+.menorah-candle-btn:hover .menorah-candle-unlit {
+border-color: #fbbf24;
+box-shadow: 0 0 22px rgba(251, 191, 36, 0.35), 0 12px 26px rgba(0, 0, 0, 0.65);
+}
+
+.menorah-cup {
+border-radius: 0.25rem 0.25rem 0.75rem 0.75rem;
+background: linear-gradient(90deg, #78350f 0%, #fde047 46%, #fef08a 54%, #92400e 100%);
+border: 1px solid rgba(254, 240, 138, 0.7);
+box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55);
+}
+
+.menorah-knob {
+width: 14px;
+height: 10px;
+border-radius: 0 0 8px 8px;
+background: linear-gradient(90deg, #78350f, #fbbf24, #78350f);
+}
+
+.menorah-bar {
+height: 14px;
+border-radius: 999px;
+background: linear-gradient(90deg, #78350f 0%, #f59e0b 18%, #fef08a 50%, #f59e0b 82%, #78350f 100%);
+border: 1.5px solid rgba(254, 240, 138, 0.78);
+box-shadow: 0 8px 22px rgba(0, 0, 0, 0.75), 0 0 20px rgba(251, 191, 36, 0.28);
+}
+
+.menorah-stem {
+width: 24px;
+height: 30px;
+margin: -1px auto 0;
+background: linear-gradient(90deg, #78350f 0%, #fde047 48%, #78350f 100%);
+box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+}
+
+.menorah-base-tier {
+margin: 0 auto;
+border-radius: 999px;
+background: linear-gradient(90deg, #78350f 0%, #d97706 20%, #fef08a 50%, #d97706 80%, #78350f 100%);
+border: 1px solid rgba(254, 240, 138, 0.75);
+box-shadow: 0 8px 22px rgba(0, 0, 0, 0.8);
+}
+
+.menorah-reflection {
+width: 72%;
+height: 14px;
+margin: 4px auto 0;
+border-radius: 999px;
+background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.34), transparent 72%);
+filter: blur(4px);
+}
+
+/\* ============================================================================
+10\. נר 3 (באזזר) + נר 7 (גלגל המזל וקלף 3D מתהפך)
+============================================================================ \*/
+.buzzer-btn-glow {
+background: radial-gradient(circle at 35% 30%, #fb7185 0%, #e11d48 56%, #881337 100%);
+box-shadow:
+0 0 42px rgba(244, 63, 94, 0.65),
+0 16px 34px rgba(0, 0, 0, 0.75),
+inset 0 2px 10px rgba(255, 255, 255, 0.38);
+animation: buzzerGlowPulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes buzzerGlowPulse {
+0%   { transform: scale(1);    box-shadow: 0 0 30px rgba(244, 63, 94, 0.55), 0 14px 30px rgba(0, 0, 0, 0.7); }
+100% { transform: scale(1.04); box-shadow: 0 0 54px rgba(244, 63, 94, 0.85), 0 18px 36px rgba(0, 0, 0, 0.8); }
+}
+
+.wheel-frame {
+padding: 8px;
+border-radius: 999px;
+background: linear-gradient(135deg, #fde047 0%, #b45309 45%, #fef08a 75%, #92400e 100%);
+box-shadow: 0 0 42px rgba(251, 191, 36, 0.38), 0 18px 40px rgba(0, 0, 0, 0.8);
+}
+
+.flip-card-scene {
+perspective: 1100px;
+min-height: 235px;
+width: 100%;
+}
+
+.flip-card-inner {
+position: relative;
+width: 100%;
+min-height: 235px;
+transform-style: preserve-3d;
+transition: transform 0.78s cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+
+.flip-card-inner.is-flipped {
+transform: rotateY(180deg);
+}
+
+.flip-card-face {
+position: absolute;
+inset: 0;
+backface-visibility: hidden;
+\-webkit-backface-visibility: hidden;
+border-radius: 1.5rem;
+padding: 1.25rem;
+display: flex;
+flex-direction: column;
+justify-content: center;
+}
+
+.flip-card-front {
+background: linear-gradient(145deg, rgba(88, 28, 135, 0.72), rgba(15, 23, 42, 0.94));
+border: 2px solid rgba(251, 191, 36, 0.55);
+text-align: center;
+box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+.flip-card-back {
+transform: rotateY(180deg);
+background: linear-gradient(145deg, rgba(131, 24, 67, 0.65), rgba(15, 23, 42, 0.96));
+border: 2px solid rgba(253, 224, 71, 0.8);
+box-shadow: 0 0 36px rgba(236, 72, 153, 0.35), 0 18px 40px rgba(0, 0, 0, 0.75);
+}
+
+/\* ============================================================================
+11\. מצעד המהפכים ופודיום המנצחים המדורג
+============================================================================ \*/
+.bar-grow-anim {
+transition: width 1.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.podium-step-hidden {
+opacity: 0;
+transform: translateY(42px) scale(0.86);
+pointer-events: none;
+}
+
+.podium-step-revealed {
+opacity: 1;
+transform: translateY(0) scale(1);
+transition: opacity 0.65s ease, transform 0.72s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+.podium-pillar-1 {
+background: linear-gradient(180deg, #fef08a 0%, #fbbf24 45%, #d97706 100%);
+border: 2px solid #fef9c3;
+box-shadow: 0 0 46px rgba(251, 191, 36, 0.55), 0 16px 32px rgba(0, 0, 0, 0.7);
+}
+
+.podium-pillar-2 {
+background: linear-gradient(180deg, #f1f5f9 0%, #cbd5e1 48%, #64748b 100%);
+border: 2px solid #ffffff;
+box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65);
+}
+
+.podium-pillar-3 {
+background: linear-gradient(180deg, #fdba74 0%, #ea580c 52%, #9a3412 100%);
+border: 2px solid #ffedd5;
+box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65);
+}
+
+/\* ============================================================================
+12\. לוח הניקוד התחתון (10 הבתים + קפיצת ניקוד צפה)
+============================================================================ \*/
+.house-card {
+position: relative;
+background: linear-gradient(155deg, rgba(15, 23, 42, 0.92), rgba(7, 11, 24, 0.96));
+border: 1.5px solid rgba(71, 85, 105, 0.55);
+transition: transform 0.18s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.house-card:hover {
+transform: translateY(-2px);
+border-color: rgba(251, 191, 36, 0.75);
+}
+
+.house-card-leading {
+border-color: #fde047 !important;
+background: linear-gradient(145deg, rgba(120, 53, 15, 0.45), rgba(15, 23, 42, 0.96)) !important;
+box-shadow: 0 0 18px rgba(251, 191, 36, 0.38);
+}
+
+.house-card-voted {
+border-color: #34d399 !important;
+box-shadow: 0 0 14px rgba(52, 211, 153, 0.35);
+}
+
+.score-float-pop {
+position: absolute;
+top: -1.45rem;
+left: 50%;
+transform: translateX(-50%);
+padding: 0.1rem 0.5rem;
+border-radius: 999px;
+background: #34d399;
+color: #020617;
+font-family: var(--font-display);
+font-weight: 900;
+font-size: 0.75rem;
+white-space: nowrap;
+box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+pointer-events: none;
+animation: scoreFloatUp 1.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+z-index: 30;
+}
+
+@keyframes scoreFloatUp {
+0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.75); }
+20%  { opacity: 1; transform: translate(-50%, -4px) scale(1.1); }
+100% { opacity: 0; transform: translate(-50%, -26px) scale(0.95); }
+}
+
+/\* ============================================================================
+13\. פסי גלילה עדינים והתאמות למקרנים בעלי גובה מסך נמוך
+============================================================================ \*/
+::-webkit-scrollbar {
+width: 7px;
+height: 7px;
+}
+
+::-webkit-scrollbar-track {
+background: rgba(2, 6, 23, 0.65);
+border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+background: rgba(251, 191, 36, 0.42);
+border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+background: rgba(251, 191, 36, 0.72);
+}
+
+@media (max-height: 760px) {
+.stopwatch-wrap {
+width: 84px;
+height: 84px;
+}
+
+```
+.answer-card-3d {
+    padding: 0.55rem 0.85rem;
+}
+
+.answer-key-badge {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.menorah-candle-body {
+    height: 7.5rem;
+}
+
+.flip-card-scene,
+.flip-card-inner {
+    min-height: 195px;
+}
+
+```
+
+}
