@@ -1,9 +1,14 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ה׳)
    מנהל המשחק הראשי: public/js/app.js
    חושף את האובייקט הגלובלי: window.GameApp
-   כולל: ניווט בין החנוכייה לנרות ולפודיום, לוח 10 הבתים התחתון עם
-   קפיצות ניקוד צפות, חלונית איפוס מעוצבת וקיצורי מקלדת (Space / Escape).
+
+   כולל:
+   1. פתיחת שידור חי ומסך מלא בלחיצה אחת (startStudioBroadcast + host_welcome)
+   2. ניווט חלק בין החנוכייה, הנרות, מצעד המהפכים והפודיום המדורג
+   3. צילום דירוג אוטומטי בתחילת כל נר עבור מצעד המהפכים
+   4. לוח 10 הבתים התחתון עם קפיצות ניקוד צפות וסנכרון מלא לאחים בחו״ל (/play)
+   5. קיצורי מקלדת חכמים: Space (נועה/גלגל), P (השהה/המשך שעון), Esc (סגירה)
    ============================================================================ */
 
 (function () {
@@ -17,7 +22,8 @@
         activeStageId: null,
         activeItemIndex: 0,
         votedHouseIds: new Set(),
-        toastTimer: null
+        toastTimer: null,
+        broadcastStarted: false
     };
 
     // =========================================================================
@@ -64,12 +70,46 @@
     }
 
     // =========================================================================
-    // 3. ניווט בין מסך החנוכייה, הנרות, סיכום הנר ופודיום המנצחים
+    // 3. הזנקת שידור חי (פותח שמע, מוזיקת רקע, מנחה פתיחה ומסך מלא בלחיצה!)
+    // =========================================================================
+    function startStudioBroadcast(enterFullscreen = true) {
+        appState.broadcastStarted = true;
+
+        const gate = document.getElementById('studioStartGate');
+        if (gate) {
+            gate.classList.add('hidden');
+            gate.classList.remove('flex');
+        }
+
+        if (enterFullscreen) {
+            try {
+                if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                }
+            } catch (err) {}
+        }
+
+        const audio = getAudio();
+        if (audio) {
+            audio.unlockAudio();
+            audio.startBgm();
+            audio.burstGoldSparks(80);
+            audio.playHost('host_welcome', { interrupt: true });
+        }
+
+        showToast('🎬 השידור החי של "המרוץ לאור" יצא לדרך!');
+    }
+
+    // =========================================================================
+    // 4. ניווט בין מסך החנוכייה, הנרות, מצעד המהפכים ופודיום המנצחים
     // =========================================================================
     function goHome() {
         const clickers = getClickers();
         const views = getViews();
-        if (clickers) clickers.stopRound();
+        const audio = getAudio();
+
+        if (audio) audio.stopHostVoice(false);
+        if (clickers) clickers.stopRound('idle');
 
         appState.currentView = 'home';
         appState.activeStageId = null;
@@ -79,7 +119,7 @@
         if (views) views.renderHome();
     }
 
-    function openStage(stageId, itemIndex = 0) {
+    function openStage(stageId, itemIndex = 0, options = {}) {
         const data = getData();
         const views = getViews();
         const audio = getAudio();
@@ -94,22 +134,29 @@
 
         if (clickers) clickers.stopRound();
 
-        const isNewStageEntry = appState.activeStageId !== Number(stage.id) || Number(itemIndex) === 0;
+        const isNewStageEntry = appState.activeStageId !== Number(stage.id);
         appState.currentView = 'stage';
         appState.activeStageId = Number(stage.id);
         appState.activeItemIndex = Math.max(0, Number(itemIndex) || 0);
         clearVotedMarks();
 
-        if (isNewStageEntry && audio) {
-            audio.playSfx('candle');
+        // שמירת צילום דירוג וניקוד בתחילת נר חדש עבור מצעד המהפכים
+        if (isNewStageEntry) {
+            data.snapshotStageStart(stage.id);
+            if (audio) {
+                audio.playSfx('candle');
+                if ([1, 2, 5, 6].includes(stage.id)) {
+                    audio.playHost('host_candle_lit', { interrupt: true });
+                }
+            }
         }
 
         if (stage.type === 'quiz' || stage.type === 'certificates') {
-            views.renderQuizStage(stage, appState.activeItemIndex);
+            views.renderQuizStage(stage, appState.activeItemIndex, options);
         } else if (stage.type === 'buzzer') {
             views.renderBuzzerStage(stage, appState.activeItemIndex);
         } else if (stage.type === 'wheel') {
-            views.renderWheelStage(stage);
+            views.renderWheelStage(stage, true);
         } else if (stage.type === 'noa') {
             views.renderNoaStage(stage);
         } else {
@@ -145,7 +192,7 @@
         if (appState.activeItemIndex + 1 < items.length) {
             openStage(stage.id, appState.activeItemIndex + 1);
         } else {
-            if (clickers) clickers.stopRound();
+            if (clickers) clickers.stopRound('idle');
             appState.currentView = 'summary';
             clearVotedMarks();
             views.renderStageSummary(stage);
@@ -155,7 +202,7 @@
     function nextFromOverlay() {
         const views = getViews();
         if (views && typeof views.closeGiantWinnerOverlay === 'function') {
-            views.closeGiantWinnerOverlay(true);
+            views.closeGiantWinnerOverlay(false);
         }
         nextItem();
     }
@@ -163,7 +210,10 @@
     function openPodium() {
         const clickers = getClickers();
         const views = getViews();
-        if (clickers) clickers.stopRound();
+        const audio = getAudio();
+
+        if (audio) audio.stopHostVoice(false);
+        if (clickers) clickers.stopRound('podium');
 
         appState.currentView = 'podium';
         appState.activeStageId = null;
@@ -198,11 +248,13 @@
         }
     }
 
-    function refreshCurrentView() {
+    function refreshCurrentView(skipGoldenAlert = false) {
         if (appState.currentView === 'home') {
             goHome();
         } else if (appState.currentView === 'stage' && appState.activeStageId) {
-            openStage(appState.activeStageId, appState.activeItemIndex);
+            openStage(appState.activeStageId, appState.activeItemIndex, {
+                skipGoldenAlert: Boolean(skipGoldenAlert)
+            });
         } else if (appState.currentView === 'summary' && appState.activeStageId) {
             const data = getData();
             const views = getViews();
@@ -214,7 +266,7 @@
     }
 
     // =========================================================================
-    // 4. לוח הניקוד המשפחתי החי (10 בתים) + קפיצות ניקוד צפות
+    // 5. לוח הניקוד המשפחתי החי (10 בתים) + קפיצות ניקוד צפות + סנכרון חו״ל
     // =========================================================================
     function renderScoreboard(scoreDeltas = {}) {
         const grid = document.getElementById('scoreboardGrid');
@@ -265,10 +317,12 @@
     function adjustScore(houseId, delta) {
         const data = getData();
         const audio = getAudio();
+        const clickers = getClickers();
         if (!data) return;
 
         data.updateHouseScore(houseId, delta);
         if (audio) audio.playSfx('click');
+        if (clickers) clickers.syncStateToServer();
 
         const deltas = {};
         if (delta > 0) deltas[houseId] = delta;
@@ -292,7 +346,7 @@
     }
 
     // =========================================================================
-    // 5. חלונית איפוס משחק מעוצבת (#customModal) ומסך מלא
+    // 6. חלונית איפוס משחק מעוצבת (#customModal) ומסך מלא
     // =========================================================================
     function openResetModal() {
         const modal = document.getElementById('customModal');
@@ -306,7 +360,7 @@
         if (iconEl) iconEl.textContent = '🔄';
         if (titleEl) titleEl.textContent = 'איפוס ניקוד ונרות המשחק';
         if (textEl) {
-            textEl.textContent = 'האם לאפס את הניקוד של כל 10 הבתים ואת הנרות שהודלקו כדי להתחיל משחק חדש? (השאלות ומיפוי הטלפונים יישמרו).';
+            textEl.textContent = 'האם לאפס את הניקוד של כל 10 הבתים ואת הנרות שהודלקו כדי להתחיל משחק חדש? (השאלות, קוד ה-PIN ומיפוי הטלפונים יישמרו).';
         }
         if (btnsEl) {
             btnsEl.innerHTML = `
@@ -336,10 +390,12 @@
     function confirmResetGame() {
         const data = getData();
         const audio = getAudio();
+        const clickers = getClickers();
         if (data) data.resetScoresAndProgress();
 
         closeModal();
         renderScoreboard();
+        if (clickers) clickers.syncStateToServer({ phase: 'idle' });
         goHome();
 
         if (audio) audio.playSfx('click');
@@ -357,10 +413,10 @@
     }
 
     // =========================================================================
-    // 6. קיצורי מקלדת (Space להדלקה/גלגל, Escape לסגירת חלוניות) ואתחול
+    // 7. קיצורי מקלדת חכמים (Space, P להשהיה, Escape) ואתחול המערכת
     // =========================================================================
     function isAnyModalOpen() {
-        const ids = ['customModal', 'clickerModal', 'settingsModal', 'giantWinnerOverlay'];
+        const ids = ['studioStartGate', 'customModal', 'clickerModal', 'settingsModal', 'giantWinnerOverlay'];
         return ids.some((id) => {
             const el = document.getElementById(id);
             return el && !el.classList.contains('hidden');
@@ -384,7 +440,20 @@
                 return;
             }
 
-            if (e.code === 'Space' && !isTyping && !isAnyModalOpen()) {
+            if (isTyping || isAnyModalOpen()) return;
+
+            // מקש P – השהיה / המשך שעון מהיר לבמאי
+            if (e.code === 'KeyP' && appState.currentView === 'stage') {
+                const clickers = getClickers();
+                if (clickers) {
+                    e.preventDefault();
+                    clickers.togglePause();
+                }
+                return;
+            }
+
+            // מקש Space – השמש של נועה / סיבוב הגלגל / בחירת נועה
+            if (e.code === 'Space') {
                 if (appState.currentView === 'home' || appState.activeStageId === 7 || appState.activeStageId === 8) {
                     e.preventDefault();
                     triggerNoaAction();
@@ -421,9 +490,10 @@
     }
 
     // =========================================================================
-    // 7. חשיפת window.GameApp
+    // 8. חשיפת window.GameApp
     // =========================================================================
     window.GameApp = {
+        startStudioBroadcast,
         goHome,
         openStage,
         prevItem,

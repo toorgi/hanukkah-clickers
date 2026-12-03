@@ -1,10 +1,16 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום)
-   מנוע קליקרים חי, שעון עצר עגול ובאזזר: public/js/clickers.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ד׳)
+   מנוע קליקרים חי, שעון עצר עגול, בועות הצבעה וסנכרון חו״ל: public/js/clickers.js
    חושף את האובייקט הגלובלי: window.ClickerHub
-   כולל: חיבור WebSocket לשרת ימות המשיח (Render), מיפוי טלפונים ל-10 הבתים,
-   סימולטור בדיקה, שעון עצר עגול (7 שנ' קריאה -> 10 שנ' מענה),
-   חישוב מהירות ורצפים, מעבר אוטומטי ומצב באזזר חי לנר 3.
+
+   כולל:
+   1. חיבור WebSocket עם Heartbeat (כל 20 שנ׳) וסנכרון מלא לאחים בחו״ל (/play)
+   2. בועות הצבעה תלת-ממדיות פורחות בצד המסך (4.5 שנ׳) + חיווי הקשה כפולה + ד״שים מחו״ל
+   3. התרעת נר הזהב ×2 קולנועית לפני שאלה כפולת ניקוד
+   4. הנפשת 4 התשובות אחת-אחת בזה אחר זה (Staggered Entrance) לפי קצב ההגדרות
+   5. תאורת אולפן חכמה (reading / answering / urgent / golden / reveal)
+   6. שילוב מדויק של 33 קולות המנחה האנושי ופעימת המתח האולפנית
+   7. קיצורי במאי: השהיית/המשך שעון (togglePause) והרצת שאלה מחדש (rerunQuestion)
    ============================================================================ */
 
 (function () {
@@ -14,34 +20,51 @@
     const CIRCLE_RADIUS = 46;
     const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
 
-    // מזהי טלפון וירטואליים לסימולטור (מאפשרים בדיקה גם בלי מיפוי טלפונים אמיתי)
+    // קידומת טלפון וירטואלית זהה ל-server.js (משמשת גם לסימולטור וגם לחו״ל /play)
     const SIM_PHONE_PREFIX = '05999900';
 
     // =========================================================================
-    // 1. מצב פנימי של מרכז הקליקרים ושעון העצר
+    // 1. מצב פנימי של מרכז הקליקרים, השעון והסנכרון
     // =========================================================================
     const state = {
         ws: null,
         wsConnected: false,
         reconnectTimer: null,
+        heartbeatTimer: null,
         isInitialized: false,
 
-        // מצב סיבוב פעיל: idle | reading | answering | revealed | buzzer_waiting | buzzer_locked
+        // מצב סיבוב פעיל: idle | golden_alert | reading | answering | revealed | buzzer_waiting | buzzer_locked
         phase: 'idle',
+        paused: false,
         roundId: null,
         currentQuestion: null,
+        currentMeta: {},
         answerStartTime: 0,
+        lastTickAt: 0,
+        phaseRemainingMs: 0,
+        phaseTotalMs: 0,
+        lastTickSecond: -1,
+        urgentTriggered: false,
+        allLockedPending: false,
 
-        // מפת הצבעות לשאלה הנוכחית: houseId -> { houseId, phone, answer, elapsedMs, timestamp }
+        // רשימת אחים מחו"ל מחוברים ב-/play
+        onlinePlayers: [],
+
+        // מפת הצבעות לשאלה הנוכחית: houseId -> voteEntry
         votes: new Map(),
         lastRevealSummary: null,
         buzzerWinner: null,
+
+        // גיבוי ניקוד ורצפים לפני חשיפה (כדי ש-"הרץ שאלה מחדש" ישחזר נקי ללא כפל נקודות!)
+        preRevealHouseBackup: null,
 
         // טיימרים
         stopwatchTimer: null,
         autoAdvanceTimer: null,
         autoAdvanceSec: 0,
-        lastTickSecond: -1,
+        staggerTimers: [],
+        goldenAlertTimer: null,
+        allLockedTimer: null,
 
         // מאזיני תצוגה שמועברים מ-views.js / app.js
         callbacks: {
@@ -54,7 +77,7 @@
     };
 
     // =========================================================================
-    // 2. כלי עזר פנימיים והודעות
+    // 2. כלי עזר פנימיים, מצב אולפן והודעות
     // =========================================================================
     function getData() {
         return window.GameData || null;
@@ -62,6 +85,15 @@
 
     function getAudio() {
         return window.AudioFX || null;
+    }
+
+    function escapeHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function showToast(msg) {
@@ -76,6 +108,18 @@
             el.classList.remove('hidden');
             setTimeout(() => el.classList.add('hidden'), 2800);
         } catch (err) {}
+    }
+
+    /**
+     * החלפת תאורת האולפן החכמה על ה-body (רעיון 1)
+     */
+    function setStudioMood(mood) {
+        if (!document || !document.body) return;
+        const moods = ['mood-lobby', 'mood-reading', 'mood-answering', 'mood-urgent', 'mood-golden', 'mood-reveal'];
+        document.body.classList.remove(...moods);
+        if (mood) {
+            document.body.classList.add(mood.startsWith('mood-') ? mood : `mood-${mood}`);
+        }
     }
 
     function getServerUrl() {
@@ -99,30 +143,159 @@
         return SIM_PHONE_PREFIX + String(houseId).padStart(2, '0');
     }
 
-    /**
-     * זיהוי בית לפי מספר טלפון (תומך גם בטלפונים אמיתיים ממופים וגם בטלפוני סימולטור)
-     */
-    function resolveHouseByPhone(rawPhone) {
+    function resolveHouse(rawPhone, explicitHouseId) {
         const data = getData();
         if (!data) return null;
+
+        if (explicitHouseId) {
+            const byId = data.getHouseById(explicitHouseId);
+            if (byId) return byId;
+        }
 
         const clean = data.normalizePhone(rawPhone);
         if (!clean) return null;
 
-        // בדיקה אם זה מספר סימולטור מובנה (0599990001..0599990010)
         if (clean.startsWith(SIM_PHONE_PREFIX) && clean.length === 10) {
             const simId = parseInt(clean.slice(-2), 10);
             const simHouse = data.getHouseById(simId);
             if (simHouse) return simHouse;
         }
 
-        // חיפוש במיפוי הטלפונים האמיתיים של 10 הבתים
         return data.findHouseByPhone(clean);
     }
 
     // =========================================================================
-    // 3. חיבור WebSocket חי לשרת הענן (Render + ימות המשיח)
+    // 3. בועות הצבעה חיות פורחות בצד המסך + הקשה כפולה + ד״שים מחו״ל
     // =========================================================================
+    function appendSideBubble(html, extraClass = '', durationMs = 4500) {
+        const container = document.getElementById('liveVoteBubbles');
+        if (!container) return;
+
+        // הגבלה ל-6 בועות פעילות כדי שלא יציפו את המסך
+        while (container.children.length >= 6) {
+            container.removeChild(container.firstElementChild);
+        }
+
+        const bubble = document.createElement('div');
+        bubble.className = `vote-bubble-item ${extraClass}`.trim();
+        bubble.innerHTML = html;
+        container.appendChild(bubble);
+
+        setTimeout(() => {
+            bubble.classList.add('bubble-leaving');
+        }, Math.max(400, durationMs - 380));
+
+        setTimeout(() => {
+            if (bubble.parentNode) {
+                bubble.parentNode.removeChild(bubble);
+            }
+        }, durationMs + 50);
+    }
+
+    function spawnVoteBubble(voteEntry) {
+        const overseasTag = voteEntry.source === 'web'
+            ? '<span class="px-1.5 py-0.5 rounded-md bg-cyan-400/25 border border-cyan-300/60 text-cyan-200 text-[10px] font-black">✈️ חו״ל</span>'
+            : '';
+
+        const html = `
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-2xl shrink-0 drop-shadow">${voteEntry.houseIcon}</span>
+                    <div class="min-w-0 leading-tight">
+                        <div class="font-display font-black text-sm text-white truncate">${escapeHtml(voteEntry.houseShortName)}</div>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="text-[11px] font-black text-emerald-300">נעל תשובה! ⚡</span>
+                            ${overseasTag}
+                        </div>
+                    </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-lg bg-slate-950/80 border border-amber-300/50 font-display font-black text-xs text-yellow-200 shrink-0">
+                    ${escapeHtml(voteEntry.elapsedSec)} שנ׳
+                </span>
+            </div>
+            <div class="vote-bubble-progress"></div>
+        `;
+        appendSideBubble(html, '', 4500);
+    }
+
+    function spawnDuplicateBubble(houseName, houseIcon) {
+        const html = `
+            <div class="flex items-center gap-2">
+                <span class="text-xl shrink-0">${houseIcon || '🔒'}</span>
+                <div class="min-w-0 leading-tight">
+                    <div class="font-display font-black text-xs text-slate-200 truncate">${escapeHtml(houseName || 'הבית')} כבר ננעל!</div>
+                    <div class="text-[10px] font-bold text-slate-400">ההקשה הראשונה קובעת 🔒</div>
+                </div>
+            </div>
+            <div class="vote-bubble-progress" style="animation-duration: 3s; background: #94a3b8;"></div>
+        `;
+        appendSideBubble(html, 'vote-bubble-dup', 3000);
+    }
+
+    function spawnOverseasCheerBubble(msg) {
+        const html = `
+            <div class="flex items-center gap-2.5">
+                <span class="text-3xl shrink-0 animate-bounce">${escapeHtml(msg.emoji || '✈️👏')}</span>
+                <div class="min-w-0 leading-tight">
+                    <div class="text-[10px] font-black text-cyan-300">✈️ ד״ש חי מחו״ל • ${escapeHtml(msg.houseName || '')}</div>
+                    <div class="font-display font-black text-sm text-white leading-snug">${escapeHtml(msg.message || 'מחיאות כפיים סוערות!')}</div>
+                </div>
+            </div>
+            <div class="vote-bubble-progress" style="animation-duration: 5.2s; background: linear-gradient(90deg, #22d3ee, #fde047);"></div>
+        `;
+        appendSideBubble(html, 'overseas-cheer-bubble', 5200);
+    }
+
+    function clearVoteBubbles() {
+        const container = document.getElementById('liveVoteBubbles');
+        if (container) container.innerHTML = '';
+    }
+
+    // =========================================================================
+    // 4. חיבור WebSocket, Heartbeat כל 20 שנ׳ וסנכרון אחים מחו״ל (/play)
+    // =========================================================================
+    function updateOverseasUI() {
+        const count = state.onlinePlayers.length;
+
+        // תגית בסרגל העליון
+        const badge = document.getElementById('overseasPlayersBadge');
+        const badgeText = document.getElementById('overseasPlayersCountText');
+        if (badge && badgeText) {
+            if (count > 0) {
+                badge.classList.remove('hidden');
+                badge.classList.add('inline-flex');
+                badgeText.textContent = `חו״ל: ${count}`;
+            } else {
+                badge.classList.add('hidden');
+                badge.classList.remove('inline-flex');
+            }
+        }
+
+        // מונה ורשימה בחלונית הקליקרים
+        const modalBadge = document.getElementById('overseasModalCountBadge');
+        if (modalBadge) {
+            modalBadge.textContent = `מחוברים כעת: ${count}`;
+        }
+
+        const listEl = document.getElementById('overseasPlayersList');
+        if (listEl) {
+            if (count === 0) {
+                listEl.innerHTML = 'שלחו את הקישור לאחים בחו״ל (בוואטסאפ / מייל) – הם נכנסים, בוחרים בית ומשתתפים איתכם באותה שנייה!';
+            } else {
+                listEl.innerHTML = `
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-cyan-300 font-black">מחוברים בשידור חי:</span>
+                        ${state.onlinePlayers.map((p) => `
+                            <span class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-white text-xs font-black">
+                                ${p.houseIcon || '✈️'} ${escapeHtml(p.houseName)}${p.playerName && p.playerName !== p.houseName ? ` (${escapeHtml(p.playerName)})` : ''}
+                            </span>
+                        `).join('')}
+                    </div>
+                `;
+            }
+        }
+    }
+
     function updateConnectionUI(status) {
         const dot = document.getElementById('clickerStatusDot');
         const txt = document.getElementById('clickerStatusText');
@@ -162,12 +335,41 @@
         return false;
     }
 
+    function syncStateToServer(screenOverride = null) {
+        const data = getData();
+        if (!data) return;
+        const settings = data.getSettings();
+        const payload = {
+            type: 'SYNC_GAME_STATE',
+            pin: settings.familyPin || '2026',
+            houses: data.getHouses()
+        };
+        if (screenOverride && typeof screenOverride === 'object') {
+            payload.screen = screenOverride;
+        }
+        sendWs(payload);
+    }
+
+    function stopHeartbeat() {
+        if (state.heartbeatTimer) {
+            clearInterval(state.heartbeatTimer);
+            state.heartbeatTimer = null;
+        }
+    }
+
+    function startHeartbeat() {
+        stopHeartbeat();
+        state.heartbeatTimer = setInterval(() => {
+            sendWs({ type: 'PING' });
+        }, 20000);
+    }
+
     function scheduleReconnect() {
         if (state.reconnectTimer) return;
         state.reconnectTimer = setTimeout(() => {
             state.reconnectTimer = null;
             connect();
-        }, 4500);
+        }, 4000);
     }
 
     function connect() {
@@ -175,8 +377,8 @@
             clearTimeout(state.reconnectTimer);
             state.reconnectTimer = null;
         }
+        stopHeartbeat();
 
-        // סגירת חיבור ישן אם קיים
         if (state.ws) {
             try {
                 state.ws.onclose = null;
@@ -197,6 +399,9 @@
             ws.onopen = () => {
                 state.wsConnected = true;
                 updateConnectionUI('connected');
+                sendWs({ type: 'REGISTER_PROJECTOR' });
+                syncStateToServer();
+                startHeartbeat();
             };
 
             ws.onmessage = (event) => {
@@ -213,6 +418,7 @@
 
             ws.onclose = () => {
                 state.wsConnected = false;
+                stopHeartbeat();
                 updateConnectionUI('offline');
                 scheduleReconnect();
             };
@@ -226,23 +432,78 @@
     function handleServerMessage(msg) {
         if (!msg || !msg.type) return;
 
+        if (msg.type === 'SYNC_STATE') {
+            if (Array.isArray(msg.onlinePlayers)) {
+                state.onlinePlayers = msg.onlinePlayers;
+                updateOverseasUI();
+            }
+            return;
+        }
+
+        if (msg.type === 'PLAYERS_UPDATED') {
+            if (Array.isArray(msg.onlinePlayers)) {
+                state.onlinePlayers = msg.onlinePlayers;
+                updateOverseasUI();
+            }
+            if (msg.joined) {
+                const audio = getAudio();
+                if (audio) audio.playSfx('bonus');
+                showToast(`✈️ ${msg.joined.houseName} התחברו בשידור חי מחו״ל!`);
+                spawnOverseasCheerBubble({
+                    emoji: '✈️🎉',
+                    houseName: msg.joined.houseName,
+                    message: 'התחברנו בשידור חי מעבר לים!'
+                });
+            }
+            return;
+        }
+
         if (msg.type === 'VOTE_RECEIVED' && msg.vote) {
-            // לוודא שההצבעה שייכת לסיבוב הפעיל הנוכחי
             if (state.roundId && msg.roundId && String(msg.roundId) !== String(state.roundId)) {
                 return;
             }
-            processIncomingVote(msg.vote.phone, msg.vote.answer, msg.vote.elapsedMs);
+            processIncomingVote(
+                msg.vote.phone,
+                msg.vote.answer,
+                msg.vote.elapsedMs,
+                msg.vote.houseId,
+                msg.vote.source
+            );
+            return;
+        }
+
+        if (msg.type === 'DUPLICATE_VOTE') {
+            const house = resolveHouse(msg.phone, msg.houseId);
+            const audio = getAudio();
+            if (audio) audio.playSfx('duplicate');
+            spawnDuplicateBubble(
+                (house && house.shortName) || msg.houseName || 'הבית',
+                house ? house.icon : '🔒'
+            );
+            return;
+        }
+
+        if (msg.type === 'OVERSEAS_CHEER') {
+            spawnOverseasCheerBubble(msg);
+            const audio = getAudio();
+            if (audio) {
+                audio.playSfx('cheer');
+                audio.burstGoldSparks(35);
+                if (state.phase === 'idle' || state.phase === 'revealed') {
+                    audio.playHost('host_overseas_hello', { interrupt: false });
+                }
+            }
         }
     }
 
     // =========================================================================
-    // 4. קליטת הצבעות בזמן אמת (שאלות + באזזר)
+    // 5. קליטת הצבעות בזמן אמת (שאלות + בועות + מד 10 בתים + באזזר)
     // =========================================================================
-    function processIncomingVote(rawPhone, rawAnswer, serverElapsedMs) {
+    function processIncomingVote(rawPhone, rawAnswer, serverElapsedMs, explicitHouseId = null, source = 'phone') {
         const answer = String(rawAnswer || '').trim();
         if (!['1', '2', '3', '4'].includes(answer)) return;
 
-        const house = resolveHouseByPhone(rawPhone);
+        const house = resolveHouse(rawPhone, explicitHouseId);
         if (!house) {
             const data = getData();
             const cleanNum = data ? data.normalizePhone(rawPhone) : rawPhone;
@@ -265,6 +526,7 @@
                 houseColor: house.color,
                 phone: rawPhone,
                 answer,
+                source,
                 elapsedMs,
                 elapsedSec: (elapsedMs / 1000).toFixed(2)
             };
@@ -274,7 +536,8 @@
             const audio = getAudio();
             if (audio) {
                 audio.playSfx('buzzer');
-                audio.burstGoldSparks(55);
+                audio.burstGoldSparks(65);
+                audio.playHost('host_buzzer_caught', { interrupt: true });
             }
 
             notifyPhaseChange();
@@ -285,12 +548,17 @@
         }
 
         // --- מצב שאלת קליקרים רגילה ---
-        if (state.phase !== 'answering') return;
+        if (state.phase !== 'answering' || state.paused || state.allLockedPending) return;
 
-        // כל בית יכול להצביע פעם אחת בכל שאלה (הקשה ראשונה קובעת)
-        if (state.votes.has(house.id)) return;
+        // בדיקת הקשה כפולה גם בצד הדפדפן
+        if (state.votes.has(house.id)) {
+            const audio = getAudio();
+            if (audio) audio.playSfx('duplicate');
+            spawnDuplicateBubble(house.shortName, house.icon);
+            return;
+        }
 
-        state.votes.set(house.id, {
+        const voteEntry = {
             houseId: house.id,
             houseName: house.name,
             houseShortName: house.shortName,
@@ -298,15 +566,20 @@
             houseColor: house.color,
             phone: rawPhone,
             answer,
+            source,
             elapsedMs,
             elapsedSec: (elapsedMs / 1000).toFixed(2),
             timestamp: Date.now()
-        });
+        };
 
+        state.votes.set(house.id, voteEntry);
+
+        // הפעלת צליל קליטה ובועה פורחת בצד המסך!
         const audio = getAudio();
         if (audio) audio.playSfx('vote');
+        spawnVoteBubble(voteEntry);
 
-        // סימון הבית שהצביע בלוח התחתון
+        // סימון הבית בלוח התחתון ובמד ה-10 בתים העליון
         if (window.GameApp && typeof window.GameApp.markHouseVoted === 'function') {
             window.GameApp.markHouseVoted(house.id);
         }
@@ -315,11 +588,33 @@
             state.callbacks.onVotesChanged(getVotesArray());
         }
 
-        // אם כל 10 הבתים כבר ענו — חושפים מיד בלי לחכות!
+        // אם כל 10 הבתים כבר נעלו תשובה — עוצרים שעון, מנחה מריע וחושפים!
         const data = getData();
         const totalHouses = data ? data.getHouses().length : 10;
         if (state.votes.size >= totalHouses) {
-            closeAndReveal();
+            state.allLockedPending = true;
+            stopCountdownTimerOnly();
+            if (audio) {
+                audio.stopThinkingPulse();
+                audio.playSfx('allLocked');
+            }
+            updateStopwatchVisual(0, 1, 'stopwatch-phase-done', '🔥 כולם נעלו!', 'חושפים!');
+
+            if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled()) {
+                audio.playHost('host_all_locked', {
+                    interrupt: true,
+                    maxDurationMs: 4200,
+                    onEnd: () => {
+                        state.allLockedPending = false;
+                        closeAndReveal();
+                    }
+                });
+            } else {
+                state.allLockedTimer = setTimeout(() => {
+                    state.allLockedPending = false;
+                    closeAndReveal();
+                }, 450);
+            }
         }
     }
 
@@ -328,29 +623,63 @@
     }
 
     // =========================================================================
-    // 5. מנוע שעון העצר העגול (7 שניות השהיה -> 10 שניות מענה)
+    // 6. ניהול טיימרים, שעון עצר עגול והנפשת 4 התשובות אחת-אחת
     // =========================================================================
-    function stopAllTimers() {
+    function clearStaggerTimers() {
+        state.staggerTimers.forEach((id) => clearTimeout(id));
+        state.staggerTimers = [];
+    }
+
+    function hideGoldenAlertOverlay() {
+        const el = document.getElementById('goldenAlertOverlay');
+        if (el) {
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+    }
+
+    function stopCountdownTimerOnly() {
         if (state.stopwatchTimer) {
             clearInterval(state.stopwatchTimer);
             state.stopwatchTimer = null;
         }
+    }
+
+    function stopAllTimers() {
+        stopCountdownTimerOnly();
+        clearStaggerTimers();
+
         if (state.autoAdvanceTimer) {
             clearInterval(state.autoAdvanceTimer);
             state.autoAdvanceTimer = null;
         }
+        if (state.goldenAlertTimer) {
+            clearTimeout(state.goldenAlertTimer);
+            state.goldenAlertTimer = null;
+        }
+        if (state.allLockedTimer) {
+            clearTimeout(state.allLockedTimer);
+            state.allLockedTimer = null;
+        }
+
+        hideGoldenAlertOverlay();
+
+        const audio = getAudio();
+        if (audio) {
+            audio.stopThinkingPulse();
+        }
+
         state.lastTickSecond = -1;
+        state.paused = false;
+        state.allLockedPending = false;
     }
 
     function notifyPhaseChange() {
         if (typeof state.callbacks.onPhaseChange === 'function') {
-            state.callbacks.onPhaseChange(state.phase);
+            state.callbacks.onPhaseChange(state.phase, state.paused);
         }
     }
 
-    /**
-     * עדכון ה-SVG של שעון העצר העגול על המסך
-     */
     function updateStopwatchVisual(remainingSec, totalSec, phaseClass, topLabel, subLabel) {
         const wrap = document.getElementById('stopwatchWrap');
         const circle = document.getElementById('stopwatchProgressCircle');
@@ -363,6 +692,7 @@
                 'stopwatch-phase-read',
                 'stopwatch-phase-answer',
                 'stopwatch-phase-urgent',
+                'stopwatch-phase-paused',
                 'stopwatch-phase-done'
             );
             if (phaseClass) wrap.classList.add(phaseClass);
@@ -389,13 +719,10 @@
         }
     }
 
-    /**
-     * תבנית HTML מוכנה לשעון העצר העגול (משמשת את views.js)
-     */
     function getStopwatchSVGMarkup(initialSec, label, phaseClass) {
-        const sec = Number.isFinite(initialSec) ? initialSec : 7;
+        const sec = Number.isFinite(initialSec) ? initialSec : 8;
         const pClass = phaseClass || 'stopwatch-phase-read';
-        const lbl = label || 'זמן קריאה';
+        const lbl = label || '⏳ קריאת השאלה';
 
         return `
             <div class="flex flex-col items-center gap-1">
@@ -418,14 +745,87 @@
     }
 
     /**
-     * התחלת מחזור שאלה: השהיית קריאה (7 שנ') -> פתיחת שעון עצר למענה (10 שנ') -> חשיפה
+     * חושף את 4 תיבות התשובה אחת-אחת בזה אחר זה (Staggered Entrance) עם צליל Pop עולה
      */
-    function startQuestionFlow(questionObj, callbacks) {
+    function revealAllOptionsImmediate() {
+        clearStaggerTimers();
+        ['1', '2', '3', '4'].forEach((digit) => {
+            const card = document.getElementById(`optionCard_${digit}`);
+            if (card) {
+                card.classList.remove('option-hidden-pre');
+                card.classList.add('option-stagger-in');
+            }
+        });
+    }
+
+    function runOptionsStaggerAnimation() {
+        clearStaggerTimers();
+        const data = getData();
+        const audio = getAudio();
+        const stepMs = data && typeof data.getAnimStepMs === 'function' ? data.getAnimStepMs() : 600;
+        const startDelayMs = 550;
+
+        ['1', '2', '3', '4'].forEach((digit, idx) => {
+            const timerId = setTimeout(() => {
+                const card = document.getElementById(`optionCard_${digit}`);
+                if (card) {
+                    card.classList.remove('option-hidden-pre');
+                    card.classList.add('option-stagger-in');
+                }
+                if (audio) {
+                    audio.playSfx(`pop${digit}`);
+                }
+            }, startDelayMs + idx * stepMs);
+
+            state.staggerTimers.push(timerId);
+        });
+    }
+
+    /**
+     * בוחר איזה קטע מנחה להשמיע בעליית השאלה (מבלי לחפור בכל שאלה)
+     */
+    function triggerReadingHostCue() {
+        const audio = getAudio();
+        if (!audio || !audio.isHostVoiceEnabled || !audio.isHostVoiceEnabled()) return;
+
+        const meta = state.currentMeta || {};
+        const stageId = Number(meta.stageId || 0);
+        const idx = Number(meta.itemIndex || 0);
+
+        if (stageId === 4 && idx === 0) {
+            audio.playHost('host_s4_men', { interrupt: true });
+            return;
+        }
+        if (stageId === 4 && idx === 1) {
+            audio.playHost('host_s4_women', { interrupt: true });
+            return;
+        }
+        if (stageId === 6 && (idx === 0 || idx % 3 === 0)) {
+            audio.playHost('host_s6_cert', { interrupt: true });
+            return;
+        }
+        if (idx === 0) {
+            audio.playHost('host_question_intro', { interrupt: false });
+        } else if (idx % 3 === 0) {
+            audio.playHost('host_options_reveal', { interrupt: false });
+        }
+    }
+
+    /**
+     * התחלת מחזור שאלה v2: התרעת נר זהב (אם יש) -> קריאה + הנפשת תשובות -> מענה -> חשיפה
+     */
+    function startQuestionFlow(questionObj, callbacks, meta = {}) {
         stopAllTimers();
+        clearVoteBubbles();
+
         state.currentQuestion = questionObj;
+        state.currentMeta = Object.assign({}, meta || {});
         state.votes.clear();
         state.lastRevealSummary = null;
         state.buzzerWinner = null;
+        state.preRevealHouseBackup = null;
+        state.urgentTriggered = false;
+        state.paused = false;
         state.roundId = `q_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
         state.callbacks = Object.assign({
             onPhaseChange: null,
@@ -439,126 +839,268 @@
             window.GameApp.clearVotedMarks();
         }
 
-        const data = getData();
-        const settings = data ? data.getSettings() : { readDelaySec: 7, answerDurationSec: 10 };
-        const readDelaySec = Math.max(0, Number(settings.readDelaySec ?? 7));
+        // התרעת נר הזהב ×2 קולנועית לפני שאלות כפולות ניקוד!
+        if (questionObj && questionObj.isGolden && !meta.skipGoldenAlert) {
+            startGoldenAlertThenReading();
+        } else {
+            beginReadingPhase();
+        }
+    }
+
+    function startGoldenAlertThenReading() {
+        state.phase = 'golden_alert';
+        setStudioMood('golden');
+        notifyPhaseChange();
+
+        const overlay = document.getElementById('goldenAlertOverlay');
+        if (overlay) {
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
 
         const audio = getAudio();
         if (audio) {
-            audio.playSfx(questionObj && questionObj.isGolden ? 'golden' : 'question');
+            audio.playSfx('golden');
+            audio.burstGoldSparks(85);
+        }
+
+        let advanced = false;
+        const finishAlert = () => {
+            if (advanced || state.phase !== 'golden_alert') return;
+            advanced = true;
+            if (state.goldenAlertTimer) {
+                clearTimeout(state.goldenAlertTimer);
+                state.goldenAlertTimer = null;
+            }
+            hideGoldenAlertOverlay();
+            beginReadingPhase();
+        };
+
+        if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled()) {
+            audio.playHost('host_golden_alert', {
+                interrupt: true,
+                maxDurationMs: 6500,
+                onEnd: finishAlert
+            });
+            state.goldenAlertTimer = setTimeout(finishAlert, 6800);
+        } else {
+            state.goldenAlertTimer = setTimeout(finishAlert, 2400);
+        }
+    }
+
+    function beginReadingPhase() {
+        if (!state.currentQuestion) return;
+        stopCountdownTimerOnly();
+
+        const data = getData();
+        const settings = data ? data.getSettings() : { readDelaySec: 8, answerDurationSec: 10 };
+        const readDelaySec = Math.max(0, Math.min(15, Number(settings.readDelaySec ?? 8)));
+        const q = state.currentQuestion;
+        const meta = state.currentMeta || {};
+
+        // שידור שלב הקריאה מיד לאחים בחו"ל (/play) כדי שיקראו יחד עם הסלון!
+        sendWs({
+            type: 'START_READING',
+            roundId: state.roundId,
+            stageId: meta.stageId || null,
+            stageTitle: meta.stageTitle || '',
+            questionTag: q.tag || '',
+            questionTitle: q.title || '',
+            questionText: q.question || q.title || '',
+            options: Array.isArray(q.options) ? q.options : [],
+            isGolden: Boolean(q.isGolden),
+            isPoll: Boolean(q.isPoll),
+            durationSec: Number(settings.answerDurationSec ?? 10),
+            readDelaySec
+        });
+
+        const audio = getAudio();
+        if (audio && !q.isGolden) {
+            audio.playSfx('question');
         }
 
         if (readDelaySec <= 0) {
+            revealAllOptionsImmediate();
             openAnswerWindow();
             return;
         }
 
-        // שלב 1: ספירה לאחור להכנה וקריאת השאלה (7 שניות)
         state.phase = 'reading';
+        state.paused = false;
+        state.phaseTotalMs = readDelaySec * 1000;
+        state.phaseRemainingMs = state.phaseTotalMs;
+        state.lastTickAt = Date.now();
+
+        setStudioMood(q.isGolden ? 'golden' : 'reading');
         notifyPhaseChange();
 
-        const readStart = Date.now();
-        const readTotalMs = readDelaySec * 1000;
+        // הנפשת 4 התשובות אחת-אחת + הנחיית פתיחה עדינה
+        runOptionsStaggerAnimation();
+        triggerReadingHostCue();
+
         updateStopwatchVisual(readDelaySec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', 'היכונו...');
 
         state.stopwatchTimer = setInterval(() => {
-            const elapsed = Date.now() - readStart;
-            const remainingMs = Math.max(0, readTotalMs - elapsed);
-            const remainingSec = remainingMs / 1000;
+            if (state.paused) {
+                state.lastTickAt = Date.now();
+                return;
+            }
+            const now = Date.now();
+            const dt = now - state.lastTickAt;
+            state.lastTickAt = now;
+            state.phaseRemainingMs = Math.max(0, state.phaseRemainingMs - dt);
 
+            const remainingSec = state.phaseRemainingMs / 1000;
             updateStopwatchVisual(remainingSec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', 'היכונו...');
 
-            if (remainingMs <= 0) {
-                clearInterval(state.stopwatchTimer);
-                state.stopwatchTimer = null;
+            if (state.phaseRemainingMs <= 0) {
+                stopCountdownTimerOnly();
+                revealAllOptionsImmediate();
                 openAnswerWindow();
             }
         }, 100);
     }
 
-    /**
-     * דילוג ידני על השהיית הקריאה ופתיחת שעון העצר והקליקרים מיד
-     */
     function skipReadDelay() {
+        if (state.phase === 'golden_alert') {
+            if (state.goldenAlertTimer) {
+                clearTimeout(state.goldenAlertTimer);
+                state.goldenAlertTimer = null;
+            }
+            hideGoldenAlertOverlay();
+            const audio = getAudio();
+            if (audio) audio.stopHostVoice(false);
+            revealAllOptionsImmediate();
+            openAnswerWindow();
+            return;
+        }
         if (state.phase === 'reading') {
-            stopAllTimers();
+            stopCountdownTimerOnly();
+            revealAllOptionsImmediate();
             openAnswerWindow();
         }
     }
 
     /**
-     * שלב 2: פתיחת שעון העצר למענה (10 שניות) ושידור פתיחת סיבוב לימות המשיח
+     * שלב 2: פתיחת שעון העצר למענה (10 שניות), תאורת מענה, פעימת מתח והזנקת המנחה
      */
     function openAnswerWindow() {
         if (!state.currentQuestion) return;
-        stopAllTimers();
+        stopCountdownTimerOnly();
+        revealAllOptionsImmediate();
 
         const data = getData();
         const settings = data ? data.getSettings() : { answerDurationSec: 10 };
         const answerDurationSec = Math.max(3, Number(settings.answerDurationSec ?? 10));
+        const q = state.currentQuestion;
+        const meta = state.currentMeta || {};
 
         state.phase = 'answering';
+        state.paused = false;
+        state.urgentTriggered = false;
+        state.allLockedPending = false;
         state.answerStartTime = Date.now();
+        state.phaseTotalMs = answerDurationSec * 1000;
+        state.phaseRemainingMs = state.phaseTotalMs;
+        state.lastTickAt = state.answerStartTime;
         state.lastTickSecond = answerDurationSec;
+
+        setStudioMood('answering');
         notifyPhaseChange();
 
-        // פתיחת ההצבעה בשרת ימות המשיח
+        // פתיחת הסיבוב בשרת (לימות המשיח + /play בחו״ל)
         sendWs({
             type: 'START_ROUND',
+            mode: 'quiz',
             roundId: state.roundId,
-            questionTitle: state.currentQuestion.question || state.currentQuestion.title || '',
-            correctAnswer: state.currentQuestion.correct || null
+            stageTitle: meta.stageTitle || '',
+            questionTag: q.tag || '',
+            questionTitle: q.title || '',
+            questionText: q.question || q.title || '',
+            options: Array.isArray(q.options) ? q.options : [],
+            isGolden: Boolean(q.isGolden),
+            isPoll: Boolean(q.isPoll),
+            durationSec: answerDurationSec,
+            correctAnswer: q.correct || null
         });
 
         const audio = getAudio();
-        if (audio) audio.playSfx('openClickers');
+        if (audio) {
+            audio.playSfx('openClickers');
+            audio.playHostRandom(['host_clickers_open_1', 'host_clickers_open_2', 'host_clickers_open_3'], { interrupt: true });
+            audio.startThinkingPulse(false);
+        }
 
-        const totalMs = answerDurationSec * 1000;
         updateStopwatchVisual(answerDurationSec, answerDurationSec, 'stopwatch-phase-answer', '📞 הצביעו עכשיו!', 'שניות');
 
         state.stopwatchTimer = setInterval(() => {
-            const elapsed = Date.now() - state.answerStartTime;
-            const remainingMs = Math.max(0, totalMs - elapsed);
-            const remainingSec = remainingMs / 1000;
-            const wholeSec = Math.ceil(remainingSec);
+            if (state.paused) {
+                state.lastTickAt = Date.now();
+                return;
+            }
+            const now = Date.now();
+            const dt = now - state.lastTickAt;
+            state.lastTickAt = now;
+            state.phaseRemainingMs = Math.max(0, state.phaseRemainingMs - dt);
 
+            const remainingSec = state.phaseRemainingMs / 1000;
+            const wholeSec = Math.ceil(remainingSec);
             const isUrgent = wholeSec <= 3 && wholeSec > 0;
             const phaseClass = isUrgent ? 'stopwatch-phase-urgent' : 'stopwatch-phase-answer';
             const label = isUrgent ? '🔥 שניות אחרונות!' : '📞 הצביעו עכשיו!';
 
             updateStopwatchVisual(remainingSec, answerDurationSec, phaseClass, label, 'שניות');
 
-            // צליל תקתוק אחת לשנייה
+            // מעבר דרמטי ל-3 השניות האחרונות (אדרנלין אדום + צעקת מנחה + פעימה מהירה!)
+            if (isUrgent && !state.urgentTriggered) {
+                state.urgentTriggered = true;
+                setStudioMood('urgent');
+                const sfx = getAudio();
+                if (sfx) {
+                    sfx.setThinkingUrgent(true);
+                    sfx.playHost('host_urgent_3sec', { interrupt: true });
+                }
+            }
+
             if (wholeSec < state.lastTickSecond && wholeSec > 0) {
                 state.lastTickSecond = wholeSec;
                 const sfx = getAudio();
                 if (sfx) sfx.playSfx(isUrgent ? 'urgentTick' : 'tick');
             }
 
-            if (remainingMs <= 0) {
-                clearInterval(state.stopwatchTimer);
-                state.stopwatchTimer = null;
+            if (state.phaseRemainingMs <= 0) {
+                stopCountdownTimerOnly();
                 closeAndReveal();
             }
         }, 100);
     }
 
     /**
-     * שלב 3: נעילת קליקרים, חישוב ניקוד מדויק לפי מהירות ורצף, וחשיפה
+     * שלב 3: נעילת קליקרים, חישוב ניקוד, תיעוד שיאן מהירות, סנכרון חו״ל וחשיפה
      */
     function closeAndReveal() {
         if (state.phase === 'revealed') return;
         stopAllTimers();
 
         state.phase = 'revealed';
-        sendWs({ type: 'STOP_ROUND' });
-        updateStopwatchVisual(0, 1, 'stopwatch-phase-done', '✅ הזמן הסתיים!', 'נחשף');
+        setStudioMood('reveal');
+        updateStopwatchVisual(0, 1, 'stopwatch-phase-done', '✅ התשובה נחשפה!', 'נחשף');
         notifyPhaseChange();
 
         const q = state.currentQuestion;
         if (!q) return;
 
         const data = getData();
+
+        // שמירת גיבוי מצב הבתים לפני חלוקת הנקודות (עבור כפתור "🔁 הרץ שאלה מחדש")
+        if (data) {
+            state.preRevealHouseBackup = data.getHouses().map((h) => ({
+                id: h.id,
+                score: Number(h.score) || 0,
+                streak: Number(h.streak) || 0
+            }));
+        }
+
         const sortedVotes = getVotesArray();
         const optionCounts = { '1': 0, '2': 0, '3': 0, '4': 0 };
         sortedVotes.forEach((v) => {
@@ -580,7 +1122,6 @@
         const scoreDeltas = {};
 
         if (isPoll) {
-            // סקר קהל: כל בית שהצביע מקבל ניקוד השתתפות
             sortedVotes.forEach((vote, idx) => {
                 const earnedPoints = basePoints;
                 let newTotalScore = 0;
@@ -597,6 +1138,7 @@
                     houseIcon: vote.houseIcon,
                     houseColor: vote.houseColor,
                     answer: vote.answer,
+                    source: vote.source,
                     rank: idx + 1,
                     elapsedMs: vote.elapsedMs,
                     elapsedSec: vote.elapsedSec,
@@ -610,7 +1152,6 @@
                 });
             });
         } else {
-            // שאלת טריוויה / תעודה: ניקוד לעונים נכונה + בונוס מהירות + בונוס רצף + מכפיל נר זהב
             let correctRank = 0;
 
             sortedVotes.forEach((vote) => {
@@ -618,19 +1159,15 @@
                     correctRank += 1;
                     const speedBonus = correctRank === 1 ? 10 : correctRank === 2 ? 5 : correctRank === 3 ? 3 : 0;
 
-                    let currentStreak = 1;
-                    let streakBonus = 0;
-                    let newTotalScore = 0;
-
                     if (data) {
                         const houseObj = data.getHouseById(vote.houseId);
-                        currentStreak = ((houseObj && houseObj.streak) || 0) + 1;
-                        streakBonus = currentStreak >= 3 ? 5 : 0;
+                        const currentStreak = ((houseObj && houseObj.streak) || 0) + 1;
+                        const streakBonus = currentStreak >= 3 ? 5 : 0;
                         const totalEarned = (basePoints + speedBonus + streakBonus) * multiplier;
 
                         const updated = data.updateHouseScore(vote.houseId, totalEarned);
                         data.setHouseStreak(vote.houseId, currentStreak);
-                        newTotalScore = updated ? updated.score : 0;
+                        const newTotalScore = updated ? updated.score : 0;
                         scoreDeltas[vote.houseId] = totalEarned;
 
                         winners.push({
@@ -640,6 +1177,7 @@
                             houseIcon: vote.houseIcon,
                             houseColor: vote.houseColor,
                             answer: vote.answer,
+                            source: vote.source,
                             rank: correctRank,
                             elapsedMs: vote.elapsedMs,
                             elapsedSec: vote.elapsedSec,
@@ -657,6 +1195,11 @@
                     wrongVoters.push(vote);
                 }
             });
+
+            // תיעוד שיאן המהירות של הנר עבור מצעד המהפכים
+            if (winners.length > 0 && data && state.currentMeta && state.currentMeta.stageId) {
+                data.recordFastestAnswer(state.currentMeta.stageId, winners[0]);
+            }
         }
 
         const summary = {
@@ -673,18 +1216,44 @@
         };
         state.lastRevealSummary = summary;
 
-        // אפקט שמע וקונפטי לפי התוצאה
+        // שידור תוצאות החשיפה והניקוד המעודכן מיד לאחים בחו״ל (/play)!
+        sendWs({
+            type: 'REVEAL_RESULT',
+            houses: data ? data.getHouses() : [],
+            reveal: {
+                correctDigit,
+                correctText,
+                explanation: q.explanation || correctText,
+                isPoll,
+                isGolden,
+                winners: winners.map((w) => ({
+                    houseId: w.houseId,
+                    rank: w.rank,
+                    earnedPoints: w.earnedPoints,
+                    newTotalScore: w.newTotalScore,
+                    elapsedSec: w.elapsedSec
+                }))
+            }
+        });
+
+        // שמע, קונפטי ומנחה אנושי בהתאם לתוצאה
         const audio = getAudio();
         if (audio) {
-            if (winners.length > 0) {
+            if (isPoll) {
                 audio.playSfx('victory');
-                audio.burstConfetti(winners.length >= 3 ? 110 : 75);
+                audio.burstConfetti(95);
+                audio.playHost('host_poll_done', { interrupt: true });
+            } else if (winners.length > 0) {
+                audio.playSfx('victory');
+                audio.burstConfetti(winners.length >= 3 ? 125 : 85);
+                audio.playHostRandom(['host_reveal_winner_1', 'host_reveal_winner_2'], { interrupt: true });
             } else {
                 audio.playSfx('wrong');
+                audio.playHost('host_reveal_nobody', { interrupt: true });
             }
         }
 
-        // עדכון חי של לוח 10 הבתים בתחתית עם בועות ניקוד קופצות
+        // עדכון לוח 10 הבתים בתחתית עם קפיצות ניקוד
         if (window.GameApp && typeof window.GameApp.renderScoreboard === 'function') {
             window.GameApp.renderScoreboard(scoreDeltas);
         }
@@ -693,7 +1262,7 @@
             state.callbacks.onReveal(summary);
         }
 
-        // הפעלת ספירת מעבר אוטומטי אם הזרימה האוטומטית פעילה
+        // ספירת מעבר אוטומטי אם הזרימה האוטומטית פעילה
         const settings = data ? data.getSettings() : { autoFlow: true, revealDurationSec: 6 };
         if (settings.autoFlow && typeof state.callbacks.onAutoAdvance === 'function') {
             const revealSec = Math.max(2, Number(settings.revealDurationSec ?? 6));
@@ -704,12 +1273,89 @@
     }
 
     // =========================================================================
-    // 6. מעבר אוטומטי בין שאלות (עם עדכון בשני המקומות: במה + מסך זוכים ענק)
+    // 7. קיצורי במאי: השהיה/המשך (togglePause) והרצת שאלה מחדש (rerunQuestion)
+    // =========================================================================
+    function togglePause() {
+        if (state.phase !== 'reading' && state.phase !== 'answering' && state.phase !== 'revealed') {
+            return state.paused;
+        }
+
+        state.paused = !state.paused;
+        state.lastTickAt = Date.now();
+
+        const audio = getAudio();
+        if (state.paused) {
+            if (audio) {
+                audio.pauseHostVoice();
+                audio.stopThinkingPulse();
+            }
+            if (state.phase === 'reading' || state.phase === 'answering') {
+                updateStopwatchVisual(
+                    state.phaseRemainingMs / 1000,
+                    state.phaseTotalMs / 1000,
+                    'stopwatch-phase-paused',
+                    '⏸️ השעון מושהה',
+                    'מושהה'
+                );
+            }
+            showToast('⏸️ השעון מושהה – לחץ שוב להמשך מאותה שנייה');
+        } else {
+            if (audio) {
+                audio.resumeHostVoice();
+                if (state.phase === 'answering') {
+                    audio.startThinkingPulse(state.urgentTriggered);
+                }
+            }
+            showToast('▶️ ממשיכים מאותה שנייה!');
+        }
+
+        sendWs({ type: 'PAUSE_ROUND', paused: state.paused });
+        notifyPhaseChange();
+        return state.paused;
+    }
+
+    /**
+     * מריץ את השאלה הנוכחית מחדש נקי (אם כבר נחשפה — משחזר את הניקוד של הבתים לפני השאלה הזו!)
+     */
+    function rerunQuestion() {
+        if (!state.currentQuestion) return;
+
+        const data = getData();
+        const audio = getAudio();
+
+        // אם השאלה כבר נחשפה וחילקה נקודות — מחזירים בדיוק לניקוד שלפניה כדי שלא יהיה כפל!
+        if (state.phase === 'revealed' && Array.isArray(state.preRevealHouseBackup) && data) {
+            state.preRevealHouseBackup.forEach((snap) => {
+                data.setHouseScoreExact(snap.id, snap.score);
+                data.setHouseStreak(snap.id, snap.streak);
+            });
+            if (window.GameApp && typeof window.GameApp.renderScoreboard === 'function') {
+                window.GameApp.renderScoreboard();
+            }
+            syncStateToServer();
+        }
+
+        if (audio) {
+            audio.stopHostVoice(false);
+            audio.playSfx('click');
+        }
+
+        showToast('🔁 מריץ את השאלה מחדש...');
+
+        if (window.GameApp && typeof window.GameApp.refreshCurrentView === 'function') {
+            window.GameApp.refreshCurrentView(true);
+        }
+    }
+
+    // =========================================================================
+    // 8. מעבר אוטומטי בין שאלות (תומך גם ב-Pause!)
     // =========================================================================
     function updateAutoAdvanceBadge(customText) {
         const text = typeof customText === 'string'
             ? customText
-            : `מעבר אוטומטי בעוד ${state.autoAdvanceSec} שנ׳...`;
+            : state.paused
+                ? '⏸️ מעבר אוטומטי מושהה'
+                : `מעבר אוטומטי בעוד ${state.autoAdvanceSec} שנ׳...`;
 
         const stageEl = document.getElementById('autoAdvanceCounter');
         if (stageEl) stageEl.textContent = text;
@@ -724,6 +1370,10 @@
         updateAutoAdvanceBadge();
 
         state.autoAdvanceTimer = setInterval(() => {
+            if (state.paused) {
+                updateAutoAdvanceBadge();
+                return;
+            }
             state.autoAdvanceSec -= 1;
             if (state.autoAdvanceSec <= 0) {
                 cancelAutoAdvance();
@@ -745,14 +1395,17 @@
     }
 
     // =========================================================================
-    // 7. מצב באזזר חי לנר 3 (אבא המורה נותן ציון)
+    // 9. מצב באזזר חי לנר 3 (אבא המורה נותן ציון)
     // =========================================================================
-    function startBuzzerRound(challengeObj, onBuzzerWin) {
+    function startBuzzerRound(challengeObj, onBuzzerWin, silentHost = false) {
         stopAllTimers();
+        clearVoteBubbles();
+
         state.currentQuestion = challengeObj;
         state.votes.clear();
         state.buzzerWinner = null;
         state.phase = 'buzzer_waiting';
+        state.paused = false;
         state.answerStartTime = Date.now();
         state.roundId = `buzz_${Date.now()}`;
         state.callbacks = {
@@ -763,36 +1416,100 @@
             onBuzzerWin: onBuzzerWin || null
         };
 
+        setStudioMood('urgent');
+
         sendWs({
             type: 'START_ROUND',
+            mode: 'buzzer',
             roundId: state.roundId,
+            stageTitle: 'נר 3 • אבא המורה נותן ציון',
             questionTitle: (challengeObj && challengeObj.title) || 'באזזר אבא המורה',
+            questionText: (challengeObj && challengeObj.prompt) || 'לחץ ראשון לתפוס!',
             correctAnswer: null
         });
 
         const audio = getAudio();
-        if (audio) audio.playSfx('openClickers');
+        if (audio) {
+            audio.playSfx('openClickers');
+            if (!silentHost) {
+                audio.playHost('host_buzzer_open', { interrupt: true });
+            }
+        }
 
         notifyPhaseChange();
     }
 
-    function stopRound() {
+    function stopRound(nextPhase = 'idle') {
         stopAllTimers();
+        clearVoteBubbles();
         state.phase = 'idle';
-        sendWs({ type: 'STOP_ROUND' });
+        sendWs({ type: 'STOP_ROUND', nextPhase });
         notifyPhaseChange();
     }
 
     // =========================================================================
-    // 8. חלונית ניהול הקליקרים, מיפוי הטלפונים והסימולטור (#clickerModal)
+    // 10. חלונית ניהול הקליקרים, חיבור חו״ל (/play), מיפוי וסימולטור
     // =========================================================================
+    function buildOverseasShareUrl() {
+        const base = getServerUrl().replace(/\/+$/, '');
+        const data = getData();
+        const pin = (data && data.getSettings().familyPin) || '2026';
+        return `${base}/play?pin=${encodeURIComponent(pin)}`;
+    }
+
+    function copyOverseasLink() {
+        const url = buildOverseasShareUrl();
+        const data = getData();
+        const pin = (data && data.getSettings().familyPin) || '2026';
+
+        // שמירה אם המשתמש שינה PIN בחלונית לפני ההעתקה
+        const pinInput = document.getElementById('overseasPinInput');
+        if (pinInput && data && pinInput.value.trim() && pinInput.value.trim() !== pin) {
+            data.saveSettings({ familyPin: pinInput.value.trim() });
+            syncStateToServer();
+        }
+
+        const freshUrl = buildOverseasShareUrl();
+        const urlInput = document.getElementById('overseasPlayUrlInput');
+        if (urlInput) urlInput.value = freshUrl;
+
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = freshUrl;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) {
+                showToast('📋 הקישור לאחים בחו״ל (/play) הועתק בהצלחה!');
+                return;
+            }
+        } catch (err) {}
+
+        showToast('💡 סמנו והעתיקו את הקישור מהתיבה למעלה');
+    }
+
     function renderModalContents() {
         const data = getData();
         if (!data) return;
 
+        const settings = data.getSettings();
         const urlInput = document.getElementById('clickerUrlInput');
         if (urlInput) {
             urlInput.value = getServerUrl();
+        }
+
+        const pinInput = document.getElementById('overseasPinInput');
+        if (pinInput) {
+            pinInput.value = settings.familyPin || '2026';
+        }
+
+        const playUrlInput = document.getElementById('overseasPlayUrlInput');
+        if (playUrlInput) {
+            playUrlInput.value = buildOverseasShareUrl();
         }
 
         const houses = data.getHouses();
@@ -827,6 +1544,7 @@
             }).join('');
         }
 
+        updateOverseasUI();
         updateConnectionUI(state.wsConnected ? 'connected' : 'offline');
     }
 
@@ -870,13 +1588,17 @@
         });
 
         data.savePhoneMappings(map);
-        showToast('💾 מיפוי הטלפונים ל-10 הבתים נשמר בהצלחה!');
+
+        const pinInput = document.getElementById('overseasPinInput');
+        if (pinInput && pinInput.value.trim()) {
+            data.saveSettings({ familyPin: pinInput.value.trim() });
+        }
+
+        syncStateToServer();
+        showToast('💾 מיפוי הטלפונים וקוד ה-PIN נשמרו וסונכרנו לשרת!');
         closeModal();
     }
 
-    /**
-     * סימולטור בדיקה: מדמה הקשת טלפון כשר מכל בית נבחר (עובד גם מחובר לשרת וגם מקומית!)
-     */
     function simulateVote(digit, explicitHouseId) {
         const simSelect = document.getElementById('simHouseSelect');
         const houseId = Number(explicitHouseId || (simSelect && simSelect.value) || 1);
@@ -889,21 +1611,21 @@
 
         const simPhone = makeSimPhoneForHouse(houseId);
 
-        // אם מחובר ל-WS, משדר דרך השרת האמיתי; אחרת מזריק מקומית מיידית
         if (state.wsConnected) {
             sendWs({
                 type: 'SIMULATE_VOTE',
                 phone: simPhone,
+                houseId,
                 answer
             });
         } else {
             const elapsed = Math.max(120, Date.now() - state.answerStartTime);
-            processIncomingVote(simPhone, answer, elapsed);
+            processIncomingVote(simPhone, answer, elapsed, houseId, 'sim');
         }
     }
 
     // =========================================================================
-    // 9. אתחול וחשיפת window.ClickerHub
+    // 11. אתחול וחשיפת window.ClickerHub
     // =========================================================================
     function init() {
         if (state.isInitialized) return;
@@ -916,15 +1638,26 @@
         connect,
         isConnected: () => state.wsConnected,
         getPhase: () => state.phase,
+        isPaused: () => state.paused,
         getVotes: getVotesArray,
+        getOnlinePlayers: () => state.onlinePlayers.slice(),
         getLastRevealSummary: () => state.lastRevealSummary,
         getBuzzerWinner: () => state.buzzerWinner,
+
+        setStudioMood,
+        syncStateToServer,
+        clearVoteBubbles,
+        spawnVoteBubble,
+        spawnOverseasCheerBubble,
 
         getStopwatchSVGMarkup,
         startQuestionFlow,
         skipReadDelay,
         openAnswerWindow,
         closeAndReveal,
+
+        togglePause,
+        rerunQuestion,
 
         startAutoAdvance,
         cancelAutoAdvance,
@@ -936,6 +1669,7 @@
 
         openModal,
         closeModal,
+        copyOverseasLink,
         saveAndConnect,
         savePhoneMappings,
         simulateVote

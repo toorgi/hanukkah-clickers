@@ -1,9 +1,17 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום)
-   חלונית הגדרות ועורך החלפת כל סוגי השאלות: public/js/editor.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ה׳)
+   חלונית הגדרות v2 ועורך החלפת כל סוגי השאלות: public/js/editor.js
    חושף את האובייקט הגלובלי: window.QuestionEditor
-   כולל: שליטה בזמני שעון העצר והזרימה, בחירת נר (1–7), עריכה והחלפה
-   של שאלות אמריקאיות, אתגרי אבא המורה, תעודות הסמכה ומשימות גלגל.
+
+   כולל:
+   1. לשונית 1 – תזמונים, הנפשה וסאונד:
+      - זמן קריאה והנפשה (מוגבל 0–15 שניות, ברירת מחדל 8)
+      - משך שעון עצר למענה (ברירת מחדל 10 שנ׳) וזמן חשיפה (6 שנ׳)
+      - קצב הנפשת 4 התשובות אחת-אחת (מהיר / רגיל / דרמטי)
+      - קוד כניסה משפחתי (PIN) לאחים מחו״ל (/play)
+      - מתגי זרימה אוטומטית, מסך זוכים ענק, מנחה קולי אנושי ובאזזר אוטומטי
+   2. לשונית 2 – עורך מלא להחלפה, עריכה, הוספה, שינוי סדר ושחזור של
+      כל השאלות, התעודות, אתגרי הבאזזר ומשימות הגלגל בנרות 1–7
    ============================================================================ */
 
 (function () {
@@ -29,6 +37,10 @@
 
     function getAudio() {
         return window.AudioFX || null;
+    }
+
+    function getClickers() {
+        return window.ClickerHub || null;
     }
 
     function getApp() {
@@ -73,12 +85,11 @@
             modal.classList.remove('flex');
         }
 
-        // רענון המסך הפעיל אם בוצעו שינויים בשאלות או בהגדרות
         if (editorState.hasChanges) {
             editorState.hasChanges = false;
             const app = getApp();
             if (app && typeof app.refreshCurrentView === 'function') {
-                app.refreshCurrentView();
+                app.refreshCurrentView(true);
             }
         }
     }
@@ -121,7 +132,7 @@
     }
 
     // =========================================================================
-    // 4. לשונית 1: הגדרות שעון עצר וזרימה אוטומטית
+    // 4. לשונית 1: הגדרות תזמון (עד 15 שנ׳), קצב הנפשה, PIN, מנחה ובאזזר
     // =========================================================================
     function loadTimingsIntoForm() {
         const data = getData();
@@ -131,40 +142,66 @@
         const readEl = document.getElementById('settingReadDelay');
         const answerEl = document.getElementById('settingAnswerTime');
         const revealEl = document.getElementById('settingRevealTime');
+        const animSpeedEl = document.getElementById('settingAnimSpeed');
+        const pinEl = document.getElementById('settingFamilyPin');
         const autoFlowEl = document.getElementById('settingAutoFlow');
         const giantEl = document.getElementById('settingGiantWinner');
+        const hostVoiceEl = document.getElementById('settingHostVoice');
+        const autoBuzzerEl = document.getElementById('settingAutoBuzzer');
 
-        if (readEl) readEl.value = s.readDelaySec ?? 7;
+        if (readEl) readEl.value = s.readDelaySec ?? 8;
         if (answerEl) answerEl.value = s.answerDurationSec ?? 10;
         if (revealEl) revealEl.value = s.revealDurationSec ?? 6;
+        if (animSpeedEl) animSpeedEl.value = s.animSpeed || 'normal';
+        if (pinEl) pinEl.value = s.familyPin || '2026';
         if (autoFlowEl) autoFlowEl.checked = s.autoFlow !== false;
         if (giantEl) giantEl.checked = s.giantWinnerEnabled !== false;
+        if (hostVoiceEl) hostVoiceEl.checked = s.hostVoiceEnabled !== false;
+        if (autoBuzzerEl) autoBuzzerEl.checked = s.autoBuzzer !== false;
     }
 
     function saveTimings() {
         const data = getData();
         const app = getApp();
         const audio = getAudio();
+        const clickers = getClickers();
         if (!data) return;
 
-        const readVal = Math.max(0, Math.min(60, Number(document.getElementById('settingReadDelay')?.value ?? 7)));
-        const answerVal = Math.max(3, Math.min(90, Number(document.getElementById('settingAnswerTime')?.value ?? 10)));
-        const revealVal = Math.max(2, Math.min(60, Number(document.getElementById('settingRevealTime')?.value ?? 6)));
+        // שמירה קשיחה על מגבלת 15 שניות מקסימום לזמן הקריאה!
+        const readVal = Math.max(0, Math.min(15, Number(document.getElementById('settingReadDelay')?.value ?? 8)));
+        const answerVal = Math.max(3, Math.min(60, Number(document.getElementById('settingAnswerTime')?.value ?? 10)));
+        const revealVal = Math.max(2, Math.min(30, Number(document.getElementById('settingRevealTime')?.value ?? 6)));
+        const animSpeedVal = document.getElementById('settingAnimSpeed')?.value || 'normal';
+        const familyPinVal = String(document.getElementById('settingFamilyPin')?.value || '2026').trim() || '2026';
         const autoFlowVal = Boolean(document.getElementById('settingAutoFlow')?.checked);
         const giantVal = Boolean(document.getElementById('settingGiantWinner')?.checked);
+        const hostVoiceVal = Boolean(document.getElementById('settingHostVoice')?.checked);
+        const autoBuzzerVal = Boolean(document.getElementById('settingAutoBuzzer')?.checked);
 
         data.saveSettings({
             readDelaySec: readVal,
             answerDurationSec: answerVal,
             revealDurationSec: revealVal,
+            animSpeed: animSpeedVal,
+            familyPin: familyPinVal,
             autoFlow: autoFlowVal,
-            giantWinnerEnabled: giantVal
+            giantWinnerEnabled: giantVal,
+            hostVoiceEnabled: hostVoiceVal,
+            autoBuzzer: autoBuzzerVal
         });
 
+        // עדכון מיידי של מתג המנחה ב-AudioFX ושל ה-PIN בשרת לחו״ל (/play)
+        if (audio && typeof audio.setHostVoiceEnabled === 'function') {
+            audio.setHostVoiceEnabled(hostVoiceVal);
+            audio.playSfx('click');
+        }
+        if (clickers && typeof clickers.syncStateToServer === 'function') {
+            clickers.syncStateToServer();
+        }
+
         editorState.hasChanges = true;
-        if (audio) audio.playSfx('click');
         if (app && typeof app.showToast === 'function') {
-            app.showToast(`💾 ההגדרות נשמרו (${readVal} שנ׳ קריאה ← ${answerVal} שנ׳ שעון עצר)`);
+            app.showToast(`💾 ההגדרות נשמרו (${readVal} שנ׳ קריאה ← ${answerVal} שנ׳ מענה | PIN: ${familyPinVal})`);
         }
         closeModal();
     }
@@ -175,13 +212,18 @@
         const audio = getAudio();
         if (!data) return;
 
-        data.resetSettings();
+        const reset = data.resetSettings();
         loadTimingsIntoForm();
         editorState.hasChanges = true;
 
-        if (audio) audio.playSfx('click');
+        if (audio) {
+            if (typeof audio.setHostVoiceEnabled === 'function') {
+                audio.setHostVoiceEnabled(reset.hostVoiceEnabled !== false);
+            }
+            audio.playSfx('click');
+        }
         if (app && typeof app.showToast === 'function') {
-            app.showToast('↺ זמני שעון העצר אופסו לברירת המחדל (7 / 10 / 6)');
+            app.showToast('↺ ההגדרות אופסו לברירת המחדל (8 שנ׳ קריאה / 10 שנ׳ מענה / 6 שנ׳ חשיפה)');
         }
     }
 
@@ -203,7 +245,6 @@
         const data = getData();
         if (!tabsEl || !data) return;
 
-        // נרות 1 עד 7 מכילים שאלות / אתגרים / תעודות / משימות גלגל
         const editableStages = data.getStages().filter((s) => s.id >= 1 && s.id <= 7);
 
         tabsEl.innerHTML = editableStages.map((s) => {
@@ -229,7 +270,6 @@
 
         return `
             <div class="rounded-2xl bg-slate-900/90 border border-slate-700/90 p-4 space-y-3">
-                <!-- סרגל עליון לכרטיס שאלה -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
                     <div class="flex items-center gap-2">
                         <span class="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 font-black text-xs">
@@ -267,7 +307,6 @@
                     </div>
                 ` : ''}
 
-                <!-- נוסח השאלה / תיאור התעודה -->
                 <div>
                     <label class="block text-[11px] font-black text-slate-300 mb-1">${isCert ? 'תיאור התעודה:' : 'נוסח השאלה:'}</label>
                     <textarea rows="2"
@@ -276,7 +315,6 @@
                               class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white focus:border-amber-400 focus:outline-none">${escapeHtml(item.question || '')}</textarea>
                 </div>
 
-                <!-- 4 אפשרויות (1-4) + בחירת התשובה הנכונה -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     ${options.map((opt, optIdx) => {
                         const digit = String(optIdx + 1);
@@ -299,7 +337,6 @@
                     }).join('')}
                 </div>
 
-                <!-- הסבר בחשיפה + ניקוד + מתגי נר זהב וסקר -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center pt-1">
                     <div class="lg:col-span-6">
                         <label class="block text-[11px] font-black text-emerald-300 mb-1">הודעת חשיפה / הסבר קצר:</label>
@@ -564,7 +601,6 @@
         commitStageChanges(`➕ נוסף פריט חדש (#${newNum}) לנר ${stage.id}`);
         renderAll();
 
-        // גלילה אוטומטית לתחתית הרשימה כדי לערוך מיד
         const listEl = document.getElementById('editorItemsList');
         if (listEl) {
             listEl.scrollTop = listEl.scrollHeight;

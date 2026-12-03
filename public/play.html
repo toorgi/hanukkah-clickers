@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>המרוץ לאור ✈️ קליקר חי למשפחת תורג'מן</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- גופנים עבריים פרימיום -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800;900&family=Rubik:wght@700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Heebo', system-ui, sans-serif;
+            background: linear-gradient(160deg, #070d22 0%, #101d42 45%, #172554 78%, #09122c 100%);
+            color: #f8fafc;
+            min-height: 100dvh;
+            overflow-x: hidden;
+        }
+
+        .font-display {
+            font-family: 'Rubik', 'Heebo', sans-serif;
+        }
+
+        .studio-glow {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 80% 45% at 50% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
+                radial-gradient(ellipse 60% 40% at 15% 85%, rgba(56, 189, 248, 0.16), transparent 68%),
+                radial-gradient(ellipse 60% 40% at 85% 85%, rgba(16, 185, 129, 0.14), transparent 68%);
+        }
+
+        .glass-panel {
+            background: linear-gradient(155deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 82, 0.86));
+            border: 1.5px solid rgba(251, 191, 36, 0.35);
+            box-shadow: 0 18px 45px rgba(2, 6, 23, 0.65);
+            backdrop-filter: blur(16px);
+        }
+
+        .house-pick-btn {
+            transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .house-pick-btn:active {
+            transform: scale(0.96);
+        }
+        .house-pick-selected {
+            border-color: #fde047 !important;
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.18)) !important;
+            box-shadow: 0 0 22px rgba(251, 191, 36, 0.4);
+        }
+
+        .answer-touch-btn {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, opacity 0.25s ease;
+        }
+        .answer-touch-btn:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        .btn-opt-1 { background: linear-gradient(145deg, #2563eb, #1e40af); border-color: #60a5fa; }
+        .btn-opt-2 { background: linear-gradient(145deg, #059669, #065f46); border-color: #34d399; }
+        .btn-opt-3 { background: linear-gradient(145deg, #d97706, #b45309); border-color: #fcd34d; }
+        .btn-opt-4 { background: linear-gradient(145deg, #e11d48, #9f1239); border-color: #fb7185; }
+
+        .btn-locked-mine {
+            box-shadow: 0 0 0 3px #fef08a, 0 0 28px rgba(253, 224, 71, 0.65) !important;
+            transform: scale(1.02);
+        }
+        .btn-dimmed {
+            opacity: 0.35;
+            filter: saturate(0.5);
+        }
+
+        .buzzer-mega-btn {
+            background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48 58%, #881337 100%);
+            box-shadow: 0 0 42px rgba(244, 63, 94, 0.68), 0 18px 36px rgba(0, 0, 0, 0.65);
+            animation: buzzerBeat 1.3s ease-in-out infinite;
+        }
+        @keyframes buzzerBeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+
+        .pop-in {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.88) translateY(14px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex flex-col select-none">
+    <div class="studio-glow" aria-hidden="true"></div>
+
+    <!-- הודעת טוסט עליונה -->
+    <div id="playToast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
+
+    <!-- =====================================================================
+         מסך 1: כניסה ובחירת בית (Login View)
+         ===================================================================== -->
+    <section id="joinView" class="relative z-10 flex-1 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-lg p-5 sm:p-7 space-y-5 pop-in">
+            <div class="text-center space-y-1.5">
+                <div class="text-5xl">🕎✈️</div>
+                <span class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 font-black text-xs">
+                    קליקר חי בזמן אמת • משפחת תורג׳מן
+                </span>
+                <h1 class="font-display font-black text-3xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
+                    המרוץ לאור – שידור חי!
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 font-bold">
+                    בחרו את הבית שלכם, הזינו את הקוד המשפחתי והתחברו מיד למשחק בסלון
+                </p>
+            </div>
+
+            <!-- בחירת בית מתוך 10 הבתים -->
+            <div class="space-y-2">
+                <label class="block text-xs font-black text-amber-300">1. בחרו את הבית שלכם:</label>
+                <div id="joinHouseGrid" class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-0.5"></div>
+            </div>
+
+            <!-- שם פרטי (אופציונלי) + קוד PIN -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="playerNameInput" class="block text-xs font-black text-slate-300 mb-1">2. שמכם (אופציונלי):</label>
+                    <input id="playerNameInput" type="text" maxlength="24"
+                           placeholder="למשל: יוסף חיים"
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-white font-bold text-sm focus:border-amber-400 focus:outline-none">
+                </div>
+                <div>
+                    <label for="pinInput" class="block text-xs font-black text-amber-300 mb-1">3. קוד משפחה (PIN):</label>
+                    <input id="pinInput" type="tel" inputmode="numeric" maxlength="8" value="2026" dir="ltr"
+                           placeholder="2026"
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-400/60 text-yellow-200 font-display font-black text-center text-lg tracking-widest focus:border-amber-300 focus:outline-none">
+                </div>
+            </div>
+
+            <div id="joinErrorMsg" class="hidden rounded-xl bg-rose-950/90 border border-rose-500 px-3.5 py-2 text-center text-xs sm:text-sm font-black text-rose-200"></div>
+
+            <button id="joinSubmitBtn" onclick="PlayClient.submitJoin()"
+                    class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-lg shadow-xl transition">
+                🚀 כניסה למשחק החי!
+            </button>
+
+            <div class="text-center text-[11px] text-slate-400 font-bold">
+                סטטוס שרת: <span id="joinConnText" class="text-amber-300">מתחבר...</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         מסך 2: אזור המשחק החי (Game View)
+         ===================================================================== -->
+    <section id="gameView" class="relative z-10 hidden flex-1 flex-col min-h-screen max-w-2xl w-full mx-auto p-3 sm:p-4 gap-3">
+
+        <!-- סרגל עליון: בית, ניקוד, דירוג וחיבור -->
+        <header class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="hdrHouseIcon" class="text-2xl shrink-0">✈️</span>
+                <div class="min-w-0 leading-tight">
+                    <div id="hdrHouseName" class="font-display font-black text-sm sm:text-base text-white truncate"></div>
+                    <div class="flex items-center gap-1.5 text-[11px] font-bold">
+                        <span id="liveConnDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span id="liveConnLabel" class="text-emerald-300">מחובר בשידור חי</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <div class="px-3 py-1 rounded-xl bg-amber-400/20 border border-amber-300/60 text-center">
+                    <div class="text-[10px] font-bold text-amber-200 leading-none">הניקוד שלי</div>
+                    <div id="hdrHouseScore" class="font-display font-black text-base sm:text-lg text-yellow-300 leading-tight">0</div>
+                </div>
+                <div class="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-center">
+                    <div class="text-[10px] font-bold text-slate-400 leading-none">מקום</div>
+                    <div id="hdrHouseRank" class="font-display font-black text-base text-white leading-tight">#-</div>
+                </div>
+                <button onclick="PlayClient.leaveToJoin()" class="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black" title="החלף בית">
+                    ⚙️
+                </button>
+            </div>
+        </header>
+
+        <!-- פס השהיה (מוצג אם המנחה הקפיא את השעון בסלון) -->
+        <div id="pausedBanner" class="hidden rounded-2xl bg-amber-500/20 border-2 border-amber-400 px-4 py-2.5 text-center font-display font-black text-amber-200 animate-pulse">
+            ⏸️ השעון מושהה כרגע בסלון – מיד ממשיכים!
+        </div>
+
+        <!-- הבמה הדינמית (משתנה לפי שלב המשחק: המתנה / קריאה / מענה / באזזר / חשיפה) -->
+        <main id="playStageArea" class="flex-1 flex flex-col justify-center gap-3"></main>
+
+        <!-- סרגל ד"ש ומחיאות כפיים מחו"ל לסלון -->
+        <footer class="glass-panel rounded-2xl p-3 space-y-2 shrink-0">
+            <div class="flex items-center justify-between text-[11px] font-black text-amber-200">
+                <span>✈️ שלח ד״ש ומחיאות כפיים ישר למקרן בסלון:</span>
+                <span id="cheerStatusNote" class="text-slate-400">חי!</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="PlayClient.sendCheer('✈️❤️', 'ד״ש חם מחו״ל!')"
+                        class="py-2 px-1 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                    <div class="text-lg">✈️❤️</div>
+                    <div class="text-[10px] font-black text-slate-200">ד״ש חם!</div>
+                </button>
+                <button onclick="PlayClient.sendCheer('👏👏', 'מחיאות כפיים סוערות!')"
+                        class="py-2 px-1 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                    <div class="text-lg">👏👏</div>
+                    <div class="text-[10px] font-black text-slate-200">כפיים!</div>
+                </button>
+                <button onclick="PlayClient.sendCheer('🔥⚡', 'איזה מהירות מטורפת!')"
+                        class="py-2 px-1 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                    <div class="text-lg">🔥⚡</div>
+                    <div class="text-[10px] font-black text-slate-200">אששש!</div>
+                </button>
+                <button onclick="PlayClient.sendCheer('🍩🕎', 'תשאירו סופגנייה!')"
+                        class="py-2 px-1 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                    <div class="text-lg">🍩🕎</div>
+                    <div class="text-[10px] font-black text-slate-200">סופגנייה!</div>
+                </button>
+            </div>
+        </footer>
+    </section>
+
+    <script>
+        /* ====================================================================
+           מנוע הקליקר הבינלאומי החי (/play) – אפס תלויות חיצוניות
+           ==================================================================== */
+        (function () {
+            'use strict';
+
+            const LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳'];
+            const STORAGE_KEY = 'hanukkah_overseas_profile_v1';
+
+            const FALLBACK_HOUSES = [
+                { id: 1, name: 'אבא, אמא ונועה', shortName: 'אבא ואמא', icon: '👑', score: 0 },
+                { id: 2, name: 'הדסה ואליאב', shortName: 'הדסה ואליאב', icon: '🎶', score: 0 },
+                { id: 3, name: 'שרה ומשה', shortName: 'שרה ומשה', icon: '📜', score: 0 },
+                { id: 4, name: 'הודיה', shortName: 'הודיה', icon: '💖', score: 0 },
+                { id: 5, name: 'ישראל מאיר וחנה', shortName: 'ישראל וחנה', icon: '📚', score: 0 },
+                { id: 6, name: 'יוסף חיים', shortName: 'יוסף חיים', icon: '✈️', score: 0 },
+                { id: 7, name: 'שלמה יצחק', shortName: 'שלמה יצחק', icon: '👨‍🍳', score: 0 },
+                { id: 8, name: 'פנחס מנחם ומרית', shortName: 'פנחס ומרית', icon: '🤖', score: 0 },
+                { id: 9, name: 'חווה ושמואל', shortName: 'חווה ושמואל', icon: '🚴‍♂️', score: 0 },
+                { id: 10, name: 'אבישג ושמעון', shortName: 'אבישג ושמעון', icon: '🏙️', score: 0 }
+            ];
+
+            const state = {
+                ws: null,
+                connected: false,
+                joined: false,
+                selectedHouseId: 6, // ברירת מחדל נוחה: יוסף חיים (חו"ל)
+                playerName: '',
+                pin: '2026',
+
+                houses: FALLBACK_HOUSES.slice(),
+                screen: { phase: 'idle' },
+                roundId: null,
+                roundActive: false,
+                roundMode: 'quiz',
+                myVote: null, // { answer, elapsedMs }
+                lastRenderedKey: '',
+
+                pingTimer: null,
+                reconnectTimer: null,
+                countdownTimer: null,
+                toastTimer: null,
+                audioCtx: null
+            };
+
+            function escapeHtml(str) {
+                return String(str == null ? '' : str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function vibrate(ms) {
+                try {
+                    if (navigator.vibrate) navigator.vibrate(ms);
+                } catch (e) {}
+            }
+
+            function playTapTone(freq = 740, dur = 0.09) {
+                try {
+                    if (!state.audioCtx) {
+                        const Ctx = window.AudioContext || window.webkitAudioContext;
+                        if (Ctx) state.audioCtx = new Ctx();
+                    }
+                    if (!state.audioCtx) return;
+                    if (state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+                    const now = state.audioCtx.currentTime;
+                    const osc = state.audioCtx.createOscillator();
+                    const gain = state.audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    osc.connect(gain);
+                    gain.connect(state.audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + dur + 0.02);
+                } catch (e) {}
+            }
+
+            function showToast(msg) {
+                const el = document.getElementById('playToast');
+                if (!el) return;
+                el.textContent = msg;
+                el.classList.remove('hidden');
+                if (state.toastTimer) clearTimeout(state.toastTimer);
+                state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+            }
+
+            function saveProfile() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        houseId: state.selectedHouseId,
+                        playerName: state.playerName,
+                        pin: state.pin
+                    }));
+                } catch (e) {}
+            }
+
+            function loadProfile() {
+                try {
+                    const params = new URLSearchParams(window.location.search);
+                    const urlPin = params.get('pin');
+                    const urlHouse = Number(params.get('house'));
+
+                    const savedRaw = localStorage.getItem(STORAGE_KEY);
+                    if (savedRaw) {
+                        const saved = JSON.parse(savedRaw);
+                        if (saved.houseId) state.selectedHouseId = Number(saved.houseId);
+                        if (saved.playerName) state.playerName = String(saved.playerName);
+                        if (saved.pin) state.pin = String(saved.pin);
+                    }
+                    if (urlPin) state.pin = urlPin;
+                    if (urlHouse >= 1 && urlHouse <= 10) state.selectedHouseId = urlHouse;
+                } catch (e) {}
+
+                const nameInp = document.getElementById('playerNameInput');
+                const pinInp = document.getElementById('pinInput');
+                if (nameInp && state.playerName) nameInp.value = state.playerName;
+                if (pinInp && state.pin) pinInp.value = state.pin;
+            }
+
+            // ================================================================
+            // חיבור WebSocket אוטומטי לשרת הנוכחי + Heartbeat
+            // ================================================================
+            function getWsUrl() {
+                const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                if (window.location.host) {
+                    return `${proto}//${window.location.host}`;
+                }
+                return 'wss://hanukkah-clickers.onrender.com';
+            }
+
+            function setConnStatus(status) {
+                const joinTxt = document.getElementById('joinConnText');
+                const dot = document.getElementById('liveConnDot');
+                const lbl = document.getElementById('liveConnLabel');
+
+                if (status === 'connected') {
+                    if (joinTxt) {
+                        joinTxt.textContent = 'מחובר ומוכן ✅';
+                        joinTxt.className = 'text-emerald-300 font-black';
+                    }
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+                    if (lbl) {
+                        lbl.textContent = 'מחובר בשידור חי';
+                        lbl.className = 'text-emerald-300';
+                    }
+                } else {
+                    if (joinTxt) {
+                        joinTxt.textContent = 'מתחבר מחדש... ⏳';
+                        joinTxt.className = 'text-amber-300 font-black';
+                    }
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                    if (lbl) {
+                        lbl.textContent = 'מתחבר מחדש...';
+                        lbl.className = 'text-amber-300';
+                    }
+                }
+            }
+
+            function sendWs(payload) {
+                if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+                    try {
+                        state.ws.send(JSON.stringify(payload));
+                        return true;
+                    } catch (e) {}
+                }
+                return false;
+            }
+
+            function connectWs() {
+                if (state.reconnectTimer) {
+                    clearTimeout(state.reconnectTimer);
+                    state.reconnectTimer = null;
+                }
+                if (state.ws) {
+                    try {
+                        state.ws.onclose = null;
+                        state.ws.close();
+                    } catch (e) {}
+                }
+
+                setConnStatus('connecting');
+                try {
+                    const ws = new WebSocket(getWsUrl());
+                    state.ws = ws;
+
+                    ws.onopen = () => {
+                        state.connected = true;
+                        setConnStatus('connected');
+
+                        // התחברות מחדש אוטומטית אם כבר נכנסנו לבית
+                        if (state.joined) {
+                            sendWs({
+                                type: 'JOIN_PLAYER',
+                                houseId: state.selectedHouseId,
+                                playerName: state.playerName,
+                                pin: state.pin
+                            });
+                        }
+
+                        if (state.pingTimer) clearInterval(state.pingTimer);
+                        state.pingTimer = setInterval(() => {
+                            sendWs({ type: 'PING' });
+                        }, 15000);
+                    };
+
+                    ws.onmessage = (evt) => {
+                        try {
+                            const msg = JSON.parse(evt.data);
+                            handleMessage(msg);
+                        } catch (e) {}
+                    };
+
+                    ws.onclose = () => {
+                        state.connected = false;
+                        setConnStatus('offline');
+                        if (state.pingTimer) {
+                            clearInterval(state.pingTimer);
+                            state.pingTimer = null;
+                        }
+                        state.reconnectTimer = setTimeout(connectWs, 2500);
+                    };
+
+                    ws.onerror = () => {
+                        state.connected = false;
+                        setConnStatus('offline');
+                    };
+                } catch (e) {
+                    state.reconnectTimer = setTimeout(connectWs, 3000);
+                }
+            }
+
+            // ================================================================
+            // טיפול בהודעות בזמן אמת מהשרת
+            // ================================================================
+            function handleMessage(msg) {
+                if (!msg || !msg.type) return;
+
+                if (msg.type === 'SYNC_STATE' && Array.isArray(msg.houses) && msg.houses.length) {
+                    state.houses = msg.houses;
+                    renderJoinHouseGrid();
+                    return;
+                }
+
+                if (msg.type === 'JOIN_ERROR') {
+                    const errEl = document.getElementById('joinErrorMsg');
+                    if (errEl) {
+                        errEl.textContent = msg.message || 'שגיאה בכניסה למשחק';
+                        errEl.classList.remove('hidden');
+                    }
+                    state.joined = false;
+                    return;
+                }
+
+                if (msg.type === 'JOIN_OK') {
+                    state.joined = true;
+                    saveProfile();
+                    document.getElementById('joinErrorMsg')?.classList.add('hidden');
+                    document.getElementById('joinView')?.classList.add('hidden');
+                    const gv = document.getElementById('gameView');
+                    if (gv) {
+                        gv.classList.remove('hidden');
+                        gv.classList.add('flex');
+                    }
+                    if (msg.sync) applySync(msg.sync);
+                    showToast('✅ התחברת בשידור חי למשפחת תורג׳מן!');
+                    playTapTone(880, 0.14);
+                    return;
+                }
+
+                if (msg.type === 'PLAYER_SYNC') {
+                    applySync(msg);
+                    return;
+                }
+
+                if (msg.type === 'VOTE_ACK') {
+                    state.myVote = { answer: msg.answer, elapsedMs: msg.elapsedMs };
+                    vibrate(45);
+                    playTapTone(987, 0.12);
+                    showToast(`🔒 תשובתך ננעלה! (${(msg.elapsedMs / 1000).toFixed(2)} שנ׳)`);
+                    renderStage(true);
+                    return;
+                }
+
+                if (msg.type === 'VOTE_REJECTED') {
+                    if (msg.reason === 'duplicate') {
+                        showToast('🔒 תשובה לבית שלך כבר נקלטה בסיבוב הזה!');
+                    } else if (msg.reason === 'round_closed') {
+                        showToast('⏳ ההצבעה עדיין לא נפתחה או שכבר נסגרה');
+                    }
+                    return;
+                }
+
+                if (msg.type === 'CHEER_SENT') {
+                    vibrate(25);
+                    showToast(`${msg.emoji} הד״ש שלך נשלח ישר למקרן בסלון!`);
+                    return;
+                }
+
+                if (msg.type === 'CHEER_COOLDOWN') {
+                    showToast('⏳ רגע קטן לפני הד״ש הבא...');
+                }
+            }
+
+            function applySync(sync) {
+                if (Array.isArray(sync.houses) && sync.houses.length) {
+                    state.houses = sync.houses;
+                }
+                const prevRoundId = state.roundId;
+                state.roundId = sync.roundId || null;
+                state.roundActive = Boolean(sync.roundActive);
+                state.roundMode = sync.roundMode || 'quiz';
+                state.screen = sync.screen || { phase: 'idle' };
+
+                if (sync.myVote) {
+                    state.myVote = sync.myVote;
+                } else if (prevRoundId !== state.roundId || state.screen.phase === 'reading' || state.screen.phase === 'idle') {
+                    state.myVote = null;
+                }
+
+                updateHeader();
+
+                const pausedBanner = document.getElementById('pausedBanner');
+                if (pausedBanner) {
+                    pausedBanner.classList.toggle('hidden', !state.screen.paused);
+                }
+
+                renderStage(false);
+            }
+
+            // ================================================================
+            // ציור רשימת 10 הבתים בכניסה ועדכון הכותרת
+            // ================================================================
+            function renderJoinHouseGrid() {
+                const grid = document.getElementById('joinHouseGrid');
+                if (!grid) return;
+
+                grid.innerHTML = state.houses.map((h) => {
+                    const selected = Number(h.id) === Number(state.selectedHouseId);
+                    return `
+                        <button type="button" onclick="PlayClient.selectHouse(${h.id})"
+                                class="house-pick-btn ${selected ? 'house-pick-selected' : ''} rounded-xl p-2.5 bg-slate-900/90 border border-slate-700 text-right flex items-center gap-2">
+                            <span class="text-xl shrink-0">${h.icon}</span>
+                            <span class="font-display font-black text-xs sm:text-sm text-white leading-tight truncate">${escapeHtml(h.name)}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            function selectHouse(id) {
+                state.selectedHouseId = Number(id);
+                renderJoinHouseGrid();
+            }
+
+            function submitJoin() {
+                const nameInp = document.getElementById('playerNameInput');
+                const pinInp = document.getElementById('pinInput');
+                state.playerName = (nameInp ? nameInp.value : '').trim();
+                state.pin = (pinInp ? pinInp.value : '').trim();
+
+                if (!state.connected) {
+                    const errEl = document.getElementById('joinErrorMsg');
+                    if (errEl) {
+                        errEl.textContent = 'ממתין לחיבור לשרת – נסו שוב בעוד שנייה...';
+                        errEl.classList.remove('hidden');
+                    }
+                    connectWs();
+                    return;
+                }
+
+                sendWs({
+                    type: 'JOIN_PLAYER',
+                    houseId: state.selectedHouseId,
+                    playerName: state.playerName,
+                    pin: state.pin
+                });
+            }
+
+            function leaveToJoin() {
+                state.joined = false;
+                document.getElementById('gameView')?.classList.add('hidden');
+                document.getElementById('gameView')?.classList.remove('flex');
+                document.getElementById('joinView')?.classList.remove('hidden');
+                renderJoinHouseGrid();
+            }
+
+            function updateHeader() {
+                const sorted = state.houses.slice().sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
+                const myIdx = sorted.findIndex((h) => Number(h.id) === Number(state.selectedHouseId));
+                const myHouse = state.houses.find((h) => Number(h.id) === Number(state.selectedHouseId));
+
+                if (!myHouse) return;
+                const iconEl = document.getElementById('hdrHouseIcon');
+                const nameEl = document.getElementById('hdrHouseName');
+                const scoreEl = document.getElementById('hdrHouseScore');
+                const rankEl = document.getElementById('hdrHouseRank');
+
+                if (iconEl) iconEl.textContent = myHouse.icon;
+                if (nameEl) nameEl.textContent = myHouse.name;
+                if (scoreEl) scoreEl.textContent = String(myHouse.score || 0);
+                if (rankEl) rankEl.textContent = myIdx >= 0 ? `#${myIdx + 1}` : '#-';
+            }
+
+            // ================================================================
+            // ציור הבמה החיה לפי מצב המשחק בסלון
+            // ================================================================
+            function stopCountdownBar() {
+                if (state.countdownTimer) {
+                    clearInterval(state.countdownTimer);
+                    state.countdownTimer = null;
+                }
+            }
+
+            function startCountdownBar(totalSec, startedAt) {
+                stopCountdownBar();
+                const safeTotal = Math.max(1, Number(totalSec || 10));
+                const startMs = Number(startedAt || Date.now());
+
+                function tick() {
+                    const bar = document.getElementById('liveTimerBar');
+                    const txt = document.getElementById('liveTimerText');
+                    if (!bar || !txt) return;
+                    if (state.screen.paused) return;
+
+                    const elapsed = (Date.now() - startMs) / 1000;
+                    const rem = Math.max(0, safeTotal - elapsed);
+                    const pct = Math.max(0, Math.min(100, (rem / safeTotal) * 100));
+
+                    bar.style.width = `${pct}%`;
+                    txt.textContent = `${Math.ceil(rem)} שנ׳`;
+
+                    if (rem <= 3) {
+                        bar.className = 'h-full rounded-full bg-gradient-to-l from-rose-500 to-orange-400 transition-all duration-100';
+                    }
+                    if (rem <= 0) {
+                        stopCountdownBar();
+                    }
+                }
+                tick();
+                state.countdownTimer = setInterval(tick, 120);
+            }
+
+            function renderStage(force) {
+                const area = document.getElementById('playStageArea');
+                if (!area) return;
+
+                const s = state.screen || { phase: 'idle' };
+                const renderKey = JSON.stringify({
+                    phase: s.phase,
+                    roundId: state.roundId,
+                    q: s.questionText,
+                    vote: state.myVote ? state.myVote.answer : null,
+                    reveal: s.reveal ? s.reveal.correctDigit : null,
+                    buzz: s.buzzerWinner ? s.buzzerWinner.houseName : null
+                });
+
+                if (!force && renderKey === state.lastRenderedKey) return;
+                state.lastRenderedKey = renderKey;
+                stopCountdownBar();
+
+                // 1. מצב המתנה / לובי / חנוכייה
+                if (s.phase === 'idle' || s.phase === 'podium') {
+                    const top5 = state.houses.slice().sort((a, b) => Number(b.score || 0) - Number(a.score || 0)).slice(0, 5);
+                    area.innerHTML = `
+                        <div class="glass-panel rounded-3xl p-5 text-center space-y-4 pop-in">
+                            <div class="text-5xl animate-bounce">🕎</div>
+                            <h2 class="font-display font-black text-2xl text-amber-300">
+                                ${s.phase === 'podium' ? '🏆 טקס הפודיום הגדול בשידור חי!' : 'ממתינים לשאלה הבאה מהסלון...'}
+                            </h2>
+                            <p class="text-xs sm:text-sm text-slate-300 font-bold">
+                                השאירו את המסך פתוח – ברגע שתעלה שאלה על המקרן, הכפתורים יקפצו כאן אוטומטית!
+                            </p>
+
+                            <div class="rounded-2xl bg-slate-950/75 border border-slate-700/80 p-3.5 text-right space-y-2">
+                                <div class="text-xs font-black text-amber-200 mb-1">🏆 המובילים כרגע במשפחת תורג׳מן:</div>
+                                ${top5.map((h, i) => {
+                                    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+                                    const isMe = Number(h.id) === Number(state.selectedHouseId);
+                                    return `
+                                        <div class="flex items-center justify-between text-xs sm:text-sm px-2.5 py-1.5 rounded-xl ${isMe ? 'bg-amber-400/20 border border-amber-300/60' : 'bg-slate-900/70'}">
+                                            <div class="flex items-center gap-2 font-black text-white truncate">
+                                                <span>${medal}</span>
+                                                <span>${h.icon}</span>
+                                                <span class="truncate">${escapeHtml(h.name)}</span>
+                                            </div>
+                                            <span class="font-display font-black text-amber-300 shrink-0">${h.score} נק׳</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 2. מצב באזזר (נר 3 – אבא המורה)
+                if (s.phase === 'buzzer_waiting' || s.phase === 'buzzer_locked') {
+                    const locked = s.phase === 'buzzer_locked';
+                    area.innerHTML = `
+                        <div class="glass-panel rounded-3xl p-6 text-center space-y-5 pop-in">
+                            <span class="inline-block px-4 py-1 rounded-full bg-rose-600 text-white font-black text-xs">
+                                👨‍🏫 נר 3 • אבא המורה נותן ציון
+                            </span>
+                            <h2 class="font-display font-black text-2xl text-amber-300">
+                                ${escapeHtml(s.questionTitle || s.questionText || 'אתגר באזזר חי!')}
+                            </h2>
+
+                            ${locked ? `
+                                <div class="rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-5 space-y-1">
+                                    <div class="text-4xl">${s.buzzerWinner ? s.buzzerWinner.houseIcon : '🚨'}</div>
+                                    <div class="text-xs font-black text-emerald-300">תפיסה ראשונה!</div>
+                                    <div class="font-display text-2xl font-black text-yellow-200">
+                                        ${escapeHtml(s.buzzerWinner ? s.buzzerWinner.houseName : 'הבאזזר ננעל!')}
+                                    </div>
+                                </div>
+                            ` : `
+                                <div class="flex justify-center py-2">
+                                    <button onclick="PlayClient.castVote('1')"
+                                            class="buzzer-mega-btn w-52 h-52 rounded-full border-4 border-rose-200 text-white font-display font-black flex flex-col items-center justify-center gap-1 active:scale-95">
+                                        <span class="text-5xl">🚨</span>
+                                        <span class="text-2xl">באזזר!</span>
+                                        <span class="text-xs font-bold opacity-90">לחץ ראשון לתפוס!</span>
+                                    </button>
+                                </div>
+                            `}
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 3. מצב חשיפת תשובה ותוצאה אישית
+                if (s.phase === 'revealed') {
+                    const rev = s.reveal || {};
+                    const winners = Array.isArray(rev.winners) ? rev.winners : [];
+                    const myWin = winners.find((w) => Number(w.houseId) === Number(state.selectedHouseId));
+                    const correctDigit = String(rev.correctDigit || '');
+                    const correctLetter = LETTERS[Math.max(0, parseInt(correctDigit || '1', 10) - 1)] || '';
+
+                    let resultBox = '';
+                    if (myWin) {
+                        resultBox = `
+                            <div class="rounded-2xl bg-emerald-950/90 border-2 border-emerald-400 p-4 space-y-1.5 pop-in">
+                                <div class="text-4xl">🎉🏆</div>
+                                <div class="font-display font-black text-2xl text-emerald-300">
+                                    ${rev.isPoll ? 'הצבעתך נקלטה בסקר!' : `כל הכבוד! צדקת במקום #${myWin.rank}!`}
+                                </div>
+                                <div class="flex items-center justify-center gap-2 pt-1">
+                                    <span class="px-3.5 py-1 rounded-xl bg-emerald-400 text-slate-950 font-display font-black text-lg">+${myWin.earnedPoints} נק׳</span>
+                                    <span class="px-3.5 py-1 rounded-xl bg-slate-900 border border-amber-300 text-yellow-200 font-display font-black text-lg">סה״כ: ${myWin.newTotalScore}</span>
+                                </div>
+                            </div>
+                        `;
+                    } else if (state.myVote) {
+                        resultBox = `
+                            <div class="rounded-2xl bg-rose-950/80 border-2 border-rose-400/70 p-4 space-y-1">
+                                <div class="text-4xl">😅</div>
+                                <div class="font-display font-black text-xl text-rose-200">הפעם פספסת – קדימה לשאלה הבאה!</div>
+                                <div class="text-xs text-slate-300 font-bold">בחרת באפשרות ${escapeHtml(state.myVote.answer)}</div>
+                            </div>
+                        `;
+                    } else {
+                        resultBox = `
+                            <div class="rounded-2xl bg-slate-900/90 border border-slate-700 p-4 space-y-1">
+                                <div class="text-4xl">⏱️</div>
+                                <div class="font-display font-black text-xl text-amber-200">הזמן הסתיים!</div>
+                                <div class="text-xs text-slate-300 font-bold">התכוננו מהר לשאלה הבאה...</div>
+                            </div>
+                        `;
+                    }
+
+                    area.innerHTML = `
+                        <div class="glass-panel rounded-3xl p-5 text-center space-y-4 pop-in">
+                            <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black text-xs">
+                                ${rev.isPoll ? '📊 תוצאות הסקר המשפחתי' : `✅ התשובה הנכונה: ${correctDigit} (${correctLetter})`}
+                            </span>
+                            <h2 class="font-display font-black text-xl sm:text-2xl text-white leading-snug">
+                                ${escapeHtml(rev.explanation || rev.correctText || 'התשובה נחשפה על המקרן!')}
+                            </h2>
+                            ${resultBox}
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 4. מצב קריאה או מענה פעיל (Quiz)
+                const isAnswering = s.phase === 'answering' && state.roundActive;
+                const options = Array.isArray(s.options) && s.options.length === 4
+                    ? s.options
+                    : ['אפשרות א׳', 'אפשרות ב׳', 'אפשרות ג׳', 'אפשרות ד׳'];
+
+                area.innerHTML = `
+                    <div class="glass-panel rounded-3xl p-4 space-y-3.5 pop-in">
+                        <!-- תגיות ושעון פס חי -->
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${s.isGolden ? '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-xs">⚡ נר הזהב ×2!</span>' : ''}
+                                <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-amber-200 font-black text-xs">
+                                    ${escapeHtml(s.questionTag || s.stageTitle || 'שאלת קליקרים')}
+                                </span>
+                            </div>
+                            <span id="liveTimerText" class="font-display font-black text-sm ${isAnswering ? 'text-emerald-300' : 'text-sky-300'}">
+                                ${isAnswering ? `${s.durationSec || 10} שנ׳` : '⏳ קראו...'}
+                            </span>
+                        </div>
+
+                        <!-- פס זמן -->
+                        <div class="h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-700">
+                            <div id="liveTimerBar" class="h-full rounded-full ${isAnswering ? 'bg-gradient-to-l from-emerald-400 to-teal-300' : 'bg-gradient-to-l from-sky-400 to-blue-500'} transition-all duration-150" style="width: 100%;"></div>
+                        </div>
+
+                        <!-- טקסט השאלה -->
+                        <div class="rounded-2xl bg-slate-950/75 border border-amber-400/30 p-3.5 text-right">
+                            ${s.questionTitle && s.questionTitle !== s.questionText ? `<div class="text-xs font-black text-yellow-300 mb-1">${escapeHtml(s.questionTitle)}</div>` : ''}
+                            <h2 class="font-display font-black text-lg sm:text-xl text-white leading-snug">
+                                ${escapeHtml(s.questionText || 'הביטו על המסך ובחרו 1–4!')}
+                            </h2>
+                        </div>
+
+                        <!-- 4 כפתורי מגע גדולים -->
+                        <div class="grid grid-cols-1 gap-2.5">
+                            ${options.map((opt, idx) => {
+                                const digit = String(idx + 1);
+                                const isMyPick = state.myVote && state.myVote.answer === digit;
+                                const hasVoted = Boolean(state.myVote);
+                                const disabled = !isAnswering || hasVoted;
+                                const extraCls = isMyPick ? 'btn-locked-mine' : (hasVoted || !isAnswering ? 'btn-dimmed' : '');
+
+                                return `
+                                    <button type="button"
+                                            ${disabled ? 'disabled' : ''}
+                                            onclick="PlayClient.castVote('${digit}')"
+                                            class="answer-touch-btn btn-opt-${digit} ${extraCls} w-full rounded-2xl border-2 p-3.5 text-right flex items-center gap-3 shadow-lg">
+                                        <span class="w-10 h-10 rounded-xl bg-slate-950/40 border border-white/30 flex flex-col items-center justify-center shrink-0 font-display font-black leading-none text-white">
+                                            <span class="text-base">${digit}</span>
+                                            <span class="text-[10px]">${LETTERS[idx]}</span>
+                                        </span>
+                                        <span class="flex-1 font-display font-bold text-base sm:text-lg text-white leading-snug">
+                                            ${escapeHtml(opt)}
+                                        </span>
+                                        ${isMyPick ? '<span class="text-2xl shrink-0">🔒</span>' : ''}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <!-- שורת סטטוס בתחתית הכרטיס -->
+                        <div class="text-center text-xs font-black ${state.myVote ? 'text-emerald-300' : isAnswering ? 'text-amber-300 animate-pulse' : 'text-sky-300'}">
+                            ${state.myVote
+                                ? `🔒 תשובתך (${state.myVote.answer}) ננעלה ב-${(state.myVote.elapsedMs / 1000).toFixed(2)} שניות! ממתינים לחשיפה...`
+                                : isAnswering
+                                    ? '⚡ הקליקרים פתוחים! לחצו מהר על התשובה הנכונה!'
+                                    : '⏳ זמן קריאה – הכפתורים ייפתחו מיד בעוד שניות ספורות...'}
+                        </div>
+                    </div>
+                `;
+
+                if (isAnswering) {
+                    startCountdownBar(s.durationSec || 10, s.phaseStartedAt);
+                } else if (s.phase === 'reading') {
+                    startCountdownBar(s.readDelaySec || 8, s.phaseStartedAt);
+                }
+            }
+
+            // ================================================================
+            // שליחת הצבעה ושליחת ד"ש
+            // ================================================================
+            function castVote(digit) {
+                if (!state.roundActive) {
+                    showToast('⏳ המתינו לפתיחת השעון!');
+                    return;
+                }
+                if (state.myVote) {
+                    showToast('🔒 כבר נעלתם תשובה לשאלה הזו!');
+                    return;
+                }
+                playTapTone(780, 0.08);
+                vibrate(30);
+                sendWs({
+                    type: 'PLAYER_VOTE',
+                    answer: String(digit)
+                });
+            }
+
+            function sendCheer(emoji, message) {
+                if (!state.connected || !state.joined) {
+                    showToast('⏳ ממתין לחיבור...');
+                    return;
+                }
+                sendWs({
+                    type: 'OVERSEAS_CHEER',
+                    emoji,
+                    message
+                });
+            }
+
+            // חיבור אוטומטי כשמתעוררים ממסך כבוי בטלפון
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && !state.connected) {
+                    connectWs();
+                }
+            });
+
+            // אתחול
+            loadProfile();
+            renderJoinHouseGrid();
+            connectWs();
+
+            window.PlayClient = {
+                selectHouse,
+                submitJoin,
+                leaveToJoin,
+                castVote,
+                sendCheer
+            };
+        })();
+    </script>
+</body>
+</html>
