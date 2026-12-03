@@ -13,13 +13,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-    <!-- עיצוב אולפן הפרימיום v2, תאורה חכמה, חנוכייה תלת-ממדית ואנימציות -->
+    <!-- עיצוב אולפן v3.0 נקי לחלוטין (מצב כהה עמוק כברירת מחדל + אולפן כחול) -->
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="mood-lobby h-screen w-screen overflow-hidden flex flex-col select-none text-slate-100">
+<body class="theme-obsidian mood-lobby h-screen w-screen overflow-hidden flex flex-col select-none text-slate-100">
 
     <!-- =====================================================================
-         שכבות אווירת אולפן דינמיות (מחליפות צבע אוטומטית לפי מצב המתח!)
+         שכבות אווירת אולפן דינמיות (משתנות אוטומטית לפי המתח והתמה)
          ===================================================================== -->
     <div class="studio-bg" aria-hidden="true"></div>
     <div class="studio-beams" aria-hidden="true"></div>
@@ -33,38 +33,71 @@
     <input type="file" id="bgmFileInput" accept="audio/*" class="hidden">
 
     <!-- =====================================================================
-         מסך כניסה "היכון לשידור חי" (פותח שמע, מנחה, מוזיקה ומסך מלא בלחיצה)
+         מסך כניסה "היכון לשידור חי" (פותח שמע, מוזיקה, מנחה ומסך מלא בלחיצה)
          ===================================================================== -->
-    <div id="studioStartGate" class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/92 backdrop-blur-xl">
+    <div id="studioStartGate" class="fixed inset-0 z-[92] flex items-center justify-center p-4 bg-black/92 backdrop-blur-xl">
         <div class="studio-gate-card relative max-w-2xl w-full rounded-[2rem] border-2 border-amber-400/80 p-7 sm:p-10 text-center shadow-2xl overflow-hidden fade-slide-in">
             <div class="text-6xl sm:text-7xl mb-3 animate-bounce">🕎🎬</div>
             <span class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-xs sm:text-sm mb-3">
-                שידור חי מאולפן החנוכה • משפחת תורג׳מן
+                שידור חי מאולפן החנוכה v3.0 • משפחת תורג׳מן
             </span>
             <h1 class="font-display font-black text-3xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400 mb-3 drop-shadow">
                 המרוץ לאור – מהדורת האולפן!
             </h1>
-            <p class="text-sm sm:text-lg text-slate-200 font-bold max-w-xl mx-auto mb-7 leading-relaxed">
-                הקליקרים מוכנים, 33 קטעי המנחה האנושי טעונים, והחיבור לאחים בחו״ל פעיל בזמן אמת!
-                לחצו להזנקת השידור, השמע והתאורה.
+
+            <!-- תגית טלפון כשר בולטת כבר במסך הפתיחה -->
+            <div class="inline-flex flex-wrap items-center justify-center gap-2 px-5 py-2 rounded-2xl bg-emerald-950/80 border-2 border-emerald-400/65 text-emerald-100 font-display font-black text-base sm:text-xl mb-4 shadow-lg">
+                <span>☎️ חייגו עכשיו:</span>
+                <span dir="ltr" class="text-yellow-300 tracking-wide js-phone-display">077-532-9536</span>
+                <span class="text-emerald-300">• שלוחה <span class="js-ext-display">7</span></span>
+            </div>
+
+            <p class="text-sm sm:text-base text-slate-300 font-bold max-w-xl mx-auto mb-6 leading-relaxed">
+                הקליקרים מוכנים, 33 קטעי המנחה האנושי טעונים, ושיחת הווידאו החיה לאחים מחו״ל (`/play`) פעילה בזמן אמת!
             </p>
+
             <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <button onclick="GameApp.startStudioBroadcast(true)"
-                        class="gold-sheen w-full sm:w-auto px-9 py-4 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-xl sm:text-2xl shadow-2xl transition">
-                    🎬 פתח שידור חי ומסך מלא!
+                <button onclick="GameApp.startStudioBroadcast(true, 'lobby')"
+                        class="gold-sheen w-full sm:w-auto px-7 py-4 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-lg sm:text-xl shadow-2xl transition">
+                    🏠 פתח לובי חיבורים ומסך מלא!
                 </button>
-                <button onclick="GameApp.startStudioBroadcast(false)"
-                        class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-slate-200 font-bold text-sm sm:text-base transition">
-                    כניסה בחלון רגיל
+                <button onclick="GameApp.startStudioBroadcast(true, 'home')"
+                        class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition">
+                    🕎 ישר לחנוכייה!
+                </button>
+                <button onclick="GameApp.startStudioBroadcast(false, 'home')"
+                        class="w-full sm:w-auto px-4 py-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-slate-300 font-bold text-sm transition">
+                    חלון רגיל
                 </button>
             </div>
         </div>
     </div>
 
     <!-- =====================================================================
-         התרעת "נר הזהב ×2" קולנועית (עולה למשך ~2.5 שנ' לפני שאלה כפולת ניקוד)
+         באנר עצירת תוכנית גלובלית (P / ⏸️ עצור תוכנית) – משאיר את הווידאו חי!
          ===================================================================== -->
-    <div id="goldenAlertOverlay" class="fixed inset-0 z-[72] hidden items-center justify-center p-4 bg-slate-950/88 backdrop-blur-lg pointer-events-none">
+    <div id="globalFreezeBanner" class="fixed inset-x-0 top-14 z-[68] hidden justify-center px-4 pointer-events-none">
+        <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-3 sm:gap-5 px-6 py-3 rounded-2xl bg-amber-950/95 border-2 border-amber-400 shadow-[0_14px_45px_rgba(0,0,0,0.85)] backdrop-blur-xl fade-slide-in">
+            <span class="text-2xl sm:text-3xl animate-pulse">⏸️</span>
+            <div class="text-right leading-tight">
+                <div class="font-display font-black text-base sm:text-xl text-yellow-200">
+                    התוכנית נעצרה זמנית – הכול מוקפא במקום!
+                </div>
+                <div class="text-xs text-amber-100/90 font-bold">
+                    השעון, ההצבעות והמוזיקה מוקפאים (שיחת הווידאו עם חו״ל נשארת פתוחה 🎥)
+                </div>
+            </div>
+            <button onclick="GameApp.toggleGlobalFreeze()"
+                    class="gold-sheen px-5 py-2.5 rounded-xl bg-gradient-to-l from-emerald-400 to-green-500 hover:brightness-110 text-slate-950 font-display font-black text-sm sm:text-base shadow-lg transition active:scale-95">
+                ▶️ המשך תוכנית (P)
+            </button>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         התרעת "נר הזהב ×2" קולנועית (עולה לפני שאלה כפולת ניקוד)
+         ===================================================================== -->
+    <div id="goldenAlertOverlay" class="fixed inset-0 z-[72] hidden items-center justify-center p-4 bg-black/88 backdrop-blur-lg pointer-events-none">
         <div class="golden-alert-card relative max-w-3xl w-full rounded-[2.2rem] border-4 border-yellow-300 p-8 sm:p-12 text-center shadow-2xl overflow-hidden">
             <div class="text-6xl sm:text-8xl mb-3 animate-bounce drop-shadow-xl">⚡🕯️⚡</div>
             <div class="inline-block px-5 py-1.5 rounded-full bg-slate-950/75 border border-yellow-200 text-yellow-200 font-display font-black text-sm sm:text-lg mb-3 tracking-wide">
@@ -80,67 +113,176 @@
     </div>
 
     <!-- =====================================================================
-         מיכל בועות הצבעה חיות פורחות בצד המסך + ד"שים מחו"ל
+         שכבת בועות הצבעה "משפריצות" ל-2 שניות ב-10 עוגני שוליים (בלי להסתיר טקסט!)
          ===================================================================== -->
-    <div id="liveVoteBubbles"
-         class="fixed left-3 sm:left-5 top-20 bottom-24 z-40 pointer-events-none flex flex-col justify-start items-start gap-2.5 w-60 sm:w-72 overflow-hidden"
-         aria-live="polite"></div>
+    <div id="splashBubblesLayer" class="fixed inset-0 z-40 pointer-events-none overflow-hidden" aria-live="polite"></div>
+
+    <!-- שכבת ד"שים מחו"ל והתראות הקשה כפולה -->
+    <div id="overseasCheerLayer" class="fixed left-3 sm:left-5 top-16 z-[45] pointer-events-none flex flex-col gap-2 w-64 sm:w-72" aria-live="polite"></div>
 
     <!-- הודעת טוסט צפה לעדכונים מהירים -->
-    <div id="appToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[85] hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
+    <div id="appToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[95] hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
 
     <!-- =====================================================================
-         סרגל עליון (Header) – בקרת אולפן, מוזיקה בענן, מנחה, סאונד-בורד וחו"ל
+         חלונית וידאו ושמע דו-כיווני מובנה מול חו"ל (PiP מרחף + מסך מלא לשיחה!)
+         z-[88] כדי שתישאר פתוחה ופעילה גם כשלוחצים "⏸️ עצור תוכנית"!
          ===================================================================== -->
-    <header class="relative z-20 shrink-0 bg-slate-950/88 backdrop-blur-xl border-b border-amber-400/30 px-2.5 sm:px-4 py-1.5 shadow-xl">
-        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
-
-            <!-- צד ימין: לוגו, שם התוכנית, תגית שלב ומונה אחים מחו"ל -->
+    <aside id="overseasVideoPip" class="video-pip-shell fixed bottom-24 right-4 z-[88] hidden flex-col w-80 sm:w-96 rounded-2xl border-2 border-cyan-400/75 overflow-hidden shadow-2xl">
+        <!-- כותרת חלונית הווידאו -->
+        <div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-950/95 border-b border-cyan-400/30">
             <div class="flex items-center gap-2 min-w-0">
-                <button onclick="GameApp.goHome()" class="flex items-center gap-2 group text-right focus:outline-none shrink-0" title="חזרה לחנוכייה">
+                <span id="pipStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+                <div class="min-w-0 leading-tight">
+                    <div class="font-display font-black text-xs sm:text-sm text-cyan-200 truncate">🎥 שידור חי עם האחים בחו״ל</div>
+                    <div id="pipVideoStatus" class="text-[10px] font-bold text-slate-400 truncate">ממתין להפעלת מצלמת הסלון...</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="pipTalkModeBtn" onclick="ClickerHub.toggleTalkWithOverseas()"
+                        class="px-2.5 py-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-[11px] shadow transition"
+                        title="עוצר זמנית את התוכנית, מגדיל את הווידאו ופותח מיקרופון לשיחה חיה!">
+                    🎤 דבר עם חו״ל
+                </button>
+                <button id="pipExpandBtn" onclick="ClickerHub.toggleVideoExpanded()"
+                        class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-xs transition"
+                        title="הגדל / הקטן חלון וידאו">
+                    ⛶
+                </button>
+                <button onclick="ClickerHub.closeVideoPip()"
+                        class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-white font-black text-xs transition"
+                        title="הסתר חלונית וידאו (V)">
+                    ✕
+                </button>
+            </div>
+        </div>
+
+        <!-- במת הווידאו החיה (וידאו האחים בחו"ל + תצוגה עצמית של הסלון בפינה) -->
+        <div class="relative bg-black flex-1 min-h-[195px] flex items-center justify-center overflow-hidden">
+            <div id="pipRemoteVideosGrid" class="w-full h-full grid grid-cols-1 gap-1 p-1"></div>
+
+            <!-- הודעת המתנה כשאין עדיין אחים בווידאו -->
+            <div id="pipNoRemoteMsg" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-slate-950/90">
+                <div class="text-4xl mb-1.5">✈️🎥</div>
+                <div class="font-display font-black text-sm text-cyan-200">ממתינים לאחים מחו״ל בווידאו...</div>
+                <p class="text-[11px] text-slate-400 font-bold mt-1 max-w-xs">
+                    האחים נכנסים ל-`/play` ולוחצים <strong class="text-cyan-300">"🎥 התחבר לווידאו חי"</strong> – והם מופיעים כאן מיד!
+                </p>
+            </div>
+
+            <!-- תצוגה עצמית קטנה של מצלמת הסלון בפינה -->
+            <div class="absolute bottom-2 left-2 w-24 sm:w-28 aspect-video rounded-lg overflow-hidden border-2 border-amber-300/80 bg-slate-900 shadow-xl z-10">
+                <video id="pipLocalSalonVideo" autoplay playsinline muted class="video-mirror w-full h-full object-cover"></video>
+                <div id="pipLocalOffTag" class="absolute inset-0 bg-slate-950/88 flex items-center justify-center text-[10px] font-black text-slate-300 text-center px-1">
+                    מצלמת סלון כבויה
+                </div>
+            </div>
+        </div>
+
+        <!-- פקדי מצלמה, מיקרופון, שמע וגיבוי Meet -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-2 bg-slate-950/95 border-t border-cyan-400/25">
+            <button id="pipStartStopBtn" onclick="ClickerHub.toggleSalonBroadcast()"
+                    class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] shadow transition">
+                📡 הפעל שידור סלון
+            </button>
+            <div class="flex items-center gap-1">
+                <button id="pipSalonCamBtn" onclick="ClickerHub.toggleSalonCamera()"
+                        class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-black text-[11px] transition"
+                        title="הפעל / כבה מצלמת סלון">
+                    📹
+                </button>
+                <button id="pipSalonMicBtn" onclick="ClickerHub.toggleSalonMic()"
+                        class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-black text-[11px] transition"
+                        title="פתח / השתק מיקרופון סלון">
+                    🎤
+                </button>
+                <button id="pipSalonSpkBtn" onclick="ClickerHub.toggleSalonSpeaker()"
+                        class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-400/50 text-amber-200 font-black text-[11px] transition"
+                        title="הפעל / השתק שמע מהאחים בחו״ל">
+                    🔊
+                </button>
+                <a id="pipMeetFallbackBtn" href="#" target="_blank" rel="noopener noreferrer"
+                   class="hidden px-2 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-800 border border-emerald-400/60 text-emerald-200 font-black text-[11px] transition"
+                   title="קישור Meet לגיבוי">
+                    🔗 Meet
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         סרגל עליון (Header) – טלפון קבוע, עצור תוכנית, לובי, וידאו, כהה וסאונד
+         ===================================================================== -->
+    <header class="app-header relative z-20 shrink-0 backdrop-blur-xl border-b border-amber-400/25 px-2 sm:px-3.5 py-1.5 shadow-xl">
+        <div class="max-w-[1440px] mx-auto flex items-center justify-between gap-1.5">
+
+            <!-- צד ימין: לוגו + תגית טלפון קבועה + לובי חי + מונה חו"ל -->
+            <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <button onclick="GameApp.goHome()" class="flex items-center gap-1.5 group text-right focus:outline-none shrink-0" title="חזרה לחנוכייה">
                     <span class="text-2xl sm:text-3xl drop-shadow group-hover:scale-110 transition-transform">🕎</span>
-                    <div class="leading-tight">
-                        <div class="font-display font-black text-base sm:text-lg text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
+                    <div class="leading-tight hidden sm:block">
+                        <div class="font-display font-black text-base text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
                             המרוץ לאור
                         </div>
-                        <div class="text-[10px] font-bold text-slate-400 hidden sm:block">
-                            משפחת תורג'מן • שידור חי
-                        </div>
+                        <div class="text-[10px] font-bold text-slate-400">משפחת תורג'מן</div>
                     </div>
                 </button>
 
-                <span id="headerStageBadge" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-extrabold truncate max-w-[210px]">
-                    🏠 מסך החנוכייה
-                </span>
-
-                <!-- מונה אחים מחו"ל מחוברים ב-/play -->
-                <button id="overseasPlayersBadge" onclick="ClickerHub.openModal()"
-                        class="hidden items-center gap-1 px-2.5 py-1 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-200 text-xs font-black transition shrink-0"
-                        title="אחים מחו״ל מחוברים בשידור חי ב-/play">
-                    <span>✈️</span>
-                    <span id="overseasPlayersCountText">חו״ל: 0</span>
+                <!-- תגית טלפון קבועה וברורה תמיד בסרגל העליון! -->
+                <button id="headerPhoneBadge" onclick="GameApp.openLobby()"
+                        class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-400/60 text-emerald-100 text-[11px] sm:text-xs font-black transition shrink-0 shadow"
+                        title="מספר המשחק בימות המשיח – לחץ לפתיחת לובי החיבורים (L)">
+                    <span>☎️</span>
+                    <span dir="ltr" class="text-yellow-300 tracking-wide js-phone-display">077-532-9536</span>
+                    <span class="hidden md:inline text-emerald-300">שלוחה <span class="js-ext-display">7</span></span>
                 </button>
+
+                <!-- כפתור לובי חיבורים ("מי כבר מחובר?") -->
+                <button id="lobbyNavBtn" onclick="GameApp.openLobby()"
+                        class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-400/45 text-amber-200 text-xs font-black transition shrink-0"
+                        title="מסך לובי חי: מי כבר מחובר ומי עדיין לא (קיצור: L)">
+                    <span>🏠</span>
+                    <span class="hidden lg:inline">לובי</span>
+                    <span id="headerLobbyCount" class="px-1.5 py-0.2 rounded-md bg-amber-400/20 text-yellow-200 text-[11px]">0/10</span>
+                </button>
+
+                <!-- תגית השלב הפעיל -->
+                <span id="headerStageBadge" class="hidden 2xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 text-xs font-extrabold truncate max-w-[180px]">
+                    🏠 חנוכייה
+                </span>
             </div>
 
-            <!-- צד שמאל: פקדי שליטה, סאונד-בורד, מוזיקה בענן ומנחה -->
-            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <!-- צד שמאל: עצור תוכנית, וידאו חו"ל, סאונד-בורד, מוזיקה, מנחה, כהה, קיצורים והגדרות -->
+            <div class="flex items-center gap-1 shrink-0">
 
-                <!-- סאונד-בורד מהיר למנחה (מחיאות כפיים / תיפוף מתח / תרועה) -->
-                <div class="hidden md:flex items-center rounded-xl bg-slate-900/95 border border-slate-700 overflow-hidden" title="סאונד-בורד חי לאולפן">
-                    <button onclick="AudioFX.playSoundboard ? AudioFX.playSoundboard('applause') : AudioFX.playSfx('victory')"
-                            class="px-2 py-1.5 hover:bg-amber-400/20 text-xs transition" title="מחיאות כפיים סוערות">👏</button>
-                    <button onclick="AudioFX.playSoundboard ? AudioFX.playSoundboard('drumroll') : AudioFX.playSfx('question')"
-                            class="px-2 py-1.5 border-r border-slate-800 hover:bg-amber-400/20 text-xs transition" title="תיפוף מתח">🥁</button>
-                    <button onclick="AudioFX.playSoundboard ? AudioFX.playSoundboard('fanfare') : AudioFX.playSfx('fanfare')"
-                            class="px-2 py-1.5 border-r border-slate-800 hover:bg-amber-400/20 text-xs transition" title="תרועת ניצחון">🎺</button>
+                <!-- כפתור חירום גלובלי: עצור / המשך תוכנית (מקש P) -->
+                <button id="globalFreezeBtn" onclick="GameApp.toggleGlobalFreeze()"
+                        class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/70 text-amber-200 text-xs font-black transition shrink-0"
+                        title="עצור / המשך תוכנית גלובלית (מקש P)">
+                    <span id="globalFreezeIcon">⏸️</span>
+                    <span id="globalFreezeLabel" class="hidden xl:inline">עצור תוכנית</span>
+                </button>
+
+                <!-- כפתור וידאו ושמע חי עם האחים בחו"ל (מקש V) -->
+                <button id="videoBridgeToggleBtn" onclick="ClickerHub.toggleVideoPip()"
+                        class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/60 text-cyan-200 text-xs font-black transition shrink-0"
+                        title="פתח / סגור חלונית וידאו ושמע חי עם האחים בחו״ל (מקש V)">
+                    <span id="videoHeaderDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span>🎥</span>
+                    <span id="overseasPlayersCountText" class="hidden lg:inline">חו״ל (0)</span>
+                </button>
+
+                <!-- סאונד-בורד מהיר למנחה (Shift+1 / 2 / 3) -->
+                <div class="hidden xl:flex items-center rounded-xl bg-slate-900/95 border border-slate-700 overflow-hidden" title="סאונד-בורד חי (Shift+1 / Shift+2 / Shift+3)">
+                    <button onclick="AudioFX.playSoundboard('applause')" class="px-2 py-1.5 hover:bg-amber-400/20 text-xs transition" title="מחיאות כפיים (Shift+1)">👏</button>
+                    <button onclick="AudioFX.playSoundboard('drumroll')" class="px-2 py-1.5 border-r border-slate-800 hover:bg-amber-400/20 text-xs transition" title="תיפוף מתח (Shift+2)">🥁</button>
+                    <button onclick="AudioFX.playSoundboard('fanfare')" class="px-2 py-1.5 border-r border-slate-800 hover:bg-amber-400/20 text-xs transition" title="תרועה (Shift+3)">🎺</button>
                 </div>
 
-                <!-- סטטוס וניהול קליקרים + חו"ל -->
+                <!-- סטטוס וניהול קליקרים -->
                 <button id="clickerStatusBtn" onclick="ClickerHub.openModal()"
-                        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition"
-                        title="חיבור קליקרים ימות המשיח וחיבור אחים מחו״ל (/play)">
+                        class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition"
+                        title="מרכז הקליקרים – ימות המשיח, קישור /play, QR וסימולטור">
                     <span id="clickerStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span id="clickerStatusText" class="hidden lg:inline">קליקרים</span>
                     <span>📞</span>
                 </button>
 
@@ -150,10 +292,10 @@
                             class="px-2 py-1.5 hover:bg-slate-800 text-xs font-extrabold transition flex items-center gap-1"
                             title="הפעל / השתק מוזיקת רקע">
                         <span>🎵</span>
-                        <span id="bgmToggleLabel" class="hidden xl:inline">מוזיקה</span>
+                        <span id="bgmToggleLabel" class="hidden 2xl:inline">מוזיקה</span>
                     </button>
-                    <select id="bgmTrackSelect" onchange="AudioFX.selectCloudBgm && AudioFX.selectCloudBgm(this.value)"
-                            class="hidden sm:block max-w-[120px] lg:max-w-[155px] px-1.5 py-1.5 bg-slate-950 border-r border-slate-700 text-[11px] font-bold text-amber-200 focus:outline-none cursor-pointer"
+                    <select id="bgmTrackSelect" onchange="AudioFX.selectCloudBgm(this.value)"
+                            class="hidden md:block max-w-[115px] lg:max-w-[140px] px-1.5 py-1.5 bg-slate-950 border-r border-slate-700 text-[11px] font-bold text-amber-200 focus:outline-none cursor-pointer"
                             title="בחר שיר רקע מהענן">
                         <option value="">🎵 שיר מהענן...</option>
                     </select>
@@ -164,40 +306,46 @@
                     </button>
                 </div>
 
-                <!-- מתג קול מנחה האולפן האנושי (33 הקלטות) -->
-                <button id="hostToggleBtn" onclick="AudioFX.toggleHostVoice ? AudioFX.toggleHostVoice() : null"
+                <!-- מתג קול מנחה האולפן (33 הקלטות) -->
+                <button id="hostToggleBtn" onclick="AudioFX.toggleHostVoice()"
                         class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-black transition"
                         title="הפעל / השתק קול מנחה האולפן האנושי">
                     <span>🎙️</span>
-                    <span id="hostToggleLabel" class="hidden xl:inline">מנחה</span>
+                    <span id="hostToggleLabel" class="hidden 2xl:inline">מנחה</span>
                 </button>
 
-                <!-- אפקטים קוליים (SFX) -->
-                <button id="sfxToggleBtn" onclick="AudioFX.toggleSfx()"
+                <!-- השתקת כל השמע במכה אחת (M) + SFX -->
+                <button id="masterMuteBtn" onclick="AudioFX.toggleMasterMute()"
                         class="px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition"
-                        title="הפעל / השתק אפקטים קוליים">
+                        title="השתק / הפעל את כל השמע במכה אחת (קיצור: M)">
                     🔊
                 </button>
 
-                <!-- כפתור הגדרות שעון עצר ועריכת שאלות -->
-                <button onclick="QuestionEditor.openModal('timings')"
-                        class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/60 text-amber-200 text-xs font-black transition"
-                        title="הגדרות תזמון, קצב הנפשה ועריכת שאלות">
-                    <span>⚙️</span>
-                    <span class="hidden sm:inline">הגדרות</span>
-                </button>
-
-                <!-- חזרה לחנוכייה -->
-                <button onclick="GameApp.goHome()"
+                <!-- מתג מצב תצוגה: כהה עמוק / אולפן כחול (D) -->
+                <button id="themeToggleBtn" onclick="GameApp.toggleTheme()"
                         class="px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition"
-                        title="חזרה לחנוכייה">
-                    🏠
+                        title="החלף מצב תצוגה: כהה עמוק / אולפן כחול (קיצור: D)">
+                    🌑
                 </button>
 
-                <!-- מסך מלא למקרן -->
+                <!-- כפתור הגדרות -->
+                <button onclick="QuestionEditor.openModal('timings')"
+                        class="px-2 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/60 text-amber-200 text-xs font-black transition"
+                        title="הגדרות תזמון, טלפון, מיקסר ווליום ועריכת שאלות">
+                    ⚙️
+                </button>
+
+                <!-- עזרת קיצורי מקלדת (?) -->
+                <button onclick="GameApp.toggleShortcutsModal()"
+                        class="px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition"
+                        title="רשימת קיצורי מקלדת למנחה (מקש ?)">
+                    ⌨️
+                </button>
+
+                <!-- מסך מלא למקרן (F) -->
                 <button onclick="GameApp.toggleFullscreen()"
                         class="px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-xs font-extrabold transition"
-                        title="מסך מלא למקרן">
+                        title="מסך מלא למקרן (קיצור: F)">
                     ⛶
                 </button>
             </div>
@@ -205,21 +353,25 @@
     </header>
 
     <!-- =====================================================================
-         במת התוכן המרכזית (חנוכייה / שאלות / באזזר / גלגל / סיכום / פודיום)
+         במת התוכן המרכזית (לובי / חנוכייה / שאלות / באזזר / גלגל / סיכום / פודיום)
          ===================================================================== -->
     <main id="mainContainer" class="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-center overflow-hidden"></main>
 
     <!-- =====================================================================
          לוח ניקוד משפחתי חי (10 בתים) בתחתית המסך
          ===================================================================== -->
-    <footer class="relative z-20 shrink-0 bg-slate-950/90 backdrop-blur-xl border-t border-amber-400/30 px-3 sm:px-5 py-2 shadow-2xl">
+    <footer class="app-footer relative z-20 shrink-0 backdrop-blur-xl border-t border-amber-400/25 px-3 sm:px-5 py-2 shadow-2xl">
         <div class="max-w-7xl mx-auto flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-300">
                 <div class="flex items-center gap-2">
                     <span class="text-amber-300 font-black">🏆 לוח ניקוד משפחתי חי</span>
                     <span class="hidden md:inline text-slate-400">• לחיצה על בית מוסיפה +5 נק׳ (כפתור − להורדה)</span>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button onclick="GameApp.goHome()"
+                            class="px-2.5 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold transition">
+                        🕎 חנוכייה
+                    </button>
                     <button onclick="GameApp.openPodium()"
                             class="px-2.5 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[11px] font-black transition">
                         🏆 פודיום
@@ -235,9 +387,9 @@
     </footer>
 
     <!-- =====================================================================
-         חלונית 1: חלונית אישור כללית (תחליף מעוצב ל-alert / confirm)
+         חלונית 1: חלונית אישור כללית
          ===================================================================== -->
-    <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/82 backdrop-blur-sm p-4">
         <div class="premium-card border-2 border-amber-400/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl fade-slide-in">
             <div id="modalIcon" class="text-5xl mb-3">🔄</div>
             <h3 id="modalTitle" class="font-display text-2xl font-black text-amber-300 mb-2"></h3>
@@ -247,53 +399,66 @@
     </div>
 
     <!-- =====================================================================
-         חלונית 2: מרכז הקליקרים – ימות המשיח + שיתוף האחים מחו"ל (/play)
+         חלונית 2: מרכז הקליקרים – ימות המשיח, חו"ל (/play + QR), מספרים חדשים וסימולטור
          ===================================================================== -->
     <div id="clickerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
         <div class="premium-card border-2 border-amber-400/60 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl fade-slide-in">
-            <!-- כותרת החלונית -->
-            <div class="flex items-center justify-between px-5 py-4 border-b border-amber-400/25 bg-slate-950/70">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-amber-400/25 bg-black/50">
                 <div class="flex items-center gap-2.5">
                     <span class="text-2xl">📞✈️</span>
                     <div>
-                        <h3 class="font-display text-xl font-black text-amber-300">מרכז הקליקרים – ימות המשיח וחיבור חו״ל</h3>
-                        <p class="text-xs text-slate-300 font-bold">חיבור חי לטלפונים כשרים, שיתוף האחים מחו״ל (/play) וסימולטור בדיקה</p>
+                        <h3 class="font-display text-xl font-black text-amber-300">מרכז הקליקרים – ימות המשיח, חו״ל ומיפוי טלפונים</h3>
+                        <p class="text-xs text-slate-300 font-bold">
+                            קו המשחק: <span dir="ltr" class="text-yellow-300 js-phone-display">077-532-9536</span> (שלוחה <span class="js-ext-display">7</span>) • קליקר ווידאו לחו״ל ב-`/play`
+                        </p>
                     </div>
                 </div>
                 <button onclick="ClickerHub.closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
             </div>
 
-            <!-- גוף החלונית -->
             <div class="flex-1 overflow-y-auto p-5 space-y-5">
+                <!-- שיתוף האחים מחו"ל (/play) + QR -->
+                <div class="rounded-2xl bg-cyan-950/45 border-2 border-cyan-400/50 p-4 flex flex-col md:flex-row items-center gap-4">
+                    <div class="flex-1 w-full space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-sm font-black text-cyan-200">✈️ חיבור האחים מחו״ל (קליקר + וידאו חי):</span>
+                            <span id="overseasModalCountBadge" class="px-3 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-400/50 text-xs font-black text-cyan-200">מחוברים כעת: 0</span>
+                        </div>
 
-                <!-- שיתוף האחים מחו"ל בזמן אמת (/play) -->
-                <div class="rounded-2xl bg-cyan-950/55 border-2 border-cyan-400/50 p-4 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-sm font-black text-cyan-200">✈️ חיבור האחים מחו״ל בזמן אמת (קליקר דפדפן חי):</span>
-                        <span id="overseasModalCountBadge" class="px-3 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-400/50 text-xs font-black text-cyan-200">מחוברים כעת: 0</span>
-                    </div>
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input id="overseasPlayUrlInput" type="text" readonly dir="ltr"
+                                   value="https://hanukkah-clickers.onrender.com/play"
+                                   class="flex-1 px-3.5 py-2 rounded-xl bg-black/75 border border-cyan-500/40 text-cyan-200 text-xs sm:text-sm font-bold focus:outline-none">
+                            <div class="flex items-center gap-2">
+                                <label for="overseasPinInput" class="text-xs font-black text-amber-200 whitespace-nowrap">PIN:</label>
+                                <input id="overseasPinInput" type="text" maxlength="8" value="2026" dir="ltr"
+                                       class="w-20 px-2.5 py-2 rounded-xl bg-black/75 border border-amber-400/60 text-yellow-200 font-display font-black text-center text-sm">
+                                <button onclick="ClickerHub.copyOverseasLink()"
+                                        class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow transition whitespace-nowrap">
+                                    📋 העתק קישור
+                                </button>
+                            </div>
+                        </div>
 
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                        <input id="overseasPlayUrlInput" type="text" readonly dir="ltr"
-                               value="https://hanukkah-clickers.onrender.com/play"
-                               class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-cyan-500/40 text-cyan-200 text-xs sm:text-sm font-bold focus:outline-none">
-                        <div class="flex items-center gap-2">
-                            <label for="overseasPinInput" class="text-xs font-black text-amber-200 whitespace-nowrap">קוד PIN:</label>
-                            <input id="overseasPinInput" type="text" maxlength="8" value="2026" dir="ltr"
-                                   class="w-20 px-2.5 py-2 rounded-xl bg-slate-950 border border-amber-400/60 text-yellow-200 font-display font-black text-center text-sm">
-                            <button onclick="ClickerHub.copyOverseasLink && ClickerHub.copyOverseasLink()"
-                                    class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow transition whitespace-nowrap">
-                                📋 העתק קישור
-                            </button>
+                        <div id="overseasPlayersList" class="text-xs font-bold text-slate-300">
+                            שלחו את הקישור או הברקוד לאחים בחו״ל – הם רואים את הסלון, מדברים איתכם ומשחקים בזמן אמת!
                         </div>
                     </div>
 
-                    <div id="overseasPlayersList" class="text-xs font-bold text-slate-300">
-                        שלחו את הקישור לאחים בחו״ל (בוואטסאפ / מייל) – הם נכנסים, בוחרים בית ומשתתפים איתכם באותה שנייה!
+                    <!-- ברקוד QR לסריקה מהירה -->
+                    <div class="shrink-0 bg-white p-2 rounded-2xl shadow-lg text-center">
+                        <img id="overseasQrImg" src="" alt="QR ל-/play" class="w-24 h-24 block rounded-lg">
+                        <div class="text-[10px] font-black text-slate-900 mt-1">סרקו ל-/play</div>
                     </div>
                 </div>
 
-                <!-- חיבור לשרת -->
+                <!-- מספרים חדשים שחייגו וטרם מופו (לשיוך בלחיצה אחת!) -->
+                <div id="unmappedCallersSection" class="hidden rounded-2xl bg-amber-950/45 border border-amber-400/60 p-4 space-y-2.5">
+                    <div class="text-sm font-black text-amber-200">📞 מספרים חדשים על הקו שטרם שויכו לבית (שיוך בלחיצה):</div>
+                    <div id="unmappedCallersBox" class="space-y-2"></div>
+                </div>
+
+                <!-- כתובת השרת -->
                 <div class="rounded-2xl bg-slate-900/80 border border-slate-700 p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <label for="clickerUrlInput" class="text-sm font-black text-amber-200">כתובת שרת הקליקרים (Render):</label>
@@ -301,7 +466,7 @@
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input id="clickerUrlInput" type="url" dir="ltr"
-                               class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-slate-100 text-sm font-bold focus:border-amber-400 focus:outline-none"
+                               class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/75 border border-slate-600 text-slate-100 text-sm font-bold focus:border-amber-400 focus:outline-none"
                                placeholder="https://hanukkah-clickers.onrender.com">
                         <button onclick="ClickerHub.saveAndConnect()"
                                 class="px-5 py-2.5 rounded-xl bg-gradient-to-l from-amber-400 to-yellow-300 hover:brightness-110 text-slate-950 font-black text-sm shadow transition">
@@ -310,13 +475,11 @@
                     </div>
                 </div>
 
-                <!-- סימולטור בדיקה לפני הערב -->
-                <div class="rounded-2xl bg-indigo-950/60 border border-indigo-400/35 p-4 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm font-black text-indigo-200">🧪 סימולטור בדיקת הקשה (פועל כששעון העצר או הבאזזר פתוחים):</span>
-                    </div>
+                <!-- סימולטור בדיקה -->
+                <div class="rounded-2xl bg-indigo-950/50 border border-indigo-400/35 p-4 space-y-3">
+                    <span class="block text-sm font-black text-indigo-200">🧪 סימולטור בדיקת הקשה (פועל כששעון העצר או הבאזזר פתוחים):</span>
                     <div class="flex flex-wrap items-center gap-2">
-                        <select id="simHouseSelect" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-sm font-bold text-white"></select>
+                        <select id="simHouseSelect" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-black/75 border border-slate-600 text-sm font-bold text-white"></select>
                         <div class="flex items-center gap-1.5">
                             <button onclick="ClickerHub.simulateVote('1')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 font-black text-sm">1 (א׳)</button>
                             <button onclick="ClickerHub.simulateVote('2')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-black text-sm">2 (ב׳)</button>
@@ -333,8 +496,7 @@
                 </div>
             </div>
 
-            <!-- כפתורי שמירה -->
-            <div class="flex items-center justify-end gap-3 px-5 py-3.5 border-t border-amber-400/25 bg-slate-950/75">
+            <div class="flex items-center justify-end gap-3 px-5 py-3.5 border-t border-amber-400/25 bg-black/55">
                 <button onclick="ClickerHub.closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold transition">סגור</button>
                 <button onclick="ClickerHub.savePhoneMappings()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-black shadow transition">💾 שמור מיפוי ו-PIN</button>
             </div>
@@ -342,20 +504,19 @@
     </div>
 
     <!-- =====================================================================
-         חלונית 3: הגדרות שעון עצר, קצב הנפשה ועורך השאלות (⚙️ הגדרות)
+         חלונית 3: הגדרות שעון עצר, טלפון, מיקסר ווליום ועורך השאלות (⚙️)
          ===================================================================== -->
     <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
         <div class="premium-card border-2 border-amber-400/60 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl fade-slide-in">
-            <!-- כותרת + מעבר לשוניות -->
-            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-amber-400/25 bg-slate-950/80">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-amber-400/25 bg-black/55">
                 <div class="flex items-center gap-2.5">
                     <span class="text-2xl">⚙️</span>
-                    <h3 class="font-display text-xl font-black text-amber-300">הגדרות משחק, הנפשה ועורך שאלות</h3>
+                    <h3 class="font-display text-xl font-black text-amber-300">הגדרות משחק, מיקסר, טלפון ועורך שאלות</h3>
                 </div>
                 <div class="flex items-center gap-2">
                     <button id="settingsTabBtnTimings" onclick="QuestionEditor.switchTab('timings')"
                             class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-amber-400 text-slate-950 shadow">
-                        ⏱️ תזמונים, הנפשה וסאונד
+                        ⏱️ תזמונים, טלפון וסאונד
                     </button>
                     <button id="settingsTabBtnQuestions" onclick="QuestionEditor.switchTab('questions')"
                             class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700">
@@ -365,55 +526,94 @@
                 </div>
             </div>
 
-            <!-- לשונית 1: הגדרות שעון עצר, קצב הנפשה וזרימה -->
+            <!-- לשונית 1: תזמונים, טלפון, מיקסר ווליום, PIN וגיבוי Meet -->
             <div id="settingsTabTimings" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
-                        <label for="settingReadDelay" class="block text-sm font-black text-amber-300">⏳ זמן קריאה והנפשת תשובות (עד 15 שנ׳)</label>
-                        <p class="text-xs text-slate-400 font-medium">השהיה לפני פתיחת השעון – מקסימום 15 שניות לשמירה על קצב חי (ברירת מחדל: 8 שנ׳)</p>
+                        <label for="settingReadDelay" class="block text-sm font-black text-amber-300">⏳ זמן קריאה והנפשה (עד 15 שנ׳)</label>
+                        <p class="text-xs text-slate-400 font-medium">השהיה לפני פתיחת השעון (ברירת מחדל: 8 שנ׳)</p>
                         <input id="settingReadDelay" type="number" min="0" max="15" value="8"
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-lg font-black text-center text-white focus:border-amber-400 focus:outline-none">
+                               class="w-full px-3.5 py-2 rounded-xl bg-black/75 border border-slate-600 text-lg font-black text-center text-white focus:border-amber-400 focus:outline-none">
                     </div>
 
                     <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
                         <label for="settingAnswerTime" class="block text-sm font-black text-emerald-300">⏱️ משך שעון העצר למענה (שניות)</label>
-                        <p class="text-xs text-slate-400 font-medium">הזמן הפתוח להקשות בקליקרים ובחו״ל על השאלה (ברירת מחדל: 10 שנ׳)</p>
+                        <p class="text-xs text-slate-400 font-medium">הזמן הפתוח להקשות בקליקרים ובחו״ל (ברירת מחדל: 10 שנ׳)</p>
                         <input id="settingAnswerTime" type="number" min="3" max="60" value="10"
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-lg font-black text-center text-white focus:border-emerald-400 focus:outline-none">
+                               class="w-full px-3.5 py-2 rounded-xl bg-black/75 border border-slate-600 text-lg font-black text-center text-white focus:border-emerald-400 focus:outline-none">
                     </div>
 
                     <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
                         <label for="settingRevealTime" class="block text-sm font-black text-sky-300">🏆 הצגת זוכים לפני מעבר (שניות)</label>
-                        <p class="text-xs text-slate-400 font-medium">זמן הצגת התשובה המודגשת ומסך הזוכים הענק (ברירת מחדל: 6 שנ׳)</p>
+                        <p class="text-xs text-slate-400 font-medium">זמן הצגת התשובה המודגשת ומסך הזוכים (ברירת מחדל: 6 שנ׳)</p>
                         <input id="settingRevealTime" type="number" min="2" max="30" value="6"
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-lg font-black text-center text-white focus:border-sky-400 focus:outline-none">
+                               class="w-full px-3.5 py-2 rounded-xl bg-black/75 border border-slate-600 text-lg font-black text-center text-white focus:border-sky-400 focus:outline-none">
                     </div>
                 </div>
 
-                <!-- קצב הנפשת 4 התשובות + קוד משפחה לחו"ל -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- מספר טלפון ושלוחה + PIN + קצב הנפשה -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="rounded-2xl bg-emerald-950/45 border border-emerald-500/45 p-4 space-y-2">
+                        <label for="settingPhoneNumber" class="block text-sm font-black text-emerald-300">☎️ מספר טלפון ושלוחה למשחק</label>
+                        <div class="flex items-center gap-2">
+                            <input id="settingPhoneNumber" type="text" dir="ltr" value="077-532-9536"
+                                   class="flex-1 px-3 py-2 rounded-xl bg-black/75 border border-emerald-500/50 text-yellow-200 font-display font-black text-center text-sm">
+                            <input id="settingPhoneExt" type="text" dir="ltr" maxlength="4" value="7"
+                                   placeholder="שלוחה"
+                                   class="w-16 px-2 py-2 rounded-xl bg-black/75 border border-emerald-500/50 text-emerald-200 font-display font-black text-center text-sm">
+                        </div>
+                    </div>
+
                     <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
-                        <label for="settingAnimSpeed" class="block text-sm font-black text-purple-300">🎬 קצב הנפשת 4 התשובות אחת-אחת</label>
-                        <p class="text-xs text-slate-400 font-medium">באיזה קצב יקפצו האפשרויות 1←2←3←4 אחרי שהשאלה עולה</p>
+                        <label for="settingAnimSpeed" class="block text-sm font-black text-purple-300">🎬 קצב הנפשת 4 התשובות</label>
                         <select id="settingAnimSpeed"
-                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-sm font-black text-white focus:border-purple-400 focus:outline-none">
-                            <option value="fast">⚡ מהיר (0.35 שנ׳ בין אפשרות לאפשרות)</option>
-                            <option value="normal" selected>🎬 רגיל אולפני (0.60 שנ׳ בין אפשרות לאפשרות)</option>
-                            <option value="dramatic">🥁 דרמטי (0.95 שנ׳ בין אפשרות לאפשרות)</option>
+                                class="w-full px-3 py-2.5 rounded-xl bg-black/75 border border-slate-600 text-sm font-black text-white focus:border-purple-400 focus:outline-none">
+                            <option value="fast">⚡ מהיר (0.35 שנ׳)</option>
+                            <option value="normal" selected>🎬 רגיל אולפני (0.60 שנ׳)</option>
+                            <option value="dramatic">🥁 דרמטי (0.95 שנ׳)</option>
                         </select>
                     </div>
 
                     <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
-                        <label for="settingFamilyPin" class="block text-sm font-black text-cyan-300">✈️ קוד כניסה משפחתי (PIN) לאחים מחו״ל</label>
-                        <p class="text-xs text-slate-400 font-medium">הקוד שהאחים בחו״ל מזינים בדף /play כדי להתחבר לשידור</p>
+                        <label for="settingFamilyPin" class="block text-sm font-black text-cyan-300">✈️ קוד כניסה לחו״ל (PIN)</label>
                         <input id="settingFamilyPin" type="text" maxlength="8" value="2026" dir="ltr"
-                               class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-cyan-500/50 text-lg font-display font-black text-center text-yellow-200 tracking-widest focus:border-cyan-400 focus:outline-none">
+                               class="w-full px-3.5 py-2 rounded-xl bg-black/75 border border-cyan-500/50 text-lg font-display font-black text-center text-yellow-200 tracking-widest">
+                    </div>
+                </div>
+
+                <!-- מיקסר עוצמות שמע נפרד + קישור Meet גיבוי -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
+                        <div class="flex items-center justify-between text-sm font-black text-amber-300">
+                            <label for="settingBgmVolume">🎵 עוצמת מוזיקת רקע (BGM)</label>
+                            <span id="settingBgmVolumeVal">35%</span>
+                        </div>
+                        <input id="settingBgmVolume" type="range" min="5" max="100" value="35"
+                               oninput="document.getElementById('settingBgmVolumeVal').textContent = this.value + '%'; AudioFX.setBgmVolume(this.value / 100);"
+                               class="w-full accent-amber-400 cursor-pointer">
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
+                        <div class="flex items-center justify-between text-sm font-black text-emerald-300">
+                            <label for="settingHostVolume">🎙️ עוצמת מנחה האולפן</label>
+                            <span id="settingHostVolumeVal">100%</span>
+                        </div>
+                        <input id="settingHostVolume" type="range" min="10" max="100" value="100"
+                               oninput="document.getElementById('settingHostVolumeVal').textContent = this.value + '%'; AudioFX.setHostVolume(this.value / 100);"
+                               class="w-full accent-emerald-400 cursor-pointer">
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-2">
+                        <label for="settingMeetFallbackUrl" class="block text-sm font-black text-cyan-300">🔗 קישור Google Meet גיבוי (אופציונלי)</label>
+                        <input id="settingMeetFallbackUrl" type="url" dir="ltr" value=""
+                               placeholder="https://meet.google.com/xxx-xxxx-xxx"
+                               class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-600 text-xs font-bold text-slate-200 focus:border-cyan-400 focus:outline-none">
                     </div>
                 </div>
 
                 <!-- מתגי התנהגות -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-4 cursor-pointer">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-3.5 cursor-pointer">
                         <div>
                             <div class="text-sm font-black text-white">⚡ זרימה אוטומטית בין שאלות</div>
                             <div class="text-xs text-slate-400 font-medium">פתיחת שעון, חשיפה ומעבר אוטומטי לשאלה הבאה</div>
@@ -421,15 +621,15 @@
                         <input id="settingAutoFlow" type="checkbox" checked class="w-5 h-5 accent-amber-400">
                     </label>
 
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-4 cursor-pointer">
+                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-3.5 cursor-pointer">
                         <div>
                             <div class="text-sm font-black text-white">🎉 מסך זוכים ענק ומונפש בחשיפה</div>
-                            <div class="text-xs text-slate-400 font-medium">הצגת התשובה המודגשת, הזוכים המהירים וסך הנקודות</div>
+                            <div class="text-xs text-slate-400 font-medium">הצגת התשובה המודגשת, הזוכים המהירים ושלישיית הצמרת</div>
                         </div>
                         <input id="settingGiantWinner" type="checkbox" checked class="w-5 h-5 accent-amber-400">
                     </label>
 
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-4 cursor-pointer">
+                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-3.5 cursor-pointer">
                         <div>
                             <div class="text-sm font-black text-white">🎙️ מנחה אולפן קולי אנושי (33 קטעי MP3)</div>
                             <div class="text-xs text-slate-400 font-medium">קריין אולפן חי ברגעי השיא עם הנמכת מוזיקה אוטומטית</div>
@@ -437,10 +637,10 @@
                         <input id="settingHostVoice" type="checkbox" checked class="w-5 h-5 accent-emerald-400">
                     </label>
 
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-4 cursor-pointer">
+                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-slate-700 p-3.5 cursor-pointer">
                         <div>
                             <div class="text-sm font-black text-white">🚨 פתיחת באזזר אוטומטית בנר 3</div>
-                            <div class="text-xs text-slate-400 font-medium">פותח מיד את הבאזזר בטלפונים ובחו״ל עם עליית אתגר של אבא המורה</div>
+                            <div class="text-xs text-slate-400 font-medium">פותח מיד את הבאזזר בטלפונים ובחו״ל עם עליית אתגר</div>
                         </div>
                         <input id="settingAutoBuzzer" type="checkbox" checked class="w-5 h-5 accent-rose-400">
                     </label>
@@ -458,9 +658,8 @@
                 </div>
             </div>
 
-            <!-- לשונית 2: עריכת והחלפת כל סוגי השאלות (נרות 1–7) -->
+            <!-- לשונית 2: עריכת והחלפת שאלות (נרות 1–7) -->
             <div id="settingsTabQuestions" class="hidden flex-1 min-h-0 flex-col overflow-hidden">
-                <!-- סרגל בחירת נר -->
                 <div class="px-5 py-3 bg-slate-900/80 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
                     <div id="editorCandleTabs" class="flex flex-wrap items-center gap-1.5"></div>
                     <div class="flex items-center gap-1.5">
@@ -479,12 +678,10 @@
                     </div>
                 </div>
 
-                <!-- רשימת השאלות לעריכה -->
                 <div id="editorItemsList" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4"></div>
 
-                <!-- פס סטטוס שמירה -->
-                <div class="px-5 py-2.5 border-t border-slate-800 bg-slate-950/90 flex items-center justify-between text-xs font-bold">
-                    <span id="editorStatusMsg" class="text-emerald-300">כל שינוי נשמר אוטומטית בדפדפן</span>
+                <div class="px-5 py-2.5 border-t border-slate-800 bg-black/65 flex items-center justify-between text-xs font-bold">
+                    <span id="editorStatusMsg" class="text-emerald-300">כל שינוי נשמר אוטומטית בדפדפן בזמן ההקלדה</span>
                     <button onclick="QuestionEditor.closeModal()" class="px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black">סיום וחזרה למשחק</button>
                 </div>
             </div>
@@ -492,42 +689,38 @@
     </div>
 
     <!-- =====================================================================
-         חלונית 4: מסך הזוכים הענק והמונפש בחשיפת תשובה (#giantWinnerOverlay)
+         חלונית 4: מסך הזוכים הענק והמונפש (#giantWinnerOverlay) + שלישיית הצמרת!
          ===================================================================== -->
-    <div id="giantWinnerOverlay" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/92 backdrop-blur-xl p-3 sm:p-6 overflow-y-auto">
-        <div class="giant-winner-shell relative max-w-5xl w-full rounded-[2rem] border-2 border-amber-400/80 p-5 sm:p-8 text-center shadow-2xl overflow-hidden">
-            <!-- כפתור סגירה מהיר (משאיר כפתור המשך פעיל על הבמה) -->
+    <div id="giantWinnerOverlay" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/92 backdrop-blur-xl p-3 sm:p-6 overflow-y-auto">
+        <div class="giant-winner-shell relative max-w-5xl w-full rounded-[2rem] border-2 border-amber-400/80 p-5 sm:p-7 text-center shadow-2xl overflow-hidden">
             <button onclick="GameViews.closeGiantWinnerOverlay()"
                     class="absolute top-4 left-4 z-20 w-10 h-10 rounded-full bg-slate-900/90 hover:bg-rose-600 border border-slate-600 text-white font-black transition"
                     title="סגור תצוגת ענק להצצה על הבמה (Esc)">
                 ✕
             </button>
 
-            <!-- באנר התשובה הנכונה – מודגש וברור לקהל מכל פינה בסלון -->
-            <div class="relative z-10 mb-5">
-                <span id="giantCorrectAnswerBadge" class="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-emerald-500 text-slate-950 font-display font-black text-sm sm:text-base mb-3 shadow-lg">
+            <div class="relative z-10 mb-4">
+                <span id="giantCorrectAnswerBadge" class="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-emerald-500 text-slate-950 font-display font-black text-sm sm:text-base mb-2.5 shadow-lg">
                     ✅ התשובה הנכונה נחשפה!
                 </span>
-                <div id="giantCorrectOptionHighlight" class="hidden max-w-3xl mx-auto mb-2 px-5 py-3 rounded-2xl bg-emerald-950/90 border-2 border-emerald-400 text-emerald-100 font-display font-black text-xl sm:text-3xl shadow-xl"></div>
-                <h2 id="giantCorrectAnswerText" class="font-display text-xl sm:text-3xl font-black text-yellow-100 drop-shadow leading-snug"></h2>
+                <div id="giantCorrectOptionHighlight" class="hidden max-w-3xl mx-auto mb-2 px-5 py-2.5 rounded-2xl bg-emerald-950/90 border-2 border-emerald-400 text-emerald-100 font-display font-black text-xl sm:text-3xl shadow-xl"></div>
+                <h2 id="giantCorrectAnswerText" class="font-display text-lg sm:text-2xl font-black text-yellow-100 drop-shadow leading-snug"></h2>
             </div>
 
-            <!-- כרטיס הענק של הבית המהיר ביותר (מקום 1 בשאלה) -->
-            <div id="giantTopWinnerCard" class="relative z-10 mb-5"></div>
+            <div id="giantTopWinnerCard" class="relative z-10 mb-4"></div>
+            <div id="giantOtherWinnersGrid" class="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-4"></div>
 
-            <!-- שאר הבתים שענו נכון + סך הנקודות המעודכן של כל בית -->
-            <div id="giantOtherWinnersGrid" class="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6"></div>
-
-            <!-- תצוגה חלופית אם אף בית לא פגע בתשובה -->
-            <div id="giantNoWinnersBox" class="hidden relative z-10 py-6 px-4 rounded-2xl bg-slate-900/80 border border-slate-700 mb-6">
+            <div id="giantNoWinnersBox" class="hidden relative z-10 py-5 px-4 rounded-2xl bg-slate-900/85 border border-slate-700 mb-4">
                 <div class="text-5xl mb-2">😅</div>
                 <div class="font-display text-2xl font-black text-amber-300">הפעם אף בית לא פגע בתשובה!</div>
                 <div class="text-sm text-slate-300 font-bold mt-1">אל דאגה – השאלה הבאה כבר מעבר לפינה!</div>
             </div>
 
-            <!-- סרגל תחתון: מעבר אוטומטי + כפתור המשך -->
+            <!-- פס שלישיית המובילים המעודכנת בטורניר! -->
+            <div id="giantTop3TournamentBar" class="relative z-10 mb-4"></div>
+
             <div class="relative z-10 flex flex-wrap items-center justify-center gap-3 pt-3 border-t border-amber-400/25">
-                <span id="overlayAutoAdvanceCounter" class="text-xs sm:text-sm font-black text-amber-200 px-4 py-2 rounded-full bg-slate-900/80 border border-amber-400/30"></span>
+                <span id="overlayAutoAdvanceCounter" class="text-xs sm:text-sm font-black text-amber-200 px-4 py-2 rounded-full bg-slate-900/85 border border-amber-400/30"></span>
                 <button id="overlayNextBtn" onclick="GameApp.nextFromOverlay()"
                         class="px-7 py-3 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition active:scale-95">
                     לשאלה הבאה ⬅️
@@ -537,7 +730,74 @@
     </div>
 
     <!-- =====================================================================
-         טעינת מודולי ה-JavaScript לפי סדר "חוזה החיבור"
+         חלונית 5: מפת קיצורי המקלדת המלאה למנחה (מקש ? / H)
+         ===================================================================== -->
+    <div id="shortcutsModal" class="fixed inset-0 z-[78] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+        <div class="premium-card border-2 border-amber-400/65 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl fade-slide-in">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-amber-400/25">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">⌨️</span>
+                    <h3 class="font-display text-xl font-black text-amber-300">קיצורי מקלדת לשליטה מהירה בערב</h3>
+                </div>
+                <button onclick="GameApp.toggleShortcutsModal(false)" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm font-bold">
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>⏸️ עצור / המשך תוכנית (גלובלי)</span>
+                    <kbd class="kbd-chip">P</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>🔇 השתק / הפעל את כל השמע</span>
+                    <kbd class="kbd-chip">M</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>⚡ צעד קדימה (פתח שעון / חשוף / הבא)</span>
+                    <kbd class="kbd-chip">Enter / ←</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>➡️ חזרה לשאלה הקודמת</span>
+                    <kbd class="kbd-chip">→</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>👑 פעולת נועה / סיבוב גלגל</span>
+                    <kbd class="kbd-chip">Space</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>🔁 הרץ שאלה מחדש נקי</span>
+                    <kbd class="kbd-chip">R</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>🏠 פתח / סגור לובי חיבורים</span>
+                    <kbd class="kbd-chip">L</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>🎥 פתח / סגור וידאו חו״ל</span>
+                    <kbd class="kbd-chip">V</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>🌑 החלף מצב כהה עמוק / אולפן</span>
+                    <kbd class="kbd-chip">D</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                    <span>⛶ כניסה / יציאה ממסך מלא</span>
+                    <kbd class="kbd-chip">F</kbd>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 sm:col-span-2">
+                    <span>🎛️ סאונד-בורד חי: 👏 מחיאות כפיים • 🥁 תיפוף מתח • 🎺 תרועה</span>
+                    <kbd class="kbd-chip">Shift + 1 / 2 / 3</kbd>
+                </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 font-bold">
+                <span>קיצורי המקלדת נכבים אוטומטית בזמן הקלדה בשדות טקסט.</span>
+                <button onclick="GameApp.toggleShortcutsModal(false)" class="px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black">סגור (Esc)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         טעינת מודולי ה-JavaScript לפי סדר חוזה החיבור v3.0
          ===================================================================== -->
     <script src="js/data.js"></script>
     <script src="js/audio.js"></script>

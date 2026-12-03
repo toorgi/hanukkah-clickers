@@ -1,14 +1,15 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ד׳)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 3)
    קובץ נתונים מרכזי: public/js/data.js
    חושף את האובייקט הגלובלי: window.GameData
 
    כולל:
-   1. 10 הבתים, מספרי הטלפון, הניקוד ורצפי ההצלחות
-   2. כל 8 הנרות המלאים ללא שום השמטה (נרות 1–8 + קבוצות גלגל בהפרדה)
-   3. הגדרות v2: השהיית קריאה עד 15 שנ׳ מקסימום, קצב הנפשת 4 התשובות,
-      קוד PIN לאחים בחו״ל (/play), מתג מנחה אולפן אנושי ובאזזר אוטומטי
-   4. מנוע מעקב למהפכים (Rank Deltas) ולשיאן המהירות של כל נר
+   1. 10 הבתים, מספרי הטלפון, הניקוד ורצפי ההצלחות + addPhoneToHouse מהלובי
+   2. מפת שיוך אוטומטית של שמות גלגלי הגברים והנשים לבית הנכון (MEMBER_TO_HOUSE_ID)
+   3. כל 8 הנרות המלאים ללא שום השמטה (נרות 1–8)
+   4. הגדרות v3.0: טלפון ושלוחה (077-532-9536 / 7), מצב תצוגה כהה עמוק (obsidian),
+      מיקסר עוצמות נפרד (BGM / Host), קצב הנפשת תשובות, PIN לחו"ל וגיבוי Meet
+   5. אנליטיקת מצעד המהפכים, שלישיית הצמרת וגיבוי/שחזור שיאן המהירות של הנר
    ============================================================================ */
 
 (function () {
@@ -72,18 +73,24 @@
     }
 
     // =========================================================================
-    // 1. הגדרות ברירת מחדל של שעון העצר, ההנפשה, המנחה וחו״ל (v2)
+    // 1. הגדרות ברירת מחדל v3.0
     // =========================================================================
     const DEFAULT_SETTINGS = {
-        readDelaySec: 8,          // השהיית קריאה והנפשה לפני פתיחת השעון (מקסימום 15 שנ׳!)
-        answerDurationSec: 10,    // משך שעון העצר למענה בקליקרים
-        revealDurationSec: 6,     // זמן הצגת התשובה ומסך הזוכים לפני מעבר אוטומטי
-        animSpeed: 'normal',      // קצב הנפשת 4 התשובות אחת-אחת: 'fast' | 'normal' | 'dramatic'
-        familyPin: '2026',        // קוד משפחה לכניסת האחים בחו״ל (/play)
-        autoFlow: true,           // זרימה אוטומטית בין שאלות
-        giantWinnerEnabled: true, // הצגת מסך הזוכים הענק בחשיפת תשובה
-        hostVoiceEnabled: true,   // הפעלת 33 קבצי מנחה האולפן האנושי
-        autoBuzzer: true,         // פתיחת באזזר אוטומטית בכניסה לאתגר בנר 3
+        readDelaySec: 8,            // השהיית קריאה והנפשה לפני פתיחת השעון (0–15 שנ׳)
+        answerDurationSec: 10,      // משך שעון העצר למענה בקליקרים
+        revealDurationSec: 6,       // זמן הצגת התשובה ומסך הזוכים לפני מעבר אוטומטי
+        animSpeed: 'normal',        // קצב הנפשת 4 התשובות: 'fast' | 'normal' | 'dramatic'
+        phoneNumber: '077-532-9536',// מספר הטלפון בימות המשיח המוצג בכל המסכים
+        phoneExt: '7',              // שלוחת המשחק בימות המשיח
+        familyPin: '2026',          // קוד כניסה למשפחה בחו"ל (/play)
+        theme: 'obsidian',          // ברירת מחדל: 'obsidian' (כהה עמוק) או 'studio' (אולפן כחול)
+        bgmVolume: 0.35,            // עוצמת מוזיקת רקע (0.05 – 1.0)
+        hostVolume: 1.0,            // עוצמת מנחה האולפן (0.10 – 1.0)
+        meetFallbackUrl: '',        // קישור Google Meet אופציונלי לגיבוי וידאו
+        autoFlow: true,             // זרימה אוטומטית בין שאלות
+        giantWinnerEnabled: true,   // הצגת מסך הזוכים הענק בחשיפת תשובה
+        hostVoiceEnabled: true,     // הפעלת 33 קבצי מנחה האולפן האנושי
+        autoBuzzer: true,           // פתיחת באזזר אוטומטית בכניסה לאתגר בנר 3
         serverUrl: detectDefaultServerUrl()
     };
 
@@ -204,7 +211,7 @@
     ];
 
     // =========================================================================
-    // 3. קבוצות הגרלה לגלגל המשימות (נר 7) – בשמירה מלאה על הפרדה
+    // 3. קבוצות הגרלה לגלגל המשימות (נר 7) + מיפוי אוטומטי מדויק לכל בית!
     // =========================================================================
     const WHEEL_GROUPS = {
         houses: {
@@ -223,6 +230,43 @@
             members: ['אמא', 'חנה', 'מרית']
         }
     };
+
+    const MEMBER_TO_HOUSE_ID = {
+        'אבא': 1,
+        'אמא': 1,
+        'נועה': 1,
+        'הדסה': 2,
+        'אליאב': 2,
+        'שרה': 3,
+        'משה': 3,
+        'הודיה': 4,
+        'ישראל מאיר': 5,
+        'ישראל': 5,
+        'חנה': 5,
+        'יוסף חיים': 6,
+        'שלמה יצחק': 7,
+        'שלמה': 7,
+        'פנחס מנחם': 8,
+        'פנחס': 8,
+        'מרית': 8,
+        'מירית': 8,
+        'חווה': 9,
+        'שמואל': 9,
+        'אבישג': 10,
+        'שמעון': 10
+    };
+
+    function resolveHouseIdByMemberName(memberName) {
+        const clean = String(memberName || '').trim();
+        if (!clean) return null;
+        if (MEMBER_TO_HOUSE_ID[clean]) return MEMBER_TO_HOUSE_ID[clean];
+
+        const exactHouse = state.houses.find((h) => h.name === clean || h.shortName === clean);
+        if (exactHouse) return exactHouse.id;
+
+        const partialHouse = state.houses.find((h) => h.name.includes(clean) || clean.includes(h.shortName));
+        return partialHouse ? partialHouse.id : null;
+    }
 
     // =========================================================================
     // 4. מאגר 8 הנרות המלא (ללא שום השמטה)
@@ -970,17 +1014,15 @@
     ];
 
     // =========================================================================
-    // 5. מצב פעיל בזיכרון + אנליטיקת מהפכים ושיאן מהירות לכל נר
+    // 5. מצב פעיל בזיכרון + אנליטיקת מהפכים ושיאן מהירות
     // =========================================================================
     const state = {
         houses: [],
         stages: [],
         settings: {},
         litCandles: [],
-
-        // צילומי מצב בתחילת כל נר עבור "מצעד המהפכים" בסוף הנר
-        stageSnapshots: {}, // stageId -> { leaderId, leaderScore, ranks: { houseId: { rank, score } } }
-        stageFastest: {}    // stageId -> { houseId, houseName, houseShortName, houseIcon, elapsedMs, elapsedSec }
+        stageSnapshots: {},
+        stageFastest: {}
     };
 
     function normalizePhone(raw) {
@@ -994,14 +1036,19 @@
 
     function clampSettings(rawSettings) {
         const merged = Object.assign({}, deepClone(DEFAULT_SETTINGS), rawSettings || {});
-        // שמירה קשיחה על מגבלת 15 שניות להשהיית קריאה והנפשה!
         merged.readDelaySec = Math.max(0, Math.min(15, Number(merged.readDelaySec ?? 8)));
         merged.answerDurationSec = Math.max(3, Math.min(60, Number(merged.answerDurationSec ?? 10)));
         merged.revealDurationSec = Math.max(2, Math.min(30, Number(merged.revealDurationSec ?? 6)));
         if (!ANIM_SPEED_MAP[merged.animSpeed]) {
             merged.animSpeed = 'normal';
         }
+        merged.phoneNumber = String(merged.phoneNumber || '077-532-9536').trim() || '077-532-9536';
+        merged.phoneExt = String(merged.phoneExt || '7').trim() || '7';
         merged.familyPin = String(merged.familyPin || '2026').trim() || '2026';
+        merged.theme = merged.theme === 'studio' ? 'studio' : 'obsidian';
+        merged.bgmVolume = Math.max(0.05, Math.min(1, Number(merged.bgmVolume ?? 0.35)));
+        merged.hostVolume = Math.max(0.1, Math.min(1, Number(merged.hostVolume ?? 1.0)));
+        merged.meetFallbackUrl = String(merged.meetFallbackUrl || '').trim();
         merged.autoFlow = merged.autoFlow !== false;
         merged.giantWinnerEnabled = merged.giantWinnerEnabled !== false;
         merged.hostVoiceEnabled = merged.hostVoiceEnabled !== false;
@@ -1010,11 +1057,9 @@
     }
 
     function init() {
-        // טעינת הגדרות
         const savedSettings = safeGet(STORAGE_KEYS.SETTINGS);
         state.settings = clampSettings(savedSettings);
 
-        // טעינת בתים (ושילוב בטוח עם ברירת המחדל אם חסר שדה)
         const savedHouses = safeGet(STORAGE_KEYS.HOUSES);
         const savedPhones = safeGet(STORAGE_KEYS.PHONES) || {};
 
@@ -1036,7 +1081,6 @@
             });
         }
 
-        // טעינת נרות ושאלות (כולל עריכות שהמשתמש שמר בעורך)
         const savedStages = safeGet(STORAGE_KEYS.STAGES);
         if (Array.isArray(savedStages) && savedStages.length === DEFAULT_STAGES.length) {
             state.stages = savedStages;
@@ -1044,7 +1088,6 @@
             state.stages = deepClone(DEFAULT_STAGES);
         }
 
-        // טעינת נרות שכבר הודלקו
         const savedLit = safeGet(STORAGE_KEYS.LIT_CANDLES);
         state.litCandles = Array.isArray(savedLit) ? savedLit : [];
     }
@@ -1069,9 +1112,19 @@
     function resetSettings() {
         const keepUrl = state.settings.serverUrl || DEFAULT_SETTINGS.serverUrl;
         const keepPin = state.settings.familyPin || DEFAULT_SETTINGS.familyPin;
-        state.settings = clampSettings(
-            Object.assign({}, deepClone(DEFAULT_SETTINGS), { serverUrl: keepUrl, familyPin: keepPin })
-        );
+        const keepPhone = state.settings.phoneNumber || DEFAULT_SETTINGS.phoneNumber;
+        const keepExt = state.settings.phoneExt || DEFAULT_SETTINGS.phoneExt;
+        const keepTheme = state.settings.theme || DEFAULT_SETTINGS.theme;
+        const keepMeet = state.settings.meetFallbackUrl || '';
+
+        state.settings = clampSettings(Object.assign({}, deepClone(DEFAULT_SETTINGS), {
+            serverUrl: keepUrl,
+            familyPin: keepPin,
+            phoneNumber: keepPhone,
+            phoneExt: keepExt,
+            theme: keepTheme,
+            meetFallbackUrl: keepMeet
+        }));
         safeSet(STORAGE_KEYS.SETTINGS, state.settings);
         return state.settings;
     }
@@ -1140,6 +1193,33 @@
         return cleanMap;
     }
 
+    /**
+     * שיוך מהיר של מספר טלפון חדש לבית (מתוך מסך הלובי או חלונית הקליקרים)
+     */
+    function addPhoneToHouse(houseId, rawPhone) {
+        const clean = normalizePhone(rawPhone);
+        const targetId = Number(houseId);
+        if (!clean || clean.length < 7 || !targetId) return false;
+
+        // הסרת המספר מבתים אחרים אם היה משויך בטעות
+        state.houses.forEach((h) => {
+            if (!Array.isArray(h.phones)) h.phones = [];
+            h.phones = h.phones.filter((p) => normalizePhone(p) !== clean);
+        });
+
+        const house = getHouseById(targetId);
+        if (!house) return false;
+        house.phones.push(clean);
+
+        const cleanMap = {};
+        state.houses.forEach((h) => {
+            cleanMap[h.id] = h.phones.slice();
+        });
+        safeSet(STORAGE_KEYS.PHONES, cleanMap);
+        saveHouses();
+        return true;
+    }
+
     function findHouseByPhone(rawPhone) {
         const target = normalizePhone(rawPhone);
         if (!target) return null;
@@ -1203,7 +1283,7 @@
     }
 
     // =========================================================================
-    // 6. אנליטיקת מצעד המהפכים ושיאן המהירות של כל נר
+    // 6. שלישיית הצמרת, מצעד המהפכים ושיאן המהירות של הנר
     // =========================================================================
     function getSortedHousesSnapshot() {
         return state.houses
@@ -1211,9 +1291,10 @@
             .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0) || a.id - b.id);
     }
 
-    /**
-     * שומר צילום דירוג וניקוד בתחילת נר כדי לחשב זינוקים ומהפכים בסוף הנר
-     */
+    function getTop3Houses() {
+        return getSortedHousesSnapshot().slice(0, 3);
+    }
+
     function snapshotStageStart(stageId) {
         const key = String(stageId);
         const sorted = getSortedHousesSnapshot();
@@ -1233,9 +1314,17 @@
         state.stageFastest[key] = null;
     }
 
-    /**
-     * מתעד את הזוכה המהיר ביותר בתשובה נכונה לאורך הנר
-     */
+    function getStageFastest(stageId) {
+        const key = String(stageId);
+        const rec = state.stageFastest[key];
+        return rec ? deepClone(rec) : null;
+    }
+
+    function setStageFastest(stageId, record) {
+        const key = String(stageId);
+        state.stageFastest[key] = record ? deepClone(record) : null;
+    }
+
     function recordFastestAnswer(stageId, winnerObj) {
         if (!stageId || !winnerObj || !winnerObj.elapsedMs) return;
         const key = String(stageId);
@@ -1252,9 +1341,6 @@
         }
     }
 
-    /**
-     * מחשב נתוני מצעד המהפכים בסוף הנר (עלייה במקומות, מהפך בצמרת ושיאן מהירות)
-     */
     function getStageAnalytics(stageId) {
         const key = String(stageId);
         const snap = state.stageSnapshots[key] || null;
@@ -1269,7 +1355,7 @@
             rankChanges[h.id] = {
                 prevRank,
                 newRank,
-                deltaRank: prevRank - newRank, // חיובי = עלה מקומות!
+                deltaRank: prevRank - newRank,
                 scoreGained: Math.max(0, (Number(h.score) || 0) - prevScore)
             };
         });
@@ -1291,19 +1377,19 @@
         };
     }
 
-    // אתחול מיידי בעת טעינת הקובץ
     init();
 
-    // חשיפת ממשק מסודר לשאר הקבצים (חוזה החיבור v2)
     window.GameData = {
         DEFAULT_SETTINGS: deepClone(DEFAULT_SETTINGS),
         DEFAULT_HOUSES: deepClone(DEFAULT_HOUSES),
         DEFAULT_STAGES: deepClone(DEFAULT_STAGES),
         WHEEL_GROUPS: deepClone(WHEEL_GROUPS),
+        MEMBER_TO_HOUSE_ID: deepClone(MEMBER_TO_HOUSE_ID),
 
         init,
         deepClone,
         normalizePhone,
+        resolveHouseIdByMemberName,
 
         getSettings: () => state.settings,
         saveSettings,
@@ -1319,6 +1405,7 @@
 
         getPhoneMappings,
         savePhoneMappings,
+        addPhoneToHouse,
         findHouseByPhone,
 
         getStages,
@@ -1332,7 +1419,11 @@
         lightCandle,
         resetScoresAndProgress,
 
+        getSortedHousesSnapshot,
+        getTop3Houses,
         snapshotStageStart,
+        getStageFastest,
+        setStageFastest,
         recordFastestAnswer,
         getStageAnalytics
     };

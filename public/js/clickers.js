@@ -1,30 +1,39 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ד׳)
-   מנוע קליקרים חי, שעון עצר עגול, בועות הצבעה וסנכרון חו״ל: public/js/clickers.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 3)
+   מנוע קליקרים, לובי חי, וידאו דו-כיווני WebRTC, בועות משפריצות ועצירה: public/js/clickers.js
    חושף את האובייקט הגלובלי: window.ClickerHub
 
    כולל:
-   1. חיבור WebSocket עם Heartbeat (כל 20 שנ׳) וסנכרון מלא לאחים בחו״ל (/play)
-   2. בועות הצבעה תלת-ממדיות פורחות בצד המסך (4.5 שנ׳) + חיווי הקשה כפולה + ד״שים מחו״ל
-   3. התרעת נר הזהב ×2 קולנועית לפני שאלה כפולת ניקוד
-   4. הנפשת 4 התשובות אחת-אחת בזה אחר זה (Staggered Entrance) לפי קצב ההגדרות
-   5. תאורת אולפן חכמה (reading / answering / urgent / golden / reveal)
-   6. שילוב מדויק של 33 קולות המנחה האנושי ופעימת המתח האולפנית
-   7. קיצורי במאי: השהיית/המשך שעון (togglePause) והרצת שאלה מחדש (rerunQuestion)
+   1. מעקב חי בזמן אמת למסך הלובי ("מי כבר מחובר?") + שיוך מהיר למספרים חדשים
+   2. מנוע וידאו ושמע דו-כיווני מובנה (WebRTC) מול האחים בחו"ל (/play):
+      חלונית PiP מרחפת + כפתור "🎤 דבר עם חו״ל" (מגדיל מסך ועוצר זמנית מוזיקה)
+   3. בועות הצבעה "משפריצות" (Pop-Splash) ל-2.0 שניות ב-10 עוגני שוליים בטוחים
+      עם 8 חלקיקי שפריץ – בלי להסתיר אף מילה מהשאלה או התשובות!
+   4. הקפאת תוכנית גלובלית (P / ⏸️ עצור תוכנית) שמקפיאה גם את הנפשת 4 התשובות
+      ומסנכרנת SHOW_PAUSED לשרת, תוך שמירה על הווידאו פתוח!
+   5. באזזר פתוח לכל מקש (0–9), אפס קטיעות ל-33 קובצי המנחה, QR ושחזור נקי
    ============================================================================ */
 
 (function () {
     'use strict';
 
-    // קבועים לחישוב היקף מעגל שעון העצר ה-SVG (רדיוס 46)
     const CIRCLE_RADIUS = 46;
     const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
-
-    // קידומת טלפון וירטואלית זהה ל-server.js (משמשת גם לסימולטור וגם לחו״ל /play)
     const SIM_PHONE_PREFIX = '05999900';
 
+    const RTC_CONFIG = {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+    };
+
+    // 8 זוויות התפוצצות לחלקיקי השפריץ סביב כל בועת הצבעה
+    const SPLASH_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+
     // =========================================================================
-    // 1. מצב פנימי של מרכז הקליקרים, השעון והסנכרון
+    // 1. מצב פנימי של הקליקרים, הלובי, הבועות והווידאו
     // =========================================================================
     const state = {
         ws: null,
@@ -33,9 +42,11 @@
         heartbeatTimer: null,
         isInitialized: false,
 
-        // מצב סיבוב פעיל: idle | golden_alert | reading | answering | revealed | buzzer_waiting | buzzer_locked
-        phase: 'idle',
+        // מצב סיבוב פעיל
+        phase: 'idle', // idle | golden_alert | reading | answering | revealed | buzzer_waiting | buzzer_locked
         paused: false,
+        globalFrozen: false,
+        modalAutoPaused: false,
         roundId: null,
         currentQuestion: null,
         currentMeta: {},
@@ -46,27 +57,45 @@
         lastTickSecond: -1,
         urgentTriggered: false,
         allLockedPending: false,
+        revealedOptionsSet: new Set(),
 
-        // רשימת אחים מחו"ל מחוברים ב-/play
+        // נתוני אחים מחו"ל ומסך הלובי החי
         onlinePlayers: [],
+        lobby: null,
 
-        // מפת הצבעות לשאלה הנוכחית: houseId -> voteEntry
+        // מפת הצבעות לשאלה הנוכחית
         votes: new Map(),
         lastRevealSummary: null,
         buzzerWinner: null,
 
-        // גיבוי ניקוד ורצפים לפני חשיפה (כדי ש-"הרץ שאלה מחדש" ישחזר נקי ללא כפל נקודות!)
+        // גיבוי ניקוד, רצפים ושיאן מהירות לפני חשיפה (עבור "🔁 הרץ שאלה מחדש")
         preRevealHouseBackup: null,
+        preRevealFastestBackup: null,
+
+        // זמני תפוסה של 10 עוגני השוליים לבועות המשפריצות
+        slotBusyUntil: new Array(10).fill(0),
+        lastUsedSlot: -1,
 
         // טיימרים
         stopwatchTimer: null,
         autoAdvanceTimer: null,
         autoAdvanceSec: 0,
-        staggerTimers: [],
         goldenAlertTimer: null,
         allLockedTimer: null,
 
-        // מאזיני תצוגה שמועברים מ-views.js / app.js
+        // מנוע הווידאו והשמע הדו-כיווני (WebRTC) מול האחים בחו"ל
+        video: {
+            pipOpen: false,
+            expanded: false,
+            talkMode: false,
+            broadcasting: false,
+            localStream: null,
+            camEnabled: true,
+            micEnabled: false,      // מושתק כברירת מחדל בזמן שאלות למניעת הד! נפתח ב-"🎤 דבר עם חו״ל"
+            speakerMuted: false,
+            peers: new Map()        // peerId -> { pc, info, pendingIce, stream }
+        },
+
         callbacks: {
             onPhaseChange: null,
             onVotesChanged: null,
@@ -77,7 +106,7 @@
     };
 
     // =========================================================================
-    // 2. כלי עזר פנימיים, מצב אולפן והודעות
+    // 2. כלי עזר פנימיים
     // =========================================================================
     function getData() {
         return window.GameData || null;
@@ -85,6 +114,14 @@
 
     function getAudio() {
         return window.AudioFX || null;
+    }
+
+    function getViews() {
+        return window.GameViews || null;
+    }
+
+    function getApp() {
+        return window.GameApp || null;
     }
 
     function escapeHtml(str) {
@@ -98,8 +135,9 @@
 
     function showToast(msg) {
         try {
-            if (window.GameApp && typeof window.GameApp.showToast === 'function') {
-                window.GameApp.showToast(msg);
+            const app = getApp();
+            if (app && typeof app.showToast === 'function') {
+                app.showToast(msg);
                 return;
             }
             const el = document.getElementById('appToast');
@@ -110,9 +148,6 @@
         } catch (err) {}
     }
 
-    /**
-     * החלפת תאורת האולפן החכמה על ה-body (רעיון 1)
-     */
     function setStudioMood(mood) {
         if (!document || !document.body) return;
         const moods = ['mood-lobby', 'mood-reading', 'mood-answering', 'mood-urgent', 'mood-golden', 'mood-reveal'];
@@ -164,76 +199,134 @@
         return data.findHouseByPhone(clean);
     }
 
-    // =========================================================================
-    // 3. בועות הצבעה חיות פורחות בצד המסך + הקשה כפולה + ד״שים מחו״ל
-    // =========================================================================
-    function appendSideBubble(html, extraClass = '', durationMs = 4500) {
-        const container = document.getElementById('liveVoteBubbles');
-        if (!container) return;
+    function isTimerPaused() {
+        return Boolean(state.paused || state.globalFrozen);
+    }
 
-        // הגבלה ל-6 בועות פעילות כדי שלא יציפו את המסך
-        while (container.children.length >= 6) {
-            container.removeChild(container.firstElementChild);
+    // =========================================================================
+    // 3. בועות הצבעה "משפריצות" ל-2.0 שנ׳ ב-10 עוגני שוליים (בלי להסתיר טקסט!)
+    // =========================================================================
+    function pickFreeSplashSlot(houseId) {
+        const now = Date.now();
+        // מנסים קודם את העוגן הייעודי של הבית (1..10 -> 0..9) כדי שכל בית יקפוץ במקום שונה!
+        const preferred = Math.abs((Number(houseId) || 1) - 1) % 10;
+        if (state.slotBusyUntil[preferred] <= now) {
+            state.slotBusyUntil[preferred] = now + 2050;
+            state.lastUsedSlot = preferred;
+            return preferred;
         }
 
-        const bubble = document.createElement('div');
-        bubble.className = `vote-bubble-item ${extraClass}`.trim();
-        bubble.innerHTML = html;
-        container.appendChild(bubble);
-
-        setTimeout(() => {
-            bubble.classList.add('bubble-leaving');
-        }, Math.max(400, durationMs - 380));
-
-        setTimeout(() => {
-            if (bubble.parentNode) {
-                bubble.parentNode.removeChild(bubble);
+        // אחרת בוחרים עוגן פנוי אחר במפוזר
+        for (let step = 1; step < 10; step++) {
+            const candidate = (preferred + step * 3) % 10;
+            if (state.slotBusyUntil[candidate] <= now) {
+                state.slotBusyUntil[candidate] = now + 2050;
+                state.lastUsedSlot = candidate;
+                return candidate;
             }
-        }, durationMs + 50);
+        }
+
+        // אם כל 10 העוגנים תפוסים בדיוק באותה שנייה – מחליפים את הישן ביותר
+        let oldestIdx = 0;
+        for (let i = 1; i < 10; i++) {
+            if (state.slotBusyUntil[i] < state.slotBusyUntil[oldestIdx]) oldestIdx = i;
+        }
+        state.slotBusyUntil[oldestIdx] = now + 2050;
+        state.lastUsedSlot = oldestIdx;
+        return oldestIdx;
     }
 
     function spawnVoteBubble(voteEntry) {
+        const layer = document.getElementById('splashBubblesLayer');
+        if (!layer || !voteEntry) return;
+
+        const slotIdx = pickFreeSplashSlot(voteEntry.houseId);
+        const houseColor = voteEntry.houseColor || '#fbbf24';
+        const rotDeg = ((slotIdx % 2 === 0 ? -1 : 1) * (1.8 + Math.random() * 2.4)).toFixed(1);
+
+        const particlesHtml = SPLASH_ANGLES.map((deg, idx) => {
+            const rad = (deg * Math.PI) / 180;
+            const dist = 46 + (idx % 2) * 20;
+            const dx = Math.round(Math.cos(rad) * dist);
+            const dy = Math.round(Math.sin(rad) * dist);
+            const pColor = idx % 2 === 0 ? houseColor : '#fef08a';
+            return `<span class="splash-particle" style="--dx:${dx}px; --dy:${dy}px; --p-color:${pColor};"></span>`;
+        }).join('');
+
         const overseasTag = voteEntry.source === 'web'
-            ? '<span class="px-1.5 py-0.5 rounded-md bg-cyan-400/25 border border-cyan-300/60 text-cyan-200 text-[10px] font-black">✈️ חו״ל</span>'
+            ? '<span class="px-1 py-0.2 rounded bg-cyan-400/25 border border-cyan-300/60 text-cyan-200 text-[9px] font-black">✈️</span>'
             : '';
 
-        const html = `
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-2xl shrink-0 drop-shadow">${voteEntry.houseIcon}</span>
-                    <div class="min-w-0 leading-tight">
-                        <div class="font-display font-black text-sm text-white truncate">${escapeHtml(voteEntry.houseShortName)}</div>
-                        <div class="flex items-center gap-1.5 mt-0.5">
-                            <span class="text-[11px] font-black text-emerald-300">נעל תשובה! ⚡</span>
-                            ${overseasTag}
+        const anchor = document.createElement('div');
+        anchor.className = `splash-anchor splash-slot-${slotIdx}`;
+        anchor.innerHTML = `
+            <div class="splash-bubble-card" style="--splash-color:${houseColor}; --splash-glow:${houseColor}88; --splash-rot:${rotDeg}deg;">
+                <span class="splash-ring"></span>
+                ${particlesHtml}
+                <div class="relative z-10 flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-2xl shrink-0 drop-shadow">${voteEntry.houseIcon}</span>
+                        <div class="min-w-0 leading-tight">
+                            <div class="font-display font-black text-xs sm:text-sm text-white truncate">${escapeHtml(voteEntry.houseShortName)}</div>
+                            <div class="flex items-center gap-1 text-[10px] font-black text-emerald-300">
+                                <span>נעל! ⚡</span>
+                                ${overseasTag}
+                            </div>
                         </div>
                     </div>
+                    <span class="px-1.5 py-0.5 rounded-lg bg-black/70 border border-amber-300/55 font-display font-black text-[11px] text-yellow-200 shrink-0">
+                        ${escapeHtml(voteEntry.elapsedSec)}s
+                    </span>
                 </div>
-                <span class="px-2 py-0.5 rounded-lg bg-slate-950/80 border border-amber-300/50 font-display font-black text-xs text-yellow-200 shrink-0">
-                    ${escapeHtml(voteEntry.elapsedSec)} שנ׳
-                </span>
             </div>
-            <div class="vote-bubble-progress"></div>
         `;
-        appendSideBubble(html, '', 4500);
+
+        layer.appendChild(anchor);
+
+        // נעלם ומוסר מה-DOM בדיוק אחרי 2.0 שניות!
+        setTimeout(() => {
+            if (anchor.parentNode) {
+                anchor.parentNode.removeChild(anchor);
+            }
+        }, 2050);
+    }
+
+    function appendCheerNotice(html, extraClass = '', durationMs = 4500) {
+        const container = document.getElementById('overseasCheerLayer');
+        if (!container) return;
+
+        while (container.children.length >= 4) {
+            container.removeChild(container.firstElementChild);
+        }
+
+        const item = document.createElement('div');
+        item.className = `cheer-bubble-item ${extraClass}`.trim();
+        item.innerHTML = html;
+        container.appendChild(item);
+
+        setTimeout(() => {
+            item.classList.add('cheer-bubble-leaving');
+        }, Math.max(400, durationMs - 360));
+
+        setTimeout(() => {
+            if (item.parentNode) item.parentNode.removeChild(item);
+        }, durationMs + 50);
     }
 
     function spawnDuplicateBubble(houseName, houseIcon) {
-        const html = `
+        appendCheerNotice(`
             <div class="flex items-center gap-2">
-                <span class="text-xl shrink-0">${houseIcon || '🔒'}</span>
+                <span class="text-lg shrink-0">${houseIcon || '🔒'}</span>
                 <div class="min-w-0 leading-tight">
                     <div class="font-display font-black text-xs text-slate-200 truncate">${escapeHtml(houseName || 'הבית')} כבר ננעל!</div>
                     <div class="text-[10px] font-bold text-slate-400">ההקשה הראשונה קובעת 🔒</div>
                 </div>
             </div>
-            <div class="vote-bubble-progress" style="animation-duration: 3s; background: #94a3b8;"></div>
-        `;
-        appendSideBubble(html, 'vote-bubble-dup', 3000);
+        `, 'cheer-bubble-dup', 2400);
     }
 
     function spawnOverseasCheerBubble(msg) {
-        const html = `
+        appendCheerNotice(`
             <div class="flex items-center gap-2.5">
                 <span class="text-3xl shrink-0 animate-bounce">${escapeHtml(msg.emoji || '✈️👏')}</span>
                 <div class="min-w-0 leading-tight">
@@ -241,37 +334,550 @@
                     <div class="font-display font-black text-sm text-white leading-snug">${escapeHtml(msg.message || 'מחיאות כפיים סוערות!')}</div>
                 </div>
             </div>
-            <div class="vote-bubble-progress" style="animation-duration: 5.2s; background: linear-gradient(90deg, #22d3ee, #fde047);"></div>
-        `;
-        appendSideBubble(html, 'overseas-cheer-bubble', 5200);
+        `, '', 4800);
     }
 
     function clearVoteBubbles() {
-        const container = document.getElementById('liveVoteBubbles');
-        if (container) container.innerHTML = '';
+        const layer = document.getElementById('splashBubblesLayer');
+        if (layer) layer.innerHTML = '';
+        state.slotBusyUntil.fill(0);
     }
 
     // =========================================================================
-    // 4. חיבור WebSocket, Heartbeat כל 20 שנ׳ וסנכרון אחים מחו״ל (/play)
+    // 4. מנוע וידאו ושמע דו-כיווני מובנה מול חו"ל (WebRTC)
     // =========================================================================
-    function updateOverseasUI() {
-        const count = state.onlinePlayers.length;
+    function updateVideoControlsUI() {
+        const pip = document.getElementById('overseasVideoPip');
+        const statusDot = document.getElementById('pipStatusDot');
+        const statusTxt = document.getElementById('pipVideoStatus');
+        const headerDot = document.getElementById('videoHeaderDot');
+        const startStopBtn = document.getElementById('pipStartStopBtn');
+        const camBtn = document.getElementById('pipSalonCamBtn');
+        const micBtn = document.getElementById('pipSalonMicBtn');
+        const spkBtn = document.getElementById('pipSalonSpkBtn');
+        const talkBtn = document.getElementById('pipTalkModeBtn');
+        const localOff = document.getElementById('pipLocalOffTag');
+        const noRemote = document.getElementById('pipNoRemoteMsg');
+        const meetBtn = document.getElementById('pipMeetFallbackBtn');
 
-        // תגית בסרגל העליון
-        const badge = document.getElementById('overseasPlayersBadge');
-        const badgeText = document.getElementById('overseasPlayersCountText');
-        if (badge && badgeText) {
-            if (count > 0) {
-                badge.classList.remove('hidden');
-                badge.classList.add('inline-flex');
-                badgeText.textContent = `חו״ל: ${count}`;
+        const data = getData();
+        const meetUrl = (data && data.getSettings().meetFallbackUrl) || '';
+        if (meetBtn) {
+            if (meetUrl) {
+                meetBtn.href = meetUrl;
+                meetBtn.classList.remove('hidden');
             } else {
-                badge.classList.add('hidden');
-                badge.classList.remove('inline-flex');
+                meetBtn.classList.add('hidden');
             }
         }
 
-        // מונה ורשימה בחלונית הקליקרים
+        if (pip) {
+            pip.classList.toggle('hidden', !state.video.pipOpen);
+            pip.classList.toggle('flex', state.video.pipOpen);
+            pip.classList.toggle('video-pip-expanded', state.video.expanded);
+        }
+
+        const remoteCount = state.video.peers.size;
+        if (noRemote) {
+            noRemote.classList.toggle('hidden', remoteCount > 0);
+        }
+
+        if (headerDot) {
+            headerDot.className = state.video.broadcasting
+                ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                : remoteCount > 0
+                    ? 'w-2 h-2 rounded-full bg-cyan-400 animate-pulse'
+                    : 'w-2 h-2 rounded-full bg-slate-500';
+        }
+
+        if (statusDot) {
+            statusDot.className = state.video.broadcasting && remoteCount > 0
+                ? 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0'
+                : state.video.broadcasting
+                    ? 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0'
+                    : 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+        }
+
+        if (statusTxt) {
+            if (!state.video.broadcasting) {
+                statusTxt.textContent = 'לחץ "📡 הפעל שידור סלון" לחיבור מצלמה';
+            } else if (remoteCount > 0) {
+                statusTxt.textContent = `מחובר בשידור חי ל-${remoteCount} אחים מחו״ל!`;
+            } else {
+                statusTxt.textContent = 'מצלמת הסלון משדרת – ממתין לאחים ב-/play...';
+            }
+        }
+
+        if (startStopBtn) {
+            startStopBtn.textContent = state.video.broadcasting ? '⏹️ כבה שידור סלון' : '📡 הפעל שידור סלון';
+            startStopBtn.className = state.video.broadcasting
+                ? 'px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-[11px] shadow transition'
+                : 'px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] shadow transition';
+        }
+
+        const hasVideo = Boolean(state.video.localStream && state.video.localStream.getVideoTracks().length > 0 && state.video.camEnabled);
+        const hasAudio = Boolean(state.video.localStream && state.video.localStream.getAudioTracks().length > 0 && state.video.micEnabled);
+
+        if (localOff) {
+            localOff.classList.toggle('hidden', hasVideo);
+        }
+
+        if (camBtn) {
+            camBtn.textContent = hasVideo ? '📹' : '📹✕';
+            camBtn.className = hasVideo
+                ? 'px-2 py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-[11px] transition'
+                : 'px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-400 font-black text-[11px] transition';
+        }
+
+        if (micBtn) {
+            micBtn.textContent = hasAudio ? '🎤' : '🔇';
+            micBtn.className = hasAudio
+                ? 'px-2 py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-[11px] transition'
+                : 'px-2 py-1.5 rounded-lg bg-slate-800 border border-rose-500/50 text-rose-300 font-black text-[11px] transition';
+        }
+
+        if (spkBtn) {
+            spkBtn.textContent = state.video.speakerMuted ? '🔇' : '🔊';
+            spkBtn.className = state.video.speakerMuted
+                ? 'px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-400 font-black text-[11px] transition'
+                : 'px-2 py-1.5 rounded-lg bg-amber-500/25 border border-amber-400 text-amber-200 font-black text-[11px] transition';
+        }
+
+        if (talkBtn) {
+            talkBtn.textContent = state.video.talkMode ? '🔙 חזור למשחק' : '🎤 דבר עם חו״ל';
+            talkBtn.className = state.video.talkMode
+                ? 'px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] shadow animate-pulse transition'
+                : 'px-2.5 py-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-[11px] shadow transition';
+        }
+    }
+
+    function renderRemoteVideoTiles() {
+        const grid = document.getElementById('pipRemoteVideosGrid');
+        if (!grid) return;
+
+        const peerEntries = Array.from(state.video.peers.entries());
+        grid.className = peerEntries.length > 1
+            ? 'w-full h-full grid grid-cols-2 gap-1 p-1'
+            : 'w-full h-full grid grid-cols-1 gap-1 p-1';
+
+        // מסיר אריחים של משתתפים שיצאו
+        Array.from(grid.children).forEach((child) => {
+            const pid = child.getAttribute('data-peer-id');
+            if (!state.video.peers.has(pid)) {
+                grid.removeChild(child);
+            }
+        });
+
+        peerEntries.forEach(([peerId, entry]) => {
+            let tile = document.getElementById(`remoteTile_${peerId}`);
+            if (!tile) {
+                tile = document.createElement('div');
+                tile.id = `remoteTile_${peerId}`;
+                tile.setAttribute('data-peer-id', peerId);
+                tile.className = 'relative w-full h-full min-h-[160px] rounded-xl overflow-hidden bg-slate-950 border border-cyan-400/40 flex items-center justify-center';
+                tile.innerHTML = `
+                    <video id="remoteVid_${peerId}" autoplay playsinline class="w-full h-full object-cover"></video>
+                    <div class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-lg bg-black/75 border border-cyan-400/50 text-[11px] font-black text-cyan-100">
+                        ${(entry.info && entry.info.houseIcon) || '✈️'} ${escapeHtml((entry.info && (entry.info.houseShortName || entry.info.houseName)) || 'אח מחו״ל')}
+                    </div>
+                `;
+                grid.appendChild(tile);
+            }
+
+            const vidEl = document.getElementById(`remoteVid_${peerId}`);
+            if (vidEl && entry.stream) {
+                if (vidEl.srcObject !== entry.stream) {
+                    vidEl.srcObject = entry.stream;
+                }
+                vidEl.muted = state.video.speakerMuted;
+                vidEl.play().catch(() => {});
+            }
+        });
+
+        updateVideoControlsUI();
+    }
+
+    function removeRtcPeer(peerId) {
+        const entry = state.video.peers.get(peerId);
+        if (entry && entry.pc) {
+            try {
+                entry.pc.ontrack = null;
+                entry.pc.onicecandidate = null;
+                entry.pc.close();
+            } catch (e) {}
+        }
+        state.video.peers.delete(peerId);
+        renderRemoteVideoTiles();
+    }
+
+    async function initiateOfferToPeer(peerInfo) {
+        if (!state.video.broadcasting || !peerInfo || !peerInfo.peerId) return;
+        const peerId = peerInfo.peerId;
+
+        // מנקה חיבור קודם לאותו משתתף אם קיים
+        if (state.video.peers.has(peerId)) {
+            removeRtcPeer(peerId);
+        }
+
+        try {
+            const pc = new RTCPeerConnection(RTC_CONFIG);
+            const entry = {
+                pc,
+                info: peerInfo,
+                pendingIce: [],
+                stream: null
+            };
+            state.video.peers.set(peerId, entry);
+
+            if (state.video.localStream) {
+                state.video.localStream.getTracks().forEach((track) => {
+                    pc.addTrack(track, state.video.localStream);
+                });
+            } else {
+                // מאפשר קבלת וידאו ושמע מהאחים בחו"ל גם אם לסלון אין מצלמה
+                try {
+                    pc.addTransceiver('video', { direction: 'recvonly' });
+                    pc.addTransceiver('audio', { direction: 'recvonly' });
+                } catch (e) {}
+            }
+
+            pc.onicecandidate = (e) => {
+                if (e.candidate) {
+                    sendWs({
+                        type: 'RTC_ICE',
+                        targetId: peerId,
+                        candidate: e.candidate
+                    });
+                }
+            };
+
+            pc.ontrack = (e) => {
+                if (e.streams && e.streams[0]) {
+                    entry.stream = e.streams[0];
+                    renderRemoteVideoTiles();
+                }
+            };
+
+            pc.onconnectionstatechange = () => {
+                if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                    removeRtcPeer(peerId);
+                }
+            };
+
+            const offer = await pc.createOffer({
+                offerToReceiveAudio: true,
+                offerToReceiveVideo: true
+            });
+            await pc.setLocalDescription(offer);
+
+            sendWs({
+                type: 'RTC_OFFER',
+                targetId: peerId,
+                sdp: pc.localDescription
+            });
+
+            renderRemoteVideoTiles();
+        } catch (err) {
+            console.error('Salon WebRTC offer error:', err);
+        }
+    }
+
+    async function handleRtcAnswer(fromId, sdp) {
+        const entry = state.video.peers.get(fromId);
+        if (!entry || !entry.pc) return;
+        try {
+            await entry.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+            while (entry.pendingIce.length > 0) {
+                const cand = entry.pendingIce.shift();
+                try {
+                    await entry.pc.addIceCandidate(new RTCIceCandidate(cand));
+                } catch (e) {}
+            }
+        } catch (err) {
+            console.error('Salon WebRTC answer error:', err);
+        }
+    }
+
+    async function handleRtcIce(fromId, candidate) {
+        const entry = state.video.peers.get(fromId);
+        if (!entry || !entry.pc || !candidate) return;
+        if (entry.pc.remoteDescription) {
+            try {
+                await entry.pc.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch (e) {}
+        } else {
+            entry.pendingIce.push(candidate);
+        }
+    }
+
+    async function startSalonBroadcast(enableMicImmediately = false) {
+        if (state.video.broadcasting) return true;
+
+        let stream = null;
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                });
+            } catch (errVid) {
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: false,
+                        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                    });
+                    showToast('🎤 מצלמת סלון לא נמצאה – משדר בשמע בלבד');
+                } catch (errAud) {
+                    showToast('📺 מצלמה/מיקרופון חסומים – מתחבר לצפייה ושמע מהאחים בחו״ל');
+                }
+            }
+        }
+
+        state.video.localStream = stream;
+        state.video.broadcasting = true;
+        state.video.camEnabled = Boolean(stream && stream.getVideoTracks().length > 0);
+        // כברירת מחדל משתיקים מיקרופון סלון בזמן המשחק למניעת הד (ונפתח בלחיצה על "🎤 דבר עם חו״ל")
+        state.video.micEnabled = Boolean(enableMicImmediately && stream && stream.getAudioTracks().length > 0);
+
+        if (stream) {
+            stream.getAudioTracks().forEach((t) => { t.enabled = state.video.micEnabled; });
+            stream.getVideoTracks().forEach((t) => { t.enabled = state.video.camEnabled; });
+        }
+
+        const localVid = document.getElementById('pipLocalSalonVideo');
+        if (localVid) localVid.srcObject = stream || null;
+
+        sendWs({
+            type: 'RTC_JOIN',
+            videoActive: state.video.camEnabled,
+            micActive: state.video.micEnabled
+        });
+
+        updateVideoControlsUI();
+        showToast('📡 שידור הווידאו מהסלון פעיל – האחים ב-/play רואים אתכם!');
+        return true;
+    }
+
+    function stopSalonBroadcast() {
+        if (!state.video.broadcasting) return;
+
+        if (state.video.talkMode) {
+            exitTalkWithOverseas();
+        }
+
+        state.video.broadcasting = false;
+        Array.from(state.video.peers.keys()).forEach(removeRtcPeer);
+
+        if (state.video.localStream) {
+            state.video.localStream.getTracks().forEach((t) => {
+                try { t.stop(); } catch (e) {}
+            });
+            state.video.localStream = null;
+        }
+
+        const localVid = document.getElementById('pipLocalSalonVideo');
+        if (localVid) localVid.srcObject = null;
+
+        sendWs({ type: 'RTC_LEAVE' });
+        updateVideoControlsUI();
+    }
+
+    function toggleSalonBroadcast() {
+        if (state.video.broadcasting) {
+            stopSalonBroadcast();
+        } else {
+            startSalonBroadcast(false);
+        }
+    }
+
+    function toggleVideoPip(forceOpen) {
+        state.video.pipOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.video.pipOpen;
+        updateVideoControlsUI();
+    }
+
+    function closeVideoPip() {
+        if (state.video.talkMode) {
+            exitTalkWithOverseas();
+        }
+        state.video.pipOpen = false;
+        state.video.expanded = false;
+        updateVideoControlsUI();
+    }
+
+    function toggleVideoExpanded() {
+        state.video.expanded = !state.video.expanded;
+        updateVideoControlsUI();
+    }
+
+    function toggleSalonCamera() {
+        if (!state.video.localStream) {
+            startSalonBroadcast(false);
+            return;
+        }
+        const tracks = state.video.localStream.getVideoTracks();
+        if (!tracks.length) {
+            showToast('📹 אין מצלמה מחוברת במחשב הסלון');
+            return;
+        }
+        state.video.camEnabled = !state.video.camEnabled;
+        tracks.forEach((t) => { t.enabled = state.video.camEnabled; });
+        sendWs({ type: 'RTC_MEDIA_STATE', videoActive: state.video.camEnabled, micActive: state.video.micEnabled });
+        updateVideoControlsUI();
+    }
+
+    function toggleSalonMic() {
+        if (!state.video.localStream) {
+            startSalonBroadcast(true);
+            return;
+        }
+        const tracks = state.video.localStream.getAudioTracks();
+        if (!tracks.length) {
+            showToast('🎤 אין מיקרופון זמין במחשב הסלון');
+            return;
+        }
+        state.video.micEnabled = !state.video.micEnabled;
+        tracks.forEach((t) => { t.enabled = state.video.micEnabled; });
+        sendWs({ type: 'RTC_MEDIA_STATE', videoActive: state.video.camEnabled, micActive: state.video.micEnabled });
+        updateVideoControlsUI();
+        showToast(state.video.micEnabled ? '🎤 מיקרופון הסלון פתוח לחו״ל!' : '🔇 מיקרופון הסלון מושתק');
+    }
+
+    function toggleSalonSpeaker() {
+        state.video.speakerMuted = !state.video.speakerMuted;
+        state.video.peers.forEach((_, peerId) => {
+            const vidEl = document.getElementById(`remoteVid_${peerId}`);
+            if (vidEl) {
+                vidEl.muted = state.video.speakerMuted;
+                if (!state.video.speakerMuted) vidEl.play().catch(() => {});
+            }
+        });
+        updateVideoControlsUI();
+    }
+
+    async function toggleTalkWithOverseas() {
+        if (state.video.talkMode) {
+            exitTalkWithOverseas();
+            return;
+        }
+
+        state.video.pipOpen = true;
+        state.video.expanded = true;
+        state.video.talkMode = true;
+        state.video.speakerMuted = false;
+
+        if (!state.video.broadcasting) {
+            await startSalonBroadcast(true);
+        } else if (state.video.localStream) {
+            state.video.micEnabled = true;
+            state.video.localStream.getAudioTracks().forEach((t) => { t.enabled = true; });
+            sendWs({ type: 'RTC_MEDIA_STATE', videoActive: state.video.camEnabled, micActive: true });
+        }
+
+        // הפעלת שמע מרחוק + הקפאת התוכנית והמוזיקה לשיחה צלולה עם חו"ל!
+        state.video.peers.forEach((_, peerId) => {
+            const vidEl = document.getElementById(`remoteVid_${peerId}`);
+            if (vidEl) {
+                vidEl.muted = false;
+                vidEl.play().catch(() => {});
+            }
+        });
+
+        const audio = getAudio();
+        if (audio) audio.duckForVideoTalk(true);
+
+        const app = getApp();
+        if (app && typeof app.setGlobalFreeze === 'function') {
+            app.setGlobalFreeze(true, 'שיחה חיה עם האחים בחו״ל 🎥');
+        }
+
+        sendWs({ type: 'RTC_TALK_MODE', active: true, message: '🎤 הסלון מדבר איתכם עכשיו בשידור חי!' });
+        updateVideoControlsUI();
+        showToast('🎤 שיחה חיה עם חו״ל! לחצו "🔙 חזור למשחק" בסיום');
+    }
+
+    function exitTalkWithOverseas() {
+        state.video.talkMode = false;
+        state.video.expanded = false;
+
+        // משתיקים חזרה את מיקרופון הסלון למניעת הד בזמן השאלות
+        if (state.video.localStream) {
+            state.video.micEnabled = false;
+            state.video.localStream.getAudioTracks().forEach((t) => { t.enabled = false; });
+            sendWs({ type: 'RTC_MEDIA_STATE', videoActive: state.video.camEnabled, micActive: false });
+        }
+
+        const audio = getAudio();
+        if (audio) audio.duckForVideoTalk(false);
+
+        const app = getApp();
+        if (app && typeof app.setGlobalFreeze === 'function') {
+            app.setGlobalFreeze(false);
+        }
+
+        sendWs({ type: 'RTC_TALK_MODE', active: false });
+        updateVideoControlsUI();
+    }
+
+    // =========================================================================
+    // 5. חיבור WebSocket, Heartbeat כל 20 שנ׳, לובי חי ומספרים חדשים
+    // =========================================================================
+    function updateLobbyHeaderAndModalUI() {
+        const lobby = state.lobby;
+        if (!lobby) return;
+
+        const hdrCount = document.getElementById('headerLobbyCount');
+        if (hdrCount) {
+            hdrCount.textContent = `${lobby.connectedCount}/${lobby.totalHouses}`;
+        }
+
+        // עדכון מספרים לא ממופים בחלונית הקליקרים
+        const unmappedSection = document.getElementById('unmappedCallersSection');
+        const unmappedBox = document.getElementById('unmappedCallersBox');
+        const unmapped = Array.isArray(lobby.unmappedCallers) ? lobby.unmappedCallers : [];
+        const data = getData();
+        const houses = data ? data.getHouses() : [];
+
+        if (unmappedSection && unmappedBox) {
+            if (unmapped.length === 0) {
+                unmappedSection.classList.add('hidden');
+            } else {
+                unmappedSection.classList.remove('hidden');
+                unmappedBox.innerHTML = unmapped.map((u, idx) => `
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/65 border border-amber-400/35 px-3 py-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full ${u.status === 'connected' ? 'bg-emerald-400' : 'bg-slate-500'}"></span>
+                            <span dir="ltr" class="font-display font-black text-sm text-yellow-200">${escapeHtml(u.phone)}</span>
+                            <span class="text-[11px] font-bold text-slate-400">${u.status === 'connected' ? 'על הקו כעת' : 'התקשר לאחרונה'}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <select id="quickMapSelect_modal_${idx}" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-xs font-bold text-white">
+                                ${houses.map((h) => `<option value="${h.id}">${h.icon} ${escapeHtml(h.shortName)}</option>`).join('')}
+                            </select>
+                            <button onclick="ClickerHub.quickMapUnmappedPhone('${escapeHtml(u.phone)}', document.getElementById('quickMapSelect_modal_${idx}').value)"
+                                    class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition">
+                                ✓ שייך
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // רענון חי של מסך הלובי אם הוא פתוח כרגע
+        const views = getViews();
+        if (views && typeof views.updateLobbyUI === 'function') {
+            views.updateLobbyUI(lobby);
+        }
+    }
+
+    function updateOverseasUI() {
+        const count = state.onlinePlayers.length;
+
+        const badgeText = document.getElementById('overseasPlayersCountText');
+        if (badgeText) {
+            badgeText.textContent = `חו״ל (${count})`;
+        }
+
         const modalBadge = document.getElementById('overseasModalCountBadge');
         if (modalBadge) {
             modalBadge.textContent = `מחוברים כעת: ${count}`;
@@ -280,14 +886,14 @@
         const listEl = document.getElementById('overseasPlayersList');
         if (listEl) {
             if (count === 0) {
-                listEl.innerHTML = 'שלחו את הקישור לאחים בחו״ל (בוואטסאפ / מייל) – הם נכנסים, בוחרים בית ומשתתפים איתכם באותה שנייה!';
+                listEl.innerHTML = 'שלחו את הקישור או הברקוד לאחים בחו״ל – הם רואים את הסלון, מדברים איתכם ומשחקים בזמן אמת!';
             } else {
                 listEl.innerHTML = `
                     <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-cyan-300 font-black">מחוברים בשידור חי:</span>
                         ${state.onlinePlayers.map((p) => `
                             <span class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-white text-xs font-black">
-                                ${p.houseIcon || '✈️'} ${escapeHtml(p.houseName)}${p.playerName && p.playerName !== p.houseName ? ` (${escapeHtml(p.playerName)})` : ''}
+                                ${p.houseIcon || '✈️'} ${escapeHtml(p.houseName)}${p.rtcJoined ? ' 🎥' : ''}
                             </span>
                         `).join('')}
                     </div>
@@ -298,26 +904,22 @@
 
     function updateConnectionUI(status) {
         const dot = document.getElementById('clickerStatusDot');
-        const txt = document.getElementById('clickerStatusText');
         const modalStatus = document.getElementById('clickerModalStatus');
 
         if (status === 'connected') {
             if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
-            if (txt) txt.textContent = 'קליקרים מחוברים';
             if (modalStatus) {
                 modalStatus.textContent = 'מחובר בשידור חי ✅';
                 modalStatus.className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-xs font-black text-emerald-300';
             }
         } else if (status === 'connecting') {
             if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-            if (txt) txt.textContent = 'מתחבר...';
             if (modalStatus) {
                 modalStatus.textContent = 'מתחבר לשרת... ⏳';
                 modalStatus.className = 'px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-xs font-black text-amber-300';
             }
         } else {
             if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
-            if (txt) txt.textContent = 'מצב מקומי';
             if (modalStatus) {
                 modalStatus.textContent = 'לא מחובר (ניתן לבדוק בסימולטור)';
                 modalStatus.className = 'px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-xs font-black text-rose-300';
@@ -342,12 +944,33 @@
         const payload = {
             type: 'SYNC_GAME_STATE',
             pin: settings.familyPin || '2026',
+            phoneNumber: settings.phoneNumber || '077-532-9536',
+            phoneExt: settings.phoneExt || '7',
+            meetFallbackUrl: settings.meetFallbackUrl || '',
             houses: data.getHouses()
         };
         if (screenOverride && typeof screenOverride === 'object') {
             payload.screen = screenOverride;
         }
         sendWs(payload);
+    }
+
+    function requestLobbyRefresh() {
+        sendWs({ type: 'REQUEST_LOBBY' });
+    }
+
+    function quickMapUnmappedPhone(phone, houseId) {
+        const data = getData();
+        const hId = Number(houseId);
+        if (!data || !phone || !hId) return;
+
+        if (data.addPhoneToHouse(hId, phone)) {
+            sendWs({ type: 'MAP_PHONE_QUICK', phone, houseId: hId });
+            syncStateToServer();
+            const house = data.getHouseById(hId);
+            showToast(`✅ המספר ${phone} שויך לבית ${house ? house.shortName : hId}!`);
+            renderModalContents();
+        }
     }
 
     function stopHeartbeat() {
@@ -360,7 +983,7 @@
     function startHeartbeat() {
         stopHeartbeat();
         state.heartbeatTimer = setInterval(() => {
-            sendWs({ type: 'PING' });
+            sendWs({ type: 'PING', clientSentAt: Date.now() });
         }, 20000);
     }
 
@@ -401,6 +1024,13 @@
                 updateConnectionUI('connected');
                 sendWs({ type: 'REGISTER_PROJECTOR' });
                 syncStateToServer();
+                if (state.video.broadcasting) {
+                    sendWs({
+                        type: 'RTC_JOIN',
+                        videoActive: state.video.camEnabled,
+                        micActive: state.video.micEnabled
+                    });
+                }
                 startHeartbeat();
             };
 
@@ -437,6 +1067,16 @@
                 state.onlinePlayers = msg.onlinePlayers;
                 updateOverseasUI();
             }
+            if (msg.lobby) {
+                state.lobby = msg.lobby;
+                updateLobbyHeaderAndModalUI();
+            }
+            return;
+        }
+
+        if (msg.type === 'LOBBY_UPDATED' && msg.lobby) {
+            state.lobby = msg.lobby;
+            updateLobbyHeaderAndModalUI();
             return;
         }
 
@@ -464,7 +1104,7 @@
             }
             processIncomingVote(
                 msg.vote.phone,
-                msg.vote.answer,
+                msg.vote.rawDigit || msg.vote.answer,
                 msg.vote.elapsedMs,
                 msg.vote.houseId,
                 msg.vote.source
@@ -493,21 +1133,65 @@
                     audio.playHost('host_overseas_hello', { interrupt: false });
                 }
             }
+            return;
+        }
+
+        // --- אירועי WebRTC מהאחים בחו"ל ---
+        if (msg.type === 'RTC_PEERS_LIST' && Array.isArray(msg.peers)) {
+            msg.peers.forEach((peer) => {
+                initiateOfferToPeer(peer);
+            });
+            return;
+        }
+
+        if ((msg.type === 'RTC_PEER_JOINED' || msg.type === 'RTC_REQUEST_OFFER') && msg.peer) {
+            showToast(`🎥 ${msg.peer.houseName || 'אח מחו״ל'} עלה לווידאו חי!`);
+            if (!state.video.pipOpen) {
+                state.video.pipOpen = true;
+                updateVideoControlsUI();
+            }
+            if (state.video.broadcasting) {
+                initiateOfferToPeer(msg.peer);
+            }
+            return;
+        }
+
+        if (msg.type === 'RTC_PEER_LEFT' && msg.peerId) {
+            removeRtcPeer(msg.peerId);
+            return;
+        }
+
+        if (msg.type === 'RTC_ANSWER' && msg.fromId && msg.sdp) {
+            handleRtcAnswer(msg.fromId, msg.sdp);
+            return;
+        }
+
+        if (msg.type === 'RTC_ICE' && msg.fromId && msg.candidate) {
+            handleRtcIce(msg.fromId, msg.candidate);
         }
     }
 
     // =========================================================================
-    // 5. קליטת הצבעות בזמן אמת (שאלות + בועות + מד 10 בתים + באזזר)
+    // 6. קליטת הצבעות בזמן אמת (שאלות + בועות משפריצות + באזזר 0–9)
     // =========================================================================
     function processIncomingVote(rawPhone, rawAnswer, serverElapsedMs, explicitHouseId = null, source = 'phone') {
-        const answer = String(rawAnswer || '').trim();
-        if (!['1', '2', '3', '4'].includes(answer)) return;
+        if (state.globalFrozen || state.paused) return;
+
+        const digit = String(rawAnswer || '').trim();
+        const isBuzzer = state.phase === 'buzzer_waiting';
+
+        if (isBuzzer) {
+            if (!/^[0-9]$/.test(digit)) return;
+        } else if (!['1', '2', '3', '4'].includes(digit)) {
+            return;
+        }
 
         const house = resolveHouse(rawPhone, explicitHouseId);
         if (!house) {
             const data = getData();
             const cleanNum = data ? data.normalizePhone(rawPhone) : rawPhone;
-            showToast(`📞 התקבלה הקשה ממספר לא ממופה: ${cleanNum} (מפה ב-📞 קליקרים)`);
+            showToast(`📞 התקבלה הקשה ממספר לא ממופה: ${cleanNum} (שייך בלובי או ב-📞)`);
+            requestLobbyRefresh();
             return;
         }
 
@@ -515,8 +1199,8 @@
             ? serverElapsedMs
             : Math.max(1, Date.now() - state.answerStartTime);
 
-        // --- מצב באזזר (נר 3: אבא המורה) ---
-        if (state.phase === 'buzzer_waiting') {
+        // --- מצב באזזר (נר 3: כל ספרה 0–9 תופסת מיד!) ---
+        if (isBuzzer) {
             state.phase = 'buzzer_locked';
             state.buzzerWinner = {
                 houseId: house.id,
@@ -525,7 +1209,7 @@
                 houseIcon: house.icon,
                 houseColor: house.color,
                 phone: rawPhone,
-                answer,
+                answer: digit,
                 source,
                 elapsedMs,
                 elapsedSec: (elapsedMs / 1000).toFixed(2)
@@ -548,9 +1232,8 @@
         }
 
         // --- מצב שאלת קליקרים רגילה ---
-        if (state.phase !== 'answering' || state.paused || state.allLockedPending) return;
+        if (state.phase !== 'answering' || state.allLockedPending) return;
 
-        // בדיקת הקשה כפולה גם בצד הדפדפן
         if (state.votes.has(house.id)) {
             const audio = getAudio();
             if (audio) audio.playSfx('duplicate');
@@ -565,7 +1248,7 @@
             houseIcon: house.icon,
             houseColor: house.color,
             phone: rawPhone,
-            answer,
+            answer: digit,
             source,
             elapsedMs,
             elapsedSec: (elapsedMs / 1000).toFixed(2),
@@ -574,21 +1257,21 @@
 
         state.votes.set(house.id, voteEntry);
 
-        // הפעלת צליל קליטה ובועה פורחת בצד המסך!
         const audio = getAudio();
         if (audio) audio.playSfx('vote');
+
+        // בועת שפריץ ל-2 שניות באחד מ-10 עוגני השוליים הבטוחים!
         spawnVoteBubble(voteEntry);
 
-        // סימון הבית בלוח התחתון ובמד ה-10 בתים העליון
-        if (window.GameApp && typeof window.GameApp.markHouseVoted === 'function') {
-            window.GameApp.markHouseVoted(house.id);
+        const app = getApp();
+        if (app && typeof app.markHouseVoted === 'function') {
+            app.markHouseVoted(house.id);
         }
 
         if (typeof state.callbacks.onVotesChanged === 'function') {
             state.callbacks.onVotesChanged(getVotesArray());
         }
 
-        // אם כל 10 הבתים כבר נעלו תשובה — עוצרים שעון, מנחה מריע וחושפים!
         const data = getData();
         const totalHouses = data ? data.getHouses().length : 10;
         if (state.votes.size >= totalHouses) {
@@ -600,10 +1283,10 @@
             }
             updateStopwatchVisual(0, 1, 'stopwatch-phase-done', '🔥 כולם נעלו!', 'חושפים!');
 
-            if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled()) {
+            if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled() && !audio.isMasterMuted()) {
                 audio.playHost('host_all_locked', {
                     interrupt: true,
-                    maxDurationMs: 4200,
+                    maxDurationMs: 12000,
                     onEnd: () => {
                         state.allLockedPending = false;
                         closeAndReveal();
@@ -623,13 +1306,8 @@
     }
 
     // =========================================================================
-    // 6. ניהול טיימרים, שעון עצר עגול והנפשת 4 התשובות אחת-אחת
+    // 7. טיימרים, שעון עצר עגול והנפשת 4 תשובות מבוססת-שעון (מוקפאת ב-Pause!)
     // =========================================================================
-    function clearStaggerTimers() {
-        state.staggerTimers.forEach((id) => clearTimeout(id));
-        state.staggerTimers = [];
-    }
-
     function hideGoldenAlertOverlay() {
         const el = document.getElementById('goldenAlertOverlay');
         if (el) {
@@ -647,7 +1325,6 @@
 
     function stopAllTimers() {
         stopCountdownTimerOnly();
-        clearStaggerTimers();
 
         if (state.autoAdvanceTimer) {
             clearInterval(state.autoAdvanceTimer);
@@ -665,18 +1342,17 @@
         hideGoldenAlertOverlay();
 
         const audio = getAudio();
-        if (audio) {
-            audio.stopThinkingPulse();
-        }
+        if (audio) audio.stopThinkingPulse();
 
         state.lastTickSecond = -1;
         state.paused = false;
         state.allLockedPending = false;
+        state.revealedOptionsSet.clear();
     }
 
     function notifyPhaseChange() {
         if (typeof state.callbacks.onPhaseChange === 'function') {
-            state.callbacks.onPhaseChange(state.phase, state.paused);
+            state.callbacks.onPhaseChange(state.phase, isTimerPaused());
         }
     }
 
@@ -706,17 +1382,9 @@
             circle.style.strokeDashoffset = `${offset}`;
         }
 
-        if (numEl) {
-            numEl.textContent = String(Math.max(0, Math.ceil(remainingSec)));
-        }
-
-        if (labelEl && typeof topLabel === 'string') {
-            labelEl.textContent = topLabel;
-        }
-
-        if (subEl && typeof subLabel === 'string') {
-            subEl.textContent = subLabel;
-        }
+        if (numEl) numEl.textContent = String(Math.max(0, Math.ceil(remainingSec)));
+        if (labelEl && typeof topLabel === 'string') labelEl.textContent = topLabel;
+        if (subEl && typeof subLabel === 'string') subEl.textContent = subLabel;
     }
 
     function getStopwatchSVGMarkup(initialSec, label, phaseClass) {
@@ -744,12 +1412,9 @@
         `;
     }
 
-    /**
-     * חושף את 4 תיבות התשובה אחת-אחת בזה אחר זה (Staggered Entrance) עם צליל Pop עולה
-     */
     function revealAllOptionsImmediate() {
-        clearStaggerTimers();
         ['1', '2', '3', '4'].forEach((digit) => {
+            state.revealedOptionsSet.add(digit);
             const card = document.getElementById(`optionCard_${digit}`);
             if (card) {
                 card.classList.remove('option-hidden-pre');
@@ -758,32 +1423,26 @@
         });
     }
 
-    function runOptionsStaggerAnimation() {
-        clearStaggerTimers();
+    function checkStaggerRevealByElapsed(elapsedMs) {
         const data = getData();
         const audio = getAudio();
         const stepMs = data && typeof data.getAnimStepMs === 'function' ? data.getAnimStepMs() : 600;
-        const startDelayMs = 550;
+        const startDelayMs = 450;
 
         ['1', '2', '3', '4'].forEach((digit, idx) => {
-            const timerId = setTimeout(() => {
+            if (state.revealedOptionsSet.has(digit)) return;
+            if (elapsedMs >= startDelayMs + idx * stepMs) {
+                state.revealedOptionsSet.add(digit);
                 const card = document.getElementById(`optionCard_${digit}`);
                 if (card) {
                     card.classList.remove('option-hidden-pre');
                     card.classList.add('option-stagger-in');
                 }
-                if (audio) {
-                    audio.playSfx(`pop${digit}`);
-                }
-            }, startDelayMs + idx * stepMs);
-
-            state.staggerTimers.push(timerId);
+                if (audio) audio.playSfx(`pop${digit}`);
+            }
         });
     }
 
-    /**
-     * בוחר איזה קטע מנחה להשמיע בעליית השאלה (מבלי לחפור בכל שאלה)
-     */
     function triggerReadingHostCue() {
         const audio = getAudio();
         if (!audio || !audio.isHostVoiceEnabled || !audio.isHostVoiceEnabled()) return;
@@ -801,7 +1460,7 @@
             return;
         }
         if (stageId === 6 && (idx === 0 || idx % 3 === 0)) {
-            audio.playHost('host_s6_cert', { interrupt: true });
+            audio.playHost('host_s6_cert', { interrupt: idx !== 0 });
             return;
         }
         if (idx === 0) {
@@ -811,9 +1470,6 @@
         }
     }
 
-    /**
-     * התחלת מחזור שאלה v2: התרעת נר זהב (אם יש) -> קריאה + הנפשת תשובות -> מענה -> חשיפה
-     */
     function startQuestionFlow(questionObj, callbacks, meta = {}) {
         stopAllTimers();
         clearVoteBubbles();
@@ -824,8 +1480,10 @@
         state.lastRevealSummary = null;
         state.buzzerWinner = null;
         state.preRevealHouseBackup = null;
+        state.preRevealFastestBackup = null;
         state.urgentTriggered = false;
         state.paused = false;
+        state.revealedOptionsSet.clear();
         state.roundId = `q_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
         state.callbacks = Object.assign({
             onPhaseChange: null,
@@ -835,11 +1493,11 @@
             onBuzzerWin: null
         }, callbacks || {});
 
-        if (window.GameApp && typeof window.GameApp.clearVotedMarks === 'function') {
-            window.GameApp.clearVotedMarks();
+        const app = getApp();
+        if (app && typeof app.clearVotedMarks === 'function') {
+            app.clearVotedMarks();
         }
 
-        // התרעת נר הזהב ×2 קולנועית לפני שאלות כפולות ניקוד!
         if (questionObj && questionObj.isGolden && !meta.skipGoldenAlert) {
             startGoldenAlertThenReading();
         } else {
@@ -876,13 +1534,14 @@
             beginReadingPhase();
         };
 
-        if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled()) {
+        if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled() && !audio.isMasterMuted()) {
+            // נותנים לכל 12.5 השניות של host_golden_alert להסתיים בשלמותן בלי קטיעה!
             audio.playHost('host_golden_alert', {
                 interrupt: true,
-                maxDurationMs: 6500,
+                maxDurationMs: 15500,
                 onEnd: finishAlert
             });
-            state.goldenAlertTimer = setTimeout(finishAlert, 6800);
+            state.goldenAlertTimer = setTimeout(finishAlert, 16000);
         } else {
             state.goldenAlertTimer = setTimeout(finishAlert, 2400);
         }
@@ -898,7 +1557,6 @@
         const q = state.currentQuestion;
         const meta = state.currentMeta || {};
 
-        // שידור שלב הקריאה מיד לאחים בחו"ל (/play) כדי שיקראו יחד עם הסלון!
         sendWs({
             type: 'START_READING',
             roundId: state.roundId,
@@ -927,21 +1585,19 @@
 
         state.phase = 'reading';
         state.paused = false;
+        state.revealedOptionsSet.clear();
         state.phaseTotalMs = readDelaySec * 1000;
         state.phaseRemainingMs = state.phaseTotalMs;
         state.lastTickAt = Date.now();
 
         setStudioMood(q.isGolden ? 'golden' : 'reading');
         notifyPhaseChange();
-
-        // הנפשת 4 התשובות אחת-אחת + הנחיית פתיחה עדינה
-        runOptionsStaggerAnimation();
         triggerReadingHostCue();
 
         updateStopwatchVisual(readDelaySec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', 'היכונו...');
 
         state.stopwatchTimer = setInterval(() => {
-            if (state.paused) {
+            if (isTimerPaused()) {
                 state.lastTickAt = Date.now();
                 return;
             }
@@ -949,6 +1605,9 @@
             const dt = now - state.lastTickAt;
             state.lastTickAt = now;
             state.phaseRemainingMs = Math.max(0, state.phaseRemainingMs - dt);
+
+            const elapsedMs = state.phaseTotalMs - state.phaseRemainingMs;
+            checkStaggerRevealByElapsed(elapsedMs);
 
             const remainingSec = state.phaseRemainingMs / 1000;
             updateStopwatchVisual(remainingSec, readDelaySec, 'stopwatch-phase-read', '⏳ קריאת השאלה', 'היכונו...');
@@ -962,6 +1621,7 @@
     }
 
     function skipReadDelay() {
+        if (state.globalFrozen) return;
         if (state.phase === 'golden_alert') {
             if (state.goldenAlertTimer) {
                 clearTimeout(state.goldenAlertTimer);
@@ -981,9 +1641,6 @@
         }
     }
 
-    /**
-     * שלב 2: פתיחת שעון העצר למענה (10 שניות), תאורת מענה, פעימת מתח והזנקת המנחה
-     */
     function openAnswerWindow() {
         if (!state.currentQuestion) return;
         stopCountdownTimerOnly();
@@ -1008,7 +1665,6 @@
         setStudioMood('answering');
         notifyPhaseChange();
 
-        // פתיחת הסיבוב בשרת (לימות המשיח + /play בחו״ל)
         sendWs({
             type: 'START_ROUND',
             mode: 'quiz',
@@ -1034,7 +1690,7 @@
         updateStopwatchVisual(answerDurationSec, answerDurationSec, 'stopwatch-phase-answer', '📞 הצביעו עכשיו!', 'שניות');
 
         state.stopwatchTimer = setInterval(() => {
-            if (state.paused) {
+            if (isTimerPaused()) {
                 state.lastTickAt = Date.now();
                 return;
             }
@@ -1051,8 +1707,9 @@
 
             updateStopwatchVisual(remainingSec, answerDurationSec, phaseClass, label, 'שניות');
 
-            // מעבר דרמטי ל-3 השניות האחרונות (אדרנלין אדום + צעקת מנחה + פעימה מהירה!)
-            if (isUrgent && !state.urgentTriggered) {
+            // מתחיל את קריאת 3 השניות האחרונות בשנייה 4 (אם משך השאלה >= 6) כדי שתנחת בול בזמן!
+            const urgentVoiceTrigger = answerDurationSec >= 6 ? wholeSec <= 4 && wholeSec > 0 : isUrgent;
+            if (urgentVoiceTrigger && !state.urgentTriggered) {
                 state.urgentTriggered = true;
                 setStudioMood('urgent');
                 const sfx = getAudio();
@@ -1075,9 +1732,6 @@
         }, 100);
     }
 
-    /**
-     * שלב 3: נעילת קליקרים, חישוב ניקוד, תיעוד שיאן מהירות, סנכרון חו״ל וחשיפה
-     */
     function closeAndReveal() {
         if (state.phase === 'revealed') return;
         stopAllTimers();
@@ -1091,14 +1745,16 @@
         if (!q) return;
 
         const data = getData();
+        const stageId = state.currentMeta && state.currentMeta.stageId;
 
-        // שמירת גיבוי מצב הבתים לפני חלוקת הנקודות (עבור כפתור "🔁 הרץ שאלה מחדש")
+        // שמירת גיבוי ניקוד, רצפים ושיאן מהירות לפני חלוקת הנקודות
         if (data) {
             state.preRevealHouseBackup = data.getHouses().map((h) => ({
                 id: h.id,
                 score: Number(h.score) || 0,
                 streak: Number(h.streak) || 0
             }));
+            state.preRevealFastestBackup = stageId ? data.getStageFastest(stageId) : null;
         }
 
         const sortedVotes = getVotesArray();
@@ -1196,9 +1852,8 @@
                 }
             });
 
-            // תיעוד שיאן המהירות של הנר עבור מצעד המהפכים
-            if (winners.length > 0 && data && state.currentMeta && state.currentMeta.stageId) {
-                data.recordFastestAnswer(state.currentMeta.stageId, winners[0]);
+            if (winners.length > 0 && data && stageId) {
+                data.recordFastestAnswer(stageId, winners[0]);
             }
         }
 
@@ -1216,7 +1871,6 @@
         };
         state.lastRevealSummary = summary;
 
-        // שידור תוצאות החשיפה והניקוד המעודכן מיד לאחים בחו״ל (/play)!
         sendWs({
             type: 'REVEAL_RESULT',
             houses: data ? data.getHouses() : [],
@@ -1236,7 +1890,6 @@
             }
         });
 
-        // שמע, קונפטי ומנחה אנושי בהתאם לתוצאה
         const audio = getAudio();
         if (audio) {
             if (isPoll) {
@@ -1253,16 +1906,15 @@
             }
         }
 
-        // עדכון לוח 10 הבתים בתחתית עם קפיצות ניקוד
-        if (window.GameApp && typeof window.GameApp.renderScoreboard === 'function') {
-            window.GameApp.renderScoreboard(scoreDeltas);
+        const app = getApp();
+        if (app && typeof app.renderScoreboard === 'function') {
+            app.renderScoreboard(scoreDeltas);
         }
 
         if (typeof state.callbacks.onReveal === 'function') {
             state.callbacks.onReveal(summary);
         }
 
-        // ספירת מעבר אוטומטי אם הזרימה האוטומטית פעילה
         const settings = data ? data.getSettings() : { autoFlow: true, revealDurationSec: 6 };
         if (settings.autoFlow && typeof state.callbacks.onAutoAdvance === 'function') {
             const revealSec = Math.max(2, Number(settings.revealDurationSec ?? 6));
@@ -1273,9 +1925,51 @@
     }
 
     // =========================================================================
-    // 7. קיצורי במאי: השהיה/המשך (togglePause) והרצת שאלה מחדש (rerunQuestion)
+    // 8. השהיה / הקפאה גלובלית / הרצה מחדש נקייה
     // =========================================================================
+    function setGlobalFreeze(frozen, reason = '') {
+        state.globalFrozen = Boolean(frozen);
+        state.lastTickAt = Date.now();
+
+        sendWs({
+            type: 'SHOW_PAUSED',
+            paused: state.globalFrozen,
+            reason: String(reason || '')
+        });
+
+        if (state.globalFrozen) {
+            if (state.phase === 'reading' || state.phase === 'answering') {
+                updateStopwatchVisual(
+                    state.phaseRemainingMs / 1000,
+                    state.phaseTotalMs / 1000,
+                    'stopwatch-phase-paused',
+                    '⏸️ התוכנית נעצרה',
+                    'מוקפא'
+                );
+            }
+        } else if (state.phase === 'reading' || state.phase === 'answering') {
+            const isAns = state.phase === 'answering';
+            updateStopwatchVisual(
+                state.phaseRemainingMs / 1000,
+                state.phaseTotalMs / 1000,
+                isAns ? (state.urgentTriggered ? 'stopwatch-phase-urgent' : 'stopwatch-phase-answer') : 'stopwatch-phase-read',
+                isAns ? '📞 הצביעו עכשיו!' : '⏳ קריאת השאלה',
+                isAns ? 'שניות' : 'היכונו...'
+            );
+        }
+
+        notifyPhaseChange();
+        updateAutoAdvanceBadge();
+    }
+
     function togglePause() {
+        // אם התוכנית כולה מוקפאת גלובלית – מפעיל/משחרר דרך GameApp
+        const app = getApp();
+        if (state.globalFrozen && app && typeof app.toggleGlobalFreeze === 'function') {
+            app.toggleGlobalFreeze();
+            return false;
+        }
+
         if (state.phase !== 'reading' && state.phase !== 'answering' && state.phase !== 'revealed') {
             return state.paused;
         }
@@ -1314,23 +2008,40 @@
         return state.paused;
     }
 
-    /**
-     * מריץ את השאלה הנוכחית מחדש נקי (אם כבר נחשפה — משחזר את הניקוד של הבתים לפני השאלה הזו!)
-     */
+    function pauseForModal() {
+        if ((state.phase === 'reading' || state.phase === 'answering') && !state.paused && !state.globalFrozen) {
+            state.modalAutoPaused = true;
+            togglePause();
+        }
+    }
+
+    function resumeAfterModal() {
+        if (state.modalAutoPaused && state.paused && !state.globalFrozen) {
+            state.modalAutoPaused = false;
+            togglePause();
+        } else {
+            state.modalAutoPaused = false;
+        }
+    }
+
     function rerunQuestion() {
         if (!state.currentQuestion) return;
 
         const data = getData();
         const audio = getAudio();
+        const app = getApp();
+        const stageId = state.currentMeta && state.currentMeta.stageId;
 
-        // אם השאלה כבר נחשפה וחילקה נקודות — מחזירים בדיוק לניקוד שלפניה כדי שלא יהיה כפל!
         if (state.phase === 'revealed' && Array.isArray(state.preRevealHouseBackup) && data) {
             state.preRevealHouseBackup.forEach((snap) => {
                 data.setHouseScoreExact(snap.id, snap.score);
                 data.setHouseStreak(snap.id, snap.streak);
             });
-            if (window.GameApp && typeof window.GameApp.renderScoreboard === 'function') {
-                window.GameApp.renderScoreboard();
+            if (stageId) {
+                data.setStageFastest(stageId, state.preRevealFastestBackup);
+            }
+            if (app && typeof app.renderScoreboard === 'function') {
+                app.renderScoreboard();
             }
             syncStateToServer();
         }
@@ -1340,22 +2051,23 @@
             audio.playSfx('click');
         }
 
-        showToast('🔁 מריץ את השאלה מחדש...');
-
-        if (window.GameApp && typeof window.GameApp.refreshCurrentView === 'function') {
-            window.GameApp.refreshCurrentView(true);
+        showToast('🔁 מריץ את השאלה מחדש נקי...');
+        if (app && typeof app.refreshCurrentView === 'function') {
+            app.refreshCurrentView(true);
         }
     }
 
     // =========================================================================
-    // 8. מעבר אוטומטי בין שאלות (תומך גם ב-Pause!)
+    // 9. מעבר אוטומטי ובאזזר לנר 3
     // =========================================================================
     function updateAutoAdvanceBadge(customText) {
         const text = typeof customText === 'string'
             ? customText
-            : state.paused
+            : isTimerPaused()
                 ? '⏸️ מעבר אוטומטי מושהה'
-                : `מעבר אוטומטי בעוד ${state.autoAdvanceSec} שנ׳...`;
+                : state.autoAdvanceSec > 0
+                    ? `מעבר אוטומטי בעוד ${state.autoAdvanceSec} שנ׳...`
+                    : '';
 
         const stageEl = document.getElementById('autoAdvanceCounter');
         if (stageEl) stageEl.textContent = text;
@@ -1370,16 +2082,14 @@
         updateAutoAdvanceBadge();
 
         state.autoAdvanceTimer = setInterval(() => {
-            if (state.paused) {
+            if (isTimerPaused()) {
                 updateAutoAdvanceBadge();
                 return;
             }
             state.autoAdvanceSec -= 1;
             if (state.autoAdvanceSec <= 0) {
                 cancelAutoAdvance();
-                if (typeof onComplete === 'function') {
-                    onComplete();
-                }
+                if (typeof onComplete === 'function') onComplete();
             } else {
                 updateAutoAdvanceBadge();
             }
@@ -1391,12 +2101,10 @@
             clearInterval(state.autoAdvanceTimer);
             state.autoAdvanceTimer = null;
         }
+        state.autoAdvanceSec = 0;
         updateAutoAdvanceBadge('');
     }
 
-    // =========================================================================
-    // 9. מצב באזזר חי לנר 3 (אבא המורה נותן ציון)
-    // =========================================================================
     function startBuzzerRound(challengeObj, onBuzzerWin, silentHost = false) {
         stopAllTimers();
         clearVoteBubbles();
@@ -1448,7 +2156,7 @@
     }
 
     // =========================================================================
-    // 10. חלונית ניהול הקליקרים, חיבור חו״ל (/play), מיפוי וסימולטור
+    // 10. חלונית ניהול הקליקרים, QR, חיבור חו"ל, מיפוי וסימולטור
     // =========================================================================
     function buildOverseasShareUrl() {
         const base = getServerUrl().replace(/\/+$/, '');
@@ -1457,14 +2165,14 @@
         return `${base}/play?pin=${encodeURIComponent(pin)}`;
     }
 
-    function copyOverseasLink() {
-        const url = buildOverseasShareUrl();
-        const data = getData();
-        const pin = (data && data.getSettings().familyPin) || '2026';
+    function buildQrImageUrl(url) {
+        return `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&data=${encodeURIComponent(url)}`;
+    }
 
-        // שמירה אם המשתמש שינה PIN בחלונית לפני ההעתקה
+    function copyOverseasLink() {
+        const data = getData();
         const pinInput = document.getElementById('overseasPinInput');
-        if (pinInput && data && pinInput.value.trim() && pinInput.value.trim() !== pin) {
+        if (pinInput && data && pinInput.value.trim()) {
             data.saveSettings({ familyPin: pinInput.value.trim() });
             syncStateToServer();
         }
@@ -1497,24 +2205,22 @@
         if (!data) return;
 
         const settings = data.getSettings();
+        const shareUrl = buildOverseasShareUrl();
+
         const urlInput = document.getElementById('clickerUrlInput');
-        if (urlInput) {
-            urlInput.value = getServerUrl();
-        }
+        if (urlInput) urlInput.value = getServerUrl();
 
         const pinInput = document.getElementById('overseasPinInput');
-        if (pinInput) {
-            pinInput.value = settings.familyPin || '2026';
-        }
+        if (pinInput) pinInput.value = settings.familyPin || '2026';
 
         const playUrlInput = document.getElementById('overseasPlayUrlInput');
-        if (playUrlInput) {
-            playUrlInput.value = buildOverseasShareUrl();
-        }
+        if (playUrlInput) playUrlInput.value = shareUrl;
+
+        const qrImg = document.getElementById('overseasQrImg');
+        if (qrImg) qrImg.src = buildQrImageUrl(shareUrl);
 
         const houses = data.getHouses();
 
-        // מילוי רשימת הבתים בסימולטור
         const simSelect = document.getElementById('simHouseSelect');
         if (simSelect) {
             const prev = simSelect.value;
@@ -1524,7 +2230,6 @@
             if (prev) simSelect.value = prev;
         }
 
-        // מילוי שדות מיפוי מספרי טלפון לכל 10 הבתים
         const mapList = document.getElementById('phoneMappingList');
         if (mapList) {
             mapList.innerHTML = houses.map((h) => {
@@ -1538,17 +2243,20 @@
                         <input id="phoneMapHouse_${h.id}" data-house-id="${h.id}" type="text" dir="ltr"
                                value="${phonesStr}"
                                placeholder="למשל: 0501234567, 0529876543"
-                               class="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-xs font-bold text-slate-100 focus:border-amber-400 focus:outline-none">
+                               class="w-full px-3 py-1.5 rounded-lg bg-black/75 border border-slate-600 text-xs font-bold text-slate-100 focus:border-amber-400 focus:outline-none">
                     </div>
                 `;
             }).join('');
         }
 
         updateOverseasUI();
+        updateLobbyHeaderAndModalUI();
         updateConnectionUI(state.wsConnected ? 'connected' : 'offline');
     }
 
     function openModal() {
+        pauseForModal();
+        requestLobbyRefresh();
         renderModalContents();
         const modal = document.getElementById('clickerModal');
         if (modal) {
@@ -1563,6 +2271,7 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         }
+        resumeAfterModal();
     }
 
     function saveAndConnect() {
@@ -1581,10 +2290,8 @@
         if (!data) return;
 
         const map = {};
-        const inputs = document.querySelectorAll('#phoneMappingList input[data-house-id]');
-        inputs.forEach((inp) => {
-            const houseId = inp.getAttribute('data-house-id');
-            map[houseId] = inp.value;
+        document.querySelectorAll('#phoneMappingList input[data-house-id]').forEach((inp) => {
+            map[inp.getAttribute('data-house-id')] = inp.value;
         });
 
         data.savePhoneMappings(map);
@@ -1630,6 +2337,7 @@
     function init() {
         if (state.isInitialized) return;
         state.isInitialized = true;
+        updateVideoControlsUI();
         connect();
     }
 
@@ -1638,14 +2346,19 @@
         connect,
         isConnected: () => state.wsConnected,
         getPhase: () => state.phase,
-        isPaused: () => state.paused,
+        isPaused: isTimerPaused,
         getVotes: getVotesArray,
         getOnlinePlayers: () => state.onlinePlayers.slice(),
+        getLobbyData: () => state.lobby,
         getLastRevealSummary: () => state.lastRevealSummary,
         getBuzzerWinner: () => state.buzzerWinner,
+        buildOverseasShareUrl,
+        buildQrImageUrl,
 
         setStudioMood,
         syncStateToServer,
+        requestLobbyRefresh,
+        quickMapUnmappedPhone,
         clearVoteBubbles,
         spawnVoteBubble,
         spawnOverseasCheerBubble,
@@ -1656,7 +2369,10 @@
         openAnswerWindow,
         closeAndReveal,
 
+        setGlobalFreeze,
         togglePause,
+        pauseForModal,
+        resumeAfterModal,
         rerunQuestion,
 
         startAutoAdvance,
@@ -1666,6 +2382,17 @@
         startBuzzerRound,
         stopRound,
         stopAllTimers,
+
+        // וידאו ושמע דו-כיווני מובנה מול חו"ל
+        toggleVideoPip,
+        closeVideoPip,
+        toggleVideoExpanded,
+        toggleSalonBroadcast,
+        toggleSalonCamera,
+        toggleSalonMic,
+        toggleSalonSpeaker,
+        toggleTalkWithOverseas,
+        updateVideoControlsUI,
 
         openModal,
         closeModal,

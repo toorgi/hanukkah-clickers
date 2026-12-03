@@ -1,14 +1,16 @@
 /**
  * ============================================================================
- * שרת הקליקרים, הסנכרון הבינלאומי והאתר של "המרוץ לאור" – משפחת תורג'מן
- * קובץ: server.js (מהדורה משודרגת v2 – שלב א׳)
+ * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאתר – "המרוץ לאור" (v3.0)
+ * קובץ: server.js (משפחת תורג'מן)
  *
  * כולל:
- * 1. הגשת אתר המשחק הראשי מתיקיית public/ ודף הקליקר לחו"ל בנתיב /play
- * 2. נקודת קצה לימות המשיח (/yemot) בעלות 0 יחידות (m-1006)
- * 3. סריקת קבצי מוזיקה ומנחה בענן (/api/audio-list) לבחירה ישירה מתוך המשחק
- * 4. מנוע WebSocket בזמן אמת עם Heartbeat (כל 20 שנ') למניעת ניתוקים
- * 5. סנכרון שאלות, שעון עצר, באזזר, תוצאות אישיות וד"שים מחו"ל (/play)
+ * 1. הגשת אתר המשחק הראשי מתיקיית public/ ודף הקליקר+וידאו לחו"ל בנתיב /play
+ * 2. נקודת קצה נקייה ושקטה לימות המשיח (/yemot) בעלות 0 יחידות, זיהוי maxK
+ *    דינמי לערבים ארוכים, באזזר פתוח לכל ספרה (0-9) ומעקב חי מי על הקו ללובי
+ * 3. מנגנון עצור/המשך תוכנית גלובלי (SHOW_PAUSED / PAUSE_ROUND) המקפיא הצבעות
+ *    ומקזז אוטומטית את זמן ההפסקה משעון השאלה ומשעון /play
+ * 4. מנוע WebRTC Signaling מובנה לשיחת וידאו ושמע דו-כיוונית חיה בין הסלון לחו"ל
+ * 5. סריקת קבצי מוזיקה ומנחה בענן (/api/audio-list), Heartbeat כל 20 שנ׳ וד״שים
  * ============================================================================
  */
 
@@ -50,20 +52,30 @@ const DEFAULT_HOUSES = [
     { id: 10, name: 'אבישג ושמעון', shortName: 'אבישג ושמעון', icon: '🏙️', color: '#e11d48', score: 0 }
 ];
 
-// קידומת טלפון וירטואלית זהה ל-clickers.js כדי ש-/play יעבוד מיד גם לפני שדרוג הלקוח
+// קידומת טלפון וירטואלית לסימולטור ולקליקרים מחו"ל (/play)
 const WEB_VIRTUAL_PHONE_PREFIX = '05999900';
 
 // ============================================================================
 // 2. מצב המשחק החי בזיכרון השרת
 // ============================================================================
+let clientIdSequence = 1;
+
 const gameState = {
     pin: process.env.FAMILY_PIN || '2026',
+    phoneNumber: process.env.GAME_PHONE || '077-532-9536',
+    phoneExt: process.env.GAME_EXT || '7',
+    meetFallbackUrl: process.env.MEET_FALLBACK_URL || '',
     houses: DEFAULT_HOUSES.map((h) => ({ ...h })),
-    phoneToHouseId: new Map(), // phone -> houseId (מסונכרן מהמקרן)
+    phoneToHouseId: new Map(), // normalizedPhone -> houseId
+
+    // הקפאת תוכנית גלובלית (כפתור ⏸️ עצור תוכנית / מקש P)
+    showPaused: false,
+    pausedAt: null,
+    pauseReason: '',
 
     // מצב המסך הפעיל למשתתפים בחו"ל (/play)
     screen: {
-        phase: 'idle', // idle | reading | answering | revealed | buzzer_waiting | buzzer_locked | paused | podium
+        phase: 'idle', // idle | reading | answering | revealed | buzzer_waiting | buzzer_locked | podium
         stageId: null,
         stageTitle: '',
         questionTag: '',
@@ -76,6 +88,7 @@ const gameState = {
         readDelaySec: 8,
         phaseStartedAt: null,
         paused: false,
+        pauseReason: '',
         reveal: null,
         buzzerWinner: null
     }
@@ -84,6 +97,8 @@ const gameState = {
 // מצב הסיבוב הפעיל לקליטת הצבעות (ימות המשיח + קליקר רשת /play)
 let currentRound = {
     active: false,
+    paused: false,
+    pausedAt: null,
     mode: 'quiz', // 'quiz' | 'buzzer'
     roundId: null,
     questionTitle: '',
@@ -93,14 +108,19 @@ let currentRound = {
     responsesByHouseId: new Map()  // houseId -> voteEntry
 };
 
-// מעקב רצף הקשות לשיחות ימות המשיח כדי להישאר על הקו ברצף ללא ניתוק
-const callCounters = new Map();
+// מעקב שיחות חיות בימות המשיח למניעת לולאות ולתצוגת הלובי ("מי כבר מחובר?")
+// callId -> { phone, lastHandledK, connectedAt, lastSeenAt }
+const activeYemotCalls = new Map();
+
+// מעקב סטטוס לפי מספר טלפון (עבור מסך הלובי החי)
+// normalizedPhone -> { phone, status: 'connected' | 'disconnected', lastSeenAt, disconnectedAt, callIds: Set }
+const phonePresenceMap = new Map();
 
 // הגבלת קצב לד"שים מחו"ל (למניעת הצפה בטעות)
 const lastCheerByClient = new WeakMap();
 
 // ============================================================================
-// 3. כלי עזר: ניקוי טלפון, שידור ממוקד, רשימת מחוברים וסריקת קבצי שמע
+// 3. כלי עזר: ניקוי טלפון, שידור ממוקד, לובי חי, WebRTC וסריקת קבצי שמע
 // ============================================================================
 function normalizePhone(raw) {
     if (!raw) return 'unknown';
@@ -131,6 +151,16 @@ function getHouseById(houseId) {
     return gameState.houses.find((h) => Number(h.id) === Number(houseId)) || null;
 }
 
+function findClientById(clientId) {
+    if (!clientId) return null;
+    for (const client of wss.clients) {
+        if (client.readyState === WebSocket.OPEN && client.clientId === clientId) {
+            return client;
+        }
+    }
+    return null;
+}
+
 function safeSend(ws, payload) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     try {
@@ -140,10 +170,10 @@ function safeSend(ws, payload) {
     }
 }
 
-function broadcastAll(payload) {
+function broadcastAll(payload, excludeWs = null) {
     const msg = JSON.stringify(payload);
     wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
+        if (client !== excludeWs && client.readyState === WebSocket.OPEN) {
             try {
                 client.send(msg);
             } catch (err) {
@@ -153,10 +183,10 @@ function broadcastAll(payload) {
     });
 }
 
-function broadcastToRole(role, payload) {
+function broadcastToRole(role, payload, excludeWs = null) {
     const msg = JSON.stringify(payload);
     wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN && client.role === role) {
+        if (client !== excludeWs && client.readyState === WebSocket.OPEN && client.role === role) {
             try {
                 client.send(msg);
             } catch (err) {
@@ -178,19 +208,51 @@ function getOnlinePlayersSummary() {
         if (client.readyState === WebSocket.OPEN && client.role === 'player' && client.houseId) {
             const house = getHouseById(client.houseId);
             players.push({
+                clientId: client.clientId,
                 houseId: client.houseId,
                 houseName: house ? house.name : `בית ${client.houseId}`,
+                houseShortName: house ? house.shortName : `בית ${client.houseId}`,
                 houseIcon: house ? house.icon : '✈️',
-                playerName: client.playerName || (house ? house.shortName : '')
+                playerName: client.playerName || (house ? house.shortName : ''),
+                rtcJoined: Boolean(client.rtcJoined),
+                videoActive: Boolean(client.videoActive),
+                micActive: Boolean(client.micActive)
             });
         }
     });
     return players;
 }
 
+function getActiveRtcPeers(targetRole) {
+    const peers = [];
+    wss.clients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN && client.rtcJoined && (!targetRole || client.role === targetRole)) {
+            const house = client.houseId ? getHouseById(client.houseId) : null;
+            peers.push({
+                peerId: client.clientId,
+                role: client.role,
+                houseId: client.houseId || null,
+                houseName: client.role === 'projector'
+                    ? 'אולפן הסלון 🕎'
+                    : (house ? house.name : `בית ${client.houseId || ''}`),
+                houseShortName: client.role === 'projector'
+                    ? 'אולפן הסלון'
+                    : (house ? house.shortName : ''),
+                houseIcon: client.role === 'projector' ? '🕎' : (house ? house.icon : '✈️'),
+                playerName: client.playerName || '',
+                videoActive: Boolean(client.videoActive),
+                micActive: Boolean(client.micActive)
+            });
+        }
+    });
+    return peers;
+}
+
 function getConnectionCounts() {
     let projectors = 0;
     let players = 0;
+    let activePhones = 0;
+
     wss.clients.forEach((client) => {
         if (client.readyState !== WebSocket.OPEN) return;
         if (client.role === 'player') {
@@ -199,21 +261,127 @@ function getConnectionCounts() {
             projectors += 1;
         }
     });
-    return { projectors, players };
+
+    phonePresenceMap.forEach((entry) => {
+        if (entry.status === 'connected') activePhones += 1;
+    });
+
+    return { projectors, players, activePhones };
+}
+
+/**
+ * בונה תמונת מצב מלאה למסך הלובי החי ("מי כבר מחובר?")
+ */
+function buildLobbySnapshot() {
+    const onlinePlayers = getOnlinePlayersSummary();
+    const unmappedCallers = [];
+
+    const housePhonesMap = new Map();
+    gameState.houses.forEach((h) => {
+        housePhonesMap.set(h.id, {
+            connectedPhones: [],
+            disconnectedPhones: []
+        });
+    });
+
+    phonePresenceMap.forEach((entry) => {
+        const houseId = resolveHouseIdFromPhone(entry.phone);
+        if (houseId && housePhonesMap.has(houseId)) {
+            const bucket = housePhonesMap.get(houseId);
+            if (entry.status === 'connected') {
+                bucket.connectedPhones.push(entry.phone);
+            } else {
+                bucket.disconnectedPhones.push(entry.phone);
+            }
+        } else if (entry.phone && entry.phone !== 'unknown') {
+            unmappedCallers.push({
+                phone: entry.phone,
+                status: entry.status,
+                lastSeenAt: entry.lastSeenAt
+            });
+        }
+    });
+
+    unmappedCallers.sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'connected' ? -1 : 1;
+        return (b.lastSeenAt || 0) - (a.lastSeenAt || 0);
+    });
+
+    let connectedHousesCount = 0;
+    const housesStatus = gameState.houses.map((h) => {
+        const phoneBucket = housePhonesMap.get(h.id) || { connectedPhones: [], disconnectedPhones: [] };
+        const webPlayers = onlinePlayers.filter((p) => Number(p.houseId) === Number(h.id));
+        const phoneConnected = phoneBucket.connectedPhones.length > 0;
+        const phoneDisconnected = !phoneConnected && phoneBucket.disconnectedPhones.length > 0;
+        const webConnected = webPlayers.length > 0;
+        const videoActive = webPlayers.some((p) => p.rtcJoined || p.videoActive);
+
+        let status = 'waiting';
+        if (phoneConnected || webConnected) {
+            status = 'connected';
+            connectedHousesCount += 1;
+        } else if (phoneDisconnected) {
+            status = 'disconnected';
+        }
+
+        return {
+            houseId: h.id,
+            name: h.name,
+            shortName: h.shortName,
+            icon: h.icon,
+            color: h.color,
+            status,
+            phoneConnected,
+            phoneDisconnected,
+            connectedPhones: phoneBucket.connectedPhones,
+            webConnected,
+            videoActive,
+            webPlayers
+        };
+    });
+
+    return {
+        serverTime: Date.now(),
+        phoneNumber: gameState.phoneNumber,
+        phoneExt: gameState.phoneExt,
+        pin: gameState.pin,
+        connectedCount: connectedHousesCount,
+        totalHouses: gameState.houses.length,
+        housesStatus,
+        unmappedCallers: unmappedCallers.slice(0, 15)
+    };
+}
+
+function broadcastLobbyUpdate() {
+    broadcastToRole('projector', {
+        type: 'LOBBY_UPDATED',
+        lobby: buildLobbySnapshot()
+    });
 }
 
 function buildPlayerSyncPayload(targetHouseId) {
     const myVote = targetHouseId ? currentRound.responsesByHouseId.get(Number(targetHouseId)) || null : null;
+    const salonRtcActive = getActiveRtcPeers('projector').length > 0;
+
     return {
         type: 'PLAYER_SYNC',
         serverTime: Date.now(),
         houses: gameState.houses,
-        screen: gameState.screen,
-        roundActive: currentRound.active,
+        screen: {
+            ...gameState.screen,
+            paused: Boolean(gameState.showPaused || gameState.screen.paused),
+            pauseReason: gameState.pauseReason || gameState.screen.pauseReason || ''
+        },
+        showPaused: Boolean(gameState.showPaused),
+        roundActive: Boolean(currentRound.active && !currentRound.paused && !gameState.showPaused),
         roundId: currentRound.roundId,
         roundMode: currentRound.mode,
         myVote: myVote ? { answer: myVote.answer, elapsedMs: myVote.elapsedMs } : null,
-        onlinePlayersCount: getOnlinePlayersSummary().length
+        onlinePlayersCount: getOnlinePlayersSummary().length,
+        phoneNumber: gameState.phoneNumber,
+        phoneExt: gameState.phoneExt,
+        meetFallbackUrl: gameState.meetFallbackUrl || '',
+        salonRtcActive
     };
 }
 
@@ -249,13 +417,71 @@ function listMp3Files(dirPath, publicPrefix) {
 }
 
 /**
- * קליטת הצבעה מאוחדת (בין אם הגיעה מטלפון כשר בימות המשיח ובין אם מאח בחו"ל ב-/play)
+ * הקפאה והפשרה גלובלית של התוכנית עם קיזוז זמן מדויק לשעון השאלה ול-/play
+ */
+function setShowPausedState(paused, reason = '') {
+    const nextPaused = Boolean(paused);
+    const now = Date.now();
+
+    if (nextPaused && !gameState.showPaused) {
+        gameState.showPaused = true;
+        gameState.pausedAt = now;
+        gameState.pauseReason = String(reason || '').trim();
+        gameState.screen.paused = true;
+        gameState.screen.pauseReason = gameState.pauseReason;
+
+        if (currentRound.active) {
+            currentRound.paused = true;
+            currentRound.pausedAt = now;
+        }
+    } else if (!nextPaused && gameState.showPaused) {
+        const pauseDeltaMs = Math.max(0, now - (gameState.pausedAt || now));
+        if (currentRound.startTime) {
+            currentRound.startTime += pauseDeltaMs;
+        }
+        if (gameState.screen.phaseStartedAt) {
+            gameState.screen.phaseStartedAt += pauseDeltaMs;
+        }
+
+        gameState.showPaused = false;
+        gameState.pausedAt = null;
+        gameState.pauseReason = '';
+        gameState.screen.paused = false;
+        gameState.screen.pauseReason = '';
+        currentRound.paused = false;
+        currentRound.pausedAt = null;
+    } else {
+        gameState.screen.paused = nextPaused;
+        if (reason !== undefined) {
+            gameState.pauseReason = String(reason || '').trim();
+            gameState.screen.pauseReason = gameState.pauseReason;
+        }
+    }
+
+    broadcastPlayerSync();
+}
+
+/**
+ * קליטת הצבעה מאוחדת (ימות המשיח + קליקר חו"ל /play + סימולטור)
+ * במצב באזזר (נר 3): מקבל כל ספרה 0-9!
+ * במצב שאלה רגילה: מקבל 1-4.
  */
 function registerIncomingVote({ phone, houseId, answer, source }) {
     const digit = String(answer || '').trim();
-    if (!['1', '2', '3', '4'].includes(digit)) {
+    const isBuzzer = currentRound.mode === 'buzzer';
+
+    if (isBuzzer) {
+        if (!/^[0-9]$/.test(digit)) {
+            return { accepted: false, reason: 'invalid_digit' };
+        }
+    } else if (!['1', '2', '3', '4'].includes(digit)) {
         return { accepted: false, reason: 'invalid_digit' };
     }
+
+    if (gameState.showPaused || currentRound.paused) {
+        return { accepted: false, reason: 'paused' };
+    }
+
     if (!currentRound.active) {
         return { accepted: false, reason: 'round_closed' };
     }
@@ -263,7 +489,7 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
     const cleanPhone = phone ? normalizePhone(phone) : makeVirtualPhoneForHouse(houseId);
     const resolvedHouseId = houseId ? Number(houseId) : resolveHouseIdFromPhone(cleanPhone);
 
-    // בדיקת הקשה כפולה: לפי מספר טלפון או לפי מזהה בית שכבר ננעל בסיבוב הזה
+    // בדיקת הקשה כפולה לפי טלפון או לפי בית שכבר ננעל בסיבוב הזה
     const isDuplicateByPhone = currentRound.responsesByPhone.has(cleanPhone);
     const isDuplicateByHouse = resolvedHouseId && currentRound.responsesByHouseId.has(resolvedHouseId);
 
@@ -285,7 +511,8 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
     const entry = {
         phone: cleanPhone,
         houseId: resolvedHouseId || null,
-        answer: digit,
+        answer: isBuzzer ? '1' : digit,
+        rawDigit: digit,
         elapsedMs,
         timestamp: now,
         source: source || 'phone'
@@ -299,7 +526,6 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
     const sorted = getSortedResponses();
     const myEntry = sorted.find((r) => r.phone === cleanPhone) || entry;
 
-    // שידור ההצבעה לכל מסכי המקרן
     broadcastToRole('projector', {
         type: 'VOTE_RECEIVED',
         roundId: currentRound.roundId,
@@ -307,8 +533,8 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
         allVotes: sorted
     });
 
-    // אם זה מצב באזזר (נר 3) — הראשון תופס ונועל מיד את הסיבוב
-    if (currentRound.mode === 'buzzer') {
+    // במצב באזזר (נר 3) — הראשון תופס ונועל מיד את הסיבוב
+    if (isBuzzer) {
         currentRound.active = false;
         const house = resolvedHouseId ? getHouseById(resolvedHouseId) : null;
         gameState.screen.phase = 'buzzer_locked';
@@ -324,21 +550,61 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
     return { accepted: true, entry: myEntry };
 }
 
+/**
+ * עדכון נוכחות טלפון מימות המשיח עבור מסך הלובי החי
+ */
+function markPhoneConnected(phone, callId) {
+    if (!phone || phone === 'unknown') return false;
+    const now = Date.now();
+    let rec = phonePresenceMap.get(phone);
+    let changed = false;
+
+    if (!rec) {
+        rec = {
+            phone,
+            status: 'connected',
+            lastSeenAt: now,
+            disconnectedAt: null,
+            callIds: new Set([callId])
+        };
+        phonePresenceMap.set(phone, rec);
+        changed = true;
+    } else {
+        if (rec.status !== 'connected') changed = true;
+        rec.status = 'connected';
+        rec.lastSeenAt = now;
+        rec.disconnectedAt = null;
+        rec.callIds.add(callId);
+    }
+
+    return changed;
+}
+
+function markPhoneCallEnded(phone, callId) {
+    if (!phone || phone === 'unknown') return false;
+    const rec = phonePresenceMap.get(phone);
+    if (!rec) return false;
+
+    rec.callIds.delete(callId);
+    if (rec.callIds.size === 0 && rec.status === 'connected') {
+        rec.status = 'disconnected';
+        rec.disconnectedAt = Date.now();
+        return true;
+    }
+    return false;
+}
+
 // ============================================================================
-// 4. נתיבי HTTP: דף הקליקר לחו"ל (/play), רשימת קבצי שמע בענן, ודף סטטוס
+// 4. נתיבי HTTP: /play לחו"ל, רשימת שמע בענן, סטטוס לובי ודף סטטוס
 // ============================================================================
 
-// דף הקליקר הבינלאומי בזמן אמת לאחים בחו"ל
 app.get('/play', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'play.html'));
 });
 
-// רשימת קבצי מוזיקת הרקע (BGM) וקטעי המנחה (Host) שנמצאים בענן
 app.get('/api/audio-list', (req, res) => {
     const bgmList = listMp3Files(AUDIO_BGM_DIR, '/audio/bgm');
     const hostList = listMp3Files(AUDIO_HOST_DIR, '/audio/host');
-
-    // בדיקה אם קיים גם השיר הראשי בתיקיית public/
     const rootSongs = listMp3Files(PUBLIC_DIR, '');
 
     res.json({
@@ -349,31 +615,40 @@ app.get('/api/audio-list', (req, res) => {
     });
 });
 
-// דף בדיקה מהירה שהשרת באוויר (/status)
+app.get('/api/lobby', (req, res) => {
+    res.json({
+        ok: true,
+        lobby: buildLobbySnapshot()
+    });
+});
+
 app.get('/status', (req, res) => {
     const counts = getConnectionCounts();
     const onlinePlayers = getOnlinePlayersSummary();
     const bgmCount = listMp3Files(AUDIO_BGM_DIR, '/audio/bgm').length;
     const hostCount = listMp3Files(AUDIO_HOST_DIR, '/audio/host').length;
+    const lobby = buildLobbySnapshot();
 
     res.send(`
         <html dir="rtl" lang="he">
-        <head><meta charset="utf-8"><title>סטטוס שרת - המרוץ לאור</title></head>
-        <body style="font-family: sans-serif; text-align: center; padding: 36px; background: #0b132b; color: #fef08a; line-height: 1.8;">
-            <h1>🕎 שרת "המרוץ לאור" (מהדורה משודרגת v2) פעיל בענן!</h1>
-            <div style="max-width: 560px; margin: 20px auto; padding: 20px; border-radius: 16px; background: #172554; border: 1px solid #fbbf24; color: #f8fafc;">
-                <p style="font-size: 18px; margin: 6px 0;">
+        <head><meta charset="utf-8"><title>סטטוס שרת v3.0 - המרוץ לאור</title></head>
+        <body style="font-family: sans-serif; text-align: center; padding: 36px; background: #030611; color: #fef08a; line-height: 1.8;">
+            <h1>🕎 שרת "המרוץ לאור" (מהדורת אולפן v3.0) פעיל בענן!</h1>
+            <div style="max-width: 620px; margin: 20px auto; padding: 22px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
+                <p style="font-size: 17px; margin: 6px 0;">
+                    ☎️ מספר המשחק (ימות המשיח): <strong>${gameState.phoneNumber} (שלוחה ${gameState.phoneExt})</strong><br>
+                    🏠 בתים מחוברים בלובי כעת: <strong>${lobby.connectedCount} / ${lobby.totalHouses}</strong> (טלפונים על הקו: ${counts.activePhones})<br>
                     🖥️ מסכי מקרן מחוברים: <strong>${counts.projectors}</strong><br>
                     ✈️ אחים מחו״ל מחוברים ב-/play: <strong>${counts.players}</strong>
                     ${onlinePlayers.length ? `(${onlinePlayers.map((p) => p.houseName).join(', ')})` : ''}<br>
-                    📞 סטטוס סיבוב: <strong>${currentRound.active ? 'פתוח להצבעה ✅' : 'ממתין לשאלה הבאה ⏳'}</strong><br>
+                    📞 סטטוס סיבוב: <strong>${gameState.showPaused ? 'מושהה ⏸️' : currentRound.active ? 'פתוח להצבעה ✅' : 'ממתין לשאלה הבאה ⏳'}</strong><br>
                     🎙️ קבצי מנחה בענן: <strong>${hostCount}</strong> • 🎵 שירי רקע בענן: <strong>${bgmCount}</strong><br>
-                    🔑 קוד כניסה למשחק מחו״ל (PIN): <strong>${gameState.pin}</strong>
+                    🔑 קוד כניסה לחו״ל (PIN): <strong>${gameState.pin}</strong>
                 </p>
             </div>
             <p style="color: #cbd5e1; font-size: 15px;">
                 <a href="/" style="color:#fde047; font-weight:bold;">📺 למסך המקרן הראשי</a> &nbsp;•&nbsp;
-                <a href="/play" style="color:#34d399; font-weight:bold;">✈️ למסך הקליקר לחו״ל (/play)</a> &nbsp;•&nbsp;
+                <a href="/play" style="color:#34d399; font-weight:bold;">✈️ למסך הקליקר והווידאו לחו״ל (/play)</a> &nbsp;•&nbsp;
                 API לימות המשיח: <code>/yemot</code>
             </p>
         </body>
@@ -382,53 +657,101 @@ app.get('/status', (req, res) => {
 });
 
 // ============================================================================
-// 5. נקודת הקצה של ימות המשיח (type=api) – בעלות 0 יחידות!
+// 5. נקודת הקצה של ימות המשיח (type=api) – קו נקי, שקט, maxK דינמי ו-0 יחידות!
 // ============================================================================
 app.all('/yemot', (req, res) => {
     try {
         const params = { ...req.query, ...req.body };
-        const callId = params.ApiCallId || `call_${Date.now()}`;
+        const callId = String(params.ApiCallId || `call_${Date.now()}`);
         const phone = normalizePhone(params.ApiPhone);
+        const now = Date.now();
 
-        const currentStep = callCounters.get(callId) || 1;
-        const expectedKey = `k${currentStep}`;
-        const pressedDigit = params[expectedKey];
+        // טיפול בניתוק שיחה מימות המשיח (hangup=yes)
+        if (String(params.hangup || '').toLowerCase() === 'yes') {
+            const existing = activeYemotCalls.get(callId);
+            const targetPhone = (existing && existing.phone) || phone;
+            activeYemotCalls.delete(callId);
+            if (markPhoneCallEnded(targetPhone, callId)) {
+                broadcastLobbyUpdate();
+            }
+            res.type('text/plain; charset=utf-8');
+            return res.send('ok');
+        }
 
-        if (pressedDigit) {
-            const nextStep = currentStep + 1;
-            callCounters.set(callId, nextStep);
+        // זיהוי דינמי של המפתח הגבוה ביותר שהגיע מהשיחה (k1, k2, ... kN)
+        // מונע לולאות גם בשיחה רציפה של שעה+ או לאחר אתחול שרת!
+        let maxPresentK = 0;
+        for (const key of Object.keys(params)) {
+            const match = /^k(\d+)$/.exec(key);
+            if (match) {
+                const num = parseInt(match[1], 10);
+                if (num > maxPresentK) maxPresentK = num;
+            }
+        }
 
-            if (['1', '2', '3', '4'].includes(String(pressedDigit))) {
+        let callInfo = activeYemotCalls.get(callId);
+        if (!callInfo) {
+            callInfo = {
+                phone,
+                lastHandledK: Math.max(0, maxPresentK - 1),
+                connectedAt: now,
+                lastSeenAt: now
+            };
+            activeYemotCalls.set(callId, callInfo);
+        } else {
+            callInfo.lastSeenAt = now;
+            if (phone !== 'unknown') callInfo.phone = phone;
+        }
+
+        // עדכון נוכחות הטלפון במסך הלובי החי (נדלק ירוק ברגע החיוג לשלוחה 7!)
+        const presenceChanged = markPhoneConnected(callInfo.phone, callId);
+        if (presenceChanged) {
+            broadcastLobbyUpdate();
+        }
+
+        // בדיקה האם התקבלה הקשה חדשה מעבר למה שכבר טופל בשיחה הזו
+        if (maxPresentK > callInfo.lastHandledK) {
+            const rawVal = String(params[`k${maxPresentK}`] || '').trim();
+            callInfo.lastHandledK = maxPresentK;
+            const nextK = maxPresentK + 1;
+
+            // "none" מגיע רק מרענון שקט אחרי 45 שניות של המתנה (שומר על הקו ער!)
+            if (rawVal && rawVal.toLowerCase() !== 'none') {
                 registerIncomingVote({
-                    phone,
+                    phone: callInfo.phone,
                     houseId: null,
-                    answer: String(pressedDigit),
+                    answer: rawVal,
                     source: 'yemot'
                 });
             }
 
-            // צליל ביפ מובנה של ימות המשיח (0 יחידות) והישארות על הקו להקשה הבאה
             res.type('text/plain; charset=utf-8');
-            return res.send(`read=m-1006=k${nextStep},no,1,1,15,No`);
+            return res.send(`read=m-1006=k${nextK},no,1,1,45,No,,,,,1,Ok,none`);
         }
 
+        // כניסה ראשונית לשלוחה 7 – המתנה שקטה ל-k1 (או לשלב הבא)
+        const nextExpectedK = Math.max(1, callInfo.lastHandledK + 1);
         res.type('text/plain; charset=utf-8');
-        return res.send(`read=m-1006=${expectedKey},no,1,1,15,No`);
+        return res.send(`read=m-1006=k${nextExpectedK},no,1,1,45,No,,,,,1,Ok,none`);
     } catch (err) {
         console.error('Yemot endpoint error:', err);
         res.type('text/plain; charset=utf-8');
-        return res.send('read=m-1006=k1,no,1,1,15,No');
+        return res.send('read=m-1006=k1,no,1,1,45,No,,,,,1,Ok,none');
     }
 });
 
 // ============================================================================
-// 6. חיבור WebSocket בזמן אמת (מקרן ראשי + אחים מחו"ל ב-/play) + Heartbeat
+// 6. חיבור WebSocket בזמן אמת (מקרן ראשי + אחים מחו"ל ב-/play + WebRTC)
 // ============================================================================
 wss.on('connection', (ws) => {
+    ws.clientId = `c_${clientIdSequence++}_${Math.random().toString(36).slice(2, 6)}`;
     ws.isAlive = true;
-    ws.role = 'projector'; // ברירת מחדל לתאימות מלאה לאחור עם המקרן
+    ws.role = 'projector'; // ברירת מחדל לתאימות מלאה עם המקרן
     ws.houseId = null;
     ws.playerName = '';
+    ws.rtcJoined = false;
+    ws.videoActive = false;
+    ws.micActive = false;
 
     ws.on('pong', () => {
         ws.isAlive = true;
@@ -437,11 +760,18 @@ wss.on('connection', (ws) => {
     // שליחת סטטוס ראשוני בעת התחברות
     safeSend(ws, {
         type: 'SYNC_STATE',
+        clientId: ws.clientId,
+        serverTime: Date.now(),
         active: currentRound.active,
+        showPaused: gameState.showPaused,
         roundId: currentRound.roundId,
         allVotes: getSortedResponses(),
         onlinePlayers: getOnlinePlayersSummary(),
+        lobby: buildLobbySnapshot(),
         pin: gameState.pin,
+        phoneNumber: gameState.phoneNumber,
+        phoneExt: gameState.phoneExt,
+        meetFallbackUrl: gameState.meetFallbackUrl,
         houses: gameState.houses
     });
 
@@ -451,9 +781,13 @@ wss.on('connection', (ws) => {
             const data = JSON.parse(rawMsg);
             if (!data || !data.type) return;
 
-            // --- אות דופק מהדפדפן (שומר על חיבור חי באפס קטיעות) ---
+            // --- אות דופק מהדפדפן + החזרת זמן שרת מדויק לחישוב clockOffset ---
             if (data.type === 'PING') {
-                safeSend(ws, { type: 'PONG', serverTime: Date.now() });
+                safeSend(ws, {
+                    type: 'PONG',
+                    clientSentAt: data.clientSentAt || null,
+                    serverTime: Date.now()
+                });
                 return;
             }
 
@@ -466,15 +800,48 @@ wss.on('connection', (ws) => {
                     type: 'PLAYERS_UPDATED',
                     onlinePlayers: getOnlinePlayersSummary()
                 });
+                safeSend(ws, {
+                    type: 'LOBBY_UPDATED',
+                    lobby: buildLobbySnapshot()
+                });
                 return;
             }
 
-            // סנכרון בתים, ניקוד, מיפוי טלפונים וקוד PIN מהמקרן
+            if (data.type === 'REQUEST_LOBBY') {
+                safeSend(ws, {
+                    type: 'LOBBY_UPDATED',
+                    lobby: buildLobbySnapshot()
+                });
+                return;
+            }
+
+            // שיוך מהיר של מספר טלפון חדש מהלובי לבית
+            if (data.type === 'MAP_PHONE_QUICK') {
+                const clean = normalizePhone(data.phone);
+                const hId = Number(data.houseId);
+                if (clean !== 'unknown' && hId >= 1 && hId <= 10) {
+                    gameState.phoneToHouseId.set(clean, hId);
+                    broadcastLobbyUpdate();
+                }
+                return;
+            }
+
+            // סנכרון בתים, ניקוד, מיפוי טלפונים, מספר טלפון וקוד PIN מהמקרן
             if (data.type === 'SYNC_GAME_STATE') {
                 ws.role = 'projector';
                 if (typeof data.pin === 'string' && data.pin.trim().length >= 2) {
                     gameState.pin = data.pin.trim();
                 }
+                if (typeof data.phoneNumber === 'string' && data.phoneNumber.trim()) {
+                    gameState.phoneNumber = data.phoneNumber.trim();
+                }
+                if (data.phoneExt !== undefined && String(data.phoneExt).trim()) {
+                    gameState.phoneExt = String(data.phoneExt).trim();
+                }
+                if (typeof data.meetFallbackUrl === 'string') {
+                    gameState.meetFallbackUrl = data.meetFallbackUrl.trim();
+                }
+
                 if (Array.isArray(data.houses) && data.houses.length > 0) {
                     gameState.houses = data.houses.map((h) => ({
                         id: Number(h.id),
@@ -485,7 +852,6 @@ wss.on('connection', (ws) => {
                         score: Number(h.score || 0)
                     }));
 
-                    // עדכון מפת טלפונים לזיהוי הקשה כפולה גם דרך ימות המשיח
                     gameState.phoneToHouseId.clear();
                     data.houses.forEach((h) => {
                         if (Array.isArray(h.phones)) {
@@ -498,10 +864,13 @@ wss.on('connection', (ws) => {
                         }
                     });
                 }
+
                 if (data.screen && typeof data.screen === 'object') {
                     gameState.screen = { ...gameState.screen, ...data.screen };
                 }
+
                 broadcastPlayerSync();
+                broadcastLobbyUpdate();
                 return;
             }
 
@@ -509,6 +878,8 @@ wss.on('connection', (ws) => {
             if (data.type === 'START_READING') {
                 ws.role = 'projector';
                 currentRound.active = false;
+                currentRound.paused = false;
+                currentRound.pausedAt = null;
                 currentRound.responsesByPhone.clear();
                 currentRound.responsesByHouseId.clear();
                 currentRound.roundId = data.roundId || `read_${Date.now()}`;
@@ -526,7 +897,8 @@ wss.on('connection', (ws) => {
                     durationSec: Number(data.durationSec || 10),
                     readDelaySec: Number(data.readDelaySec || 8),
                     phaseStartedAt: Date.now(),
-                    paused: false,
+                    paused: Boolean(gameState.showPaused),
+                    pauseReason: gameState.pauseReason || '',
                     reveal: null,
                     buzzerWinner: null
                 };
@@ -540,6 +912,8 @@ wss.on('connection', (ws) => {
                 const mode = data.mode === 'buzzer' ? 'buzzer' : 'quiz';
                 currentRound = {
                     active: true,
+                    paused: Boolean(gameState.showPaused),
+                    pausedAt: gameState.showPaused ? Date.now() : null,
                     mode,
                     roundId: data.roundId || `r_${Date.now()}`,
                     questionTitle: data.questionTitle || '',
@@ -561,7 +935,8 @@ wss.on('connection', (ws) => {
                     isPoll: data.isPoll !== undefined ? Boolean(data.isPoll) : gameState.screen.isPoll,
                     durationSec: Number(data.durationSec || gameState.screen.durationSec || 10),
                     phaseStartedAt: currentRound.startTime,
-                    paused: false,
+                    paused: Boolean(gameState.showPaused),
+                    pauseReason: gameState.pauseReason || '',
                     reveal: null,
                     buzzerWinner: null
                 };
@@ -575,22 +950,28 @@ wss.on('connection', (ws) => {
                 return;
             }
 
-            // השהייה / המשך שעון (פאנל קיצורי במאי)
-            if (data.type === 'PAUSE_ROUND') {
-                gameState.screen.paused = Boolean(data.paused);
-                broadcastPlayerSync();
+            // עצור / המשך תוכנית גלובלי או השהיית שעון
+            if (data.type === 'SHOW_PAUSED' || data.type === 'PAUSE_ROUND') {
+                setShowPausedState(Boolean(data.paused), data.reason);
                 return;
             }
 
-            // עצירת סיבוב (אופציונלי עם נתוני חשיפה)
+            // עצירת סיבוב
             if (data.type === 'STOP_ROUND') {
                 currentRound.active = false;
+                currentRound.paused = false;
+                currentRound.pausedAt = null;
+
                 if (data.reveal) {
                     gameState.screen.phase = 'revealed';
                     gameState.screen.reveal = data.reveal;
                 } else if (data.nextPhase) {
                     gameState.screen.phase = data.nextPhase;
-                } else if (gameState.screen.phase === 'answering' || gameState.screen.phase === 'reading' || gameState.screen.phase === 'buzzer_waiting') {
+                } else if (
+                    gameState.screen.phase === 'answering' ||
+                    gameState.screen.phase === 'reading' ||
+                    gameState.screen.phase === 'buzzer_waiting'
+                ) {
                     gameState.screen.phase = 'idle';
                 }
 
@@ -603,9 +984,10 @@ wss.on('connection', (ws) => {
                 return;
             }
 
-            // שידור תוצאות חשיפה מפורטות לאחים בחו"ל (מי צדק, מהירות וניקוד מעודכן)
+            // שידור תוצאות חשיפה מפורטות לאחים בחו"ל
             if (data.type === 'REVEAL_RESULT') {
                 currentRound.active = false;
+                currentRound.paused = false;
                 if (Array.isArray(data.houses)) {
                     gameState.houses = data.houses.map((h) => ({
                         id: Number(h.id),
@@ -634,7 +1016,7 @@ wss.on('connection', (ws) => {
             }
 
             // =================================================================
-            // הודעות מאחים מחו"ל בדף הקליקר הבינלאומי (/play)
+            // הודעות מאחים מחו"ל בדף הקליקר והווידאו הבינלאומי (/play)
             // =================================================================
             if (data.type === 'JOIN_PLAYER') {
                 const requestedPin = String(data.pin || '').trim();
@@ -656,14 +1038,15 @@ wss.on('connection', (ws) => {
 
                 safeSend(ws, {
                     type: 'JOIN_OK',
+                    clientId: ws.clientId,
                     house,
                     sync: buildPlayerSyncPayload(house.id)
                 });
 
-                // עדכון מסך המקרן שאח מחו"ל התחבר!
                 broadcastToRole('projector', {
                     type: 'PLAYERS_UPDATED',
                     joined: {
+                        clientId: ws.clientId,
                         houseId: house.id,
                         houseName: house.name,
                         houseIcon: house.icon,
@@ -671,6 +1054,7 @@ wss.on('connection', (ws) => {
                     },
                     onlinePlayers: getOnlinePlayersSummary()
                 });
+                broadcastLobbyUpdate();
                 return;
             }
 
@@ -733,6 +1117,169 @@ wss.on('connection', (ws) => {
                 });
 
                 safeSend(ws, { type: 'CHEER_SENT', emoji, message: text });
+                return;
+            }
+
+            // =================================================================
+            // מנוע WebRTC Signaling דו-כיווני (וידאו ושמע חי בין המקרן ל-/play)
+            // חוזה נקי ללא התנגשויות (Glare-Free): המקרן תמיד יוזם RTC_OFFER!
+            // =================================================================
+            if (data.type === 'RTC_JOIN') {
+                ws.rtcJoined = true;
+                ws.videoActive = Boolean(data.videoActive);
+                ws.micActive = Boolean(data.micActive);
+
+                const house = ws.houseId ? getHouseById(ws.houseId) : null;
+                const peerInfo = {
+                    peerId: ws.clientId,
+                    role: ws.role,
+                    houseId: ws.houseId || null,
+                    houseName: ws.role === 'projector'
+                        ? 'אולפן הסלון 🕎'
+                        : (house ? house.name : `בית ${ws.houseId || ''}`),
+                    houseShortName: ws.role === 'projector'
+                        ? 'אולפן הסלון'
+                        : (house ? house.shortName : ''),
+                    houseIcon: ws.role === 'projector' ? '🕎' : (house ? house.icon : '✈️'),
+                    playerName: ws.playerName || '',
+                    videoActive: ws.videoActive,
+                    micActive: ws.micActive
+                };
+
+                // שולחים למצטרף את רשימת הצד הנגדי שכבר בחדר הווידאו
+                const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
+                safeSend(ws, {
+                    type: 'RTC_PEERS_LIST',
+                    peers: getActiveRtcPeers(oppositeRole)
+                });
+
+                // מעדכנים את הצד הנגדי על הצטרפות המשתתף החדש
+                broadcastToRole(oppositeRole, {
+                    type: 'RTC_PEER_JOINED',
+                    peer: peerInfo
+                }, ws);
+
+                if (ws.role === 'projector') {
+                    broadcastPlayerSync();
+                } else {
+                    broadcastToRole('projector', {
+                        type: 'PLAYERS_UPDATED',
+                        onlinePlayers: getOnlinePlayersSummary()
+                    });
+                    broadcastLobbyUpdate();
+                }
+                return;
+            }
+
+            if (data.type === 'RTC_LEAVE') {
+                if (ws.rtcJoined) {
+                    ws.rtcJoined = false;
+                    ws.videoActive = false;
+                    ws.micActive = false;
+                    const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
+                    broadcastToRole(oppositeRole, {
+                        type: 'RTC_PEER_LEFT',
+                        peerId: ws.clientId,
+                        houseId: ws.houseId || null
+                    }, ws);
+
+                    if (ws.role === 'projector') {
+                        broadcastPlayerSync();
+                    } else {
+                        broadcastToRole('projector', {
+                            type: 'PLAYERS_UPDATED',
+                            onlinePlayers: getOnlinePlayersSummary()
+                        });
+                        broadcastLobbyUpdate();
+                    }
+                }
+                return;
+            }
+
+            if (data.type === 'RTC_MEDIA_STATE') {
+                ws.videoActive = Boolean(data.videoActive);
+                ws.micActive = Boolean(data.micActive);
+                const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
+                broadcastToRole(oppositeRole, {
+                    type: 'RTC_PEER_STATE',
+                    peerId: ws.clientId,
+                    houseId: ws.houseId || null,
+                    videoActive: ws.videoActive,
+                    micActive: ws.micActive
+                }, ws);
+                if (ws.role === 'player') {
+                    broadcastLobbyUpdate();
+                }
+                return;
+            }
+
+            if (data.type === 'RTC_REQUEST_OFFER') {
+                // מאפשר לשחקן מחו"ל שהפעיל מצלמה/מיקרופון לבקש חיבור מחדש נקי מהמקרן
+                const house = ws.houseId ? getHouseById(ws.houseId) : null;
+                broadcastToRole('projector', {
+                    type: 'RTC_REQUEST_OFFER',
+                    peer: {
+                        peerId: ws.clientId,
+                        role: ws.role,
+                        houseId: ws.houseId || null,
+                        houseName: house ? house.name : `בית ${ws.houseId || ''}`,
+                        houseShortName: house ? house.shortName : '',
+                        houseIcon: house ? house.icon : '✈️',
+                        playerName: ws.playerName || '',
+                        videoActive: ws.videoActive,
+                        micActive: ws.micActive
+                    }
+                });
+                return;
+            }
+
+            if (data.type === 'RTC_OFFER' && data.targetId && data.sdp) {
+                const target = findClientById(data.targetId);
+                if (target) {
+                    safeSend(target, {
+                        type: 'RTC_OFFER',
+                        fromId: ws.clientId,
+                        fromRole: ws.role,
+                        houseId: ws.houseId || null,
+                        sdp: data.sdp
+                    });
+                }
+                return;
+            }
+
+            if (data.type === 'RTC_ANSWER' && data.targetId && data.sdp) {
+                const target = findClientById(data.targetId);
+                if (target) {
+                    safeSend(target, {
+                        type: 'RTC_ANSWER',
+                        fromId: ws.clientId,
+                        fromRole: ws.role,
+                        houseId: ws.houseId || null,
+                        sdp: data.sdp
+                    });
+                }
+                return;
+            }
+
+            if (data.type === 'RTC_ICE' && data.targetId && data.candidate) {
+                const target = findClientById(data.targetId);
+                if (target) {
+                    safeSend(target, {
+                        type: 'RTC_ICE',
+                        fromId: ws.clientId,
+                        candidate: data.candidate
+                    });
+                }
+                return;
+            }
+
+            if (data.type === 'RTC_TALK_MODE') {
+                // הודעה מהמקרן כשהמשפחה לוחצת "🎤 דבר עם חו״ל" (מגדילה מסך ומדברת איתם)
+                broadcastToRole('player', {
+                    type: 'RTC_TALK_MODE',
+                    active: Boolean(data.active),
+                    message: data.message || (data.active ? '🎤 הסלון מדבר איתכם עכשיו בשידור חי!' : '')
+                });
             }
         } catch (err) {
             console.error('WebSocket message error:', err.message);
@@ -740,17 +1287,30 @@ wss.on('connection', (ws) => {
     });
 
     ws.on('close', () => {
+        if (ws.rtcJoined) {
+            const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
+            broadcastToRole(oppositeRole, {
+                type: 'RTC_PEER_LEFT',
+                peerId: ws.clientId,
+                houseId: ws.houseId || null
+            }, ws);
+            if (ws.role === 'projector') {
+                broadcastPlayerSync();
+            }
+        }
+
         if (ws.role === 'player') {
             broadcastToRole('projector', {
                 type: 'PLAYERS_UPDATED',
                 onlinePlayers: getOnlinePlayersSummary()
             });
+            broadcastLobbyUpdate();
         }
     });
 });
 
 // ============================================================================
-// 7. מנגנון Heartbeat כל 20 שניות למניעת ניתוקים שקטים + ניקוי זיכרון
+// 7. Heartbeat כל 20 שנ׳ + ניקוי שיחות ימות המשיח שהתנתקו בשקט (עבור הלובי)
 // ============================================================================
 const heartbeatInterval = setInterval(() => {
     wss.clients.forEach((ws) => {
@@ -767,18 +1327,31 @@ const heartbeatInterval = setInterval(() => {
     });
 }, 20000);
 
+// ימות המשיח מרענן כל 45 שניות; אם שיחה לא שלחה אות מעל 115 שניות – מסמנים שהתנתקה!
+const yemotPresenceCleanupInterval = setInterval(() => {
+    const now = Date.now();
+    let changed = false;
+
+    activeYemotCalls.forEach((info, callId) => {
+        if (now - info.lastSeenAt > 115000) {
+            activeYemotCalls.delete(callId);
+            if (markPhoneCallEnded(info.phone, callId)) {
+                changed = true;
+            }
+        }
+    });
+
+    if (changed) {
+        broadcastLobbyUpdate();
+    }
+}, 30000);
+
 wss.on('close', () => {
     clearInterval(heartbeatInterval);
+    clearInterval(yemotPresenceCleanupInterval);
 });
-
-// ניקוי מוני שיחות ישנים של ימות המשיח אחת לשעה
-setInterval(() => {
-    if (callCounters.size > 500) {
-        callCounters.clear();
-    }
-}, 60 * 60 * 1000);
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-    console.log(`Hanukkah Clicker Server v2 listening on port ${PORT}`);
+    console.log(`Hanukkah Studio Server v3.0 listening on port ${PORT}`);
 });

@@ -1,18 +1,17 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ה׳)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 4)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
    כולל:
-   1. חנוכייה מלכותית 3D עם אפקט עומק Parallax וגיצים עולים
-   2. במת שאלות v2: מד נעילות חי של 10 הבתים, באנר סבבים בנר 4,
-      כניסת שאלה Zoom-In, הנפשת 4 תשובות אחת-אחת, הדגשת חשיפה בולטת
-      ופאנל קיצורי במאי (⏸️ השהה/המשך + 🔁 הרץ שאלה מחדש)
-   3. מסך זוכים ענק ומשודרג עם תיבת תשובה נכונה מודגשת וסך נקודות מעודכן
-   4. נר 3 (באזזר אוטומטי + ציוני אבא עם מנחה אנושי)
-   5. נר 7 (גלגל בהפרדה + קלף משימה מתהפך ב-3D + טיימר משימה מובנה)
-   6. מצעד המהפכים המונפש בסוף כל נר (כל 10 הבתים + זינוקים + שיאן מהירות)
-   7. פודיום מנצחים מדורג 3 -> 2 -> 1 עם תיפוף מתח ומנחה אנושי
+   1. מסך הלובי החי הייעודי ("מי כבר מחובר?"): 10 כרטיסי בתים בזמן אמת
+      (טלפון כשר 077-532-9536 שלוחה 7 + אחים בחו"ל /play + וידאו), QR ושיוך מהיר
+   2. פס שלישיית המובילים בטורניר (🥇🥈🥉) בראש במת השאלות ובמסך הזוכים הענק
+   3. הצגת מספר הטלפון ושלוחה 7 בכל המסכים (לובי, חנוכייה, שאלות ובאזזר)
+   4. חנוכייה מלכותית 3D עם Parallax וגיצים עולים
+   5. נר 3 (נעילת מתן ציון כפול + איפוס אוטומטי לטיימר ב-0 + הקפאה גלובלית)
+   6. נר 7 (שיוך אוטומטי מדויק של שמות גלגל הגברים והנשים לבית הנכון + קלף 3D)
+   7. נר 8 + מצעד המהפכים המונפש + פודיום מדורג משורשר onEnd ללא שום קטיעות!
    ============================================================================ */
 
 (function () {
@@ -24,17 +23,19 @@
     // 1. מצב פנימי של התצוגות הפעילות
     // =========================================================================
     const viewState = {
-        // מאזין Parallax במסך החנוכייה
         parallaxCleanup: null,
 
-        // מצב במת שאלות פעילה
+        // במת שאלות פעילה
         quizLastItem: false,
         quizHouseIds: [],
+        preRevealLeaderId: null,
+        leaderChangedOnLastReveal: false,
 
         // מצב באזזר (נר 3)
         buzzerStage: null,
         buzzerItemIndex: 0,
         buzzerSelectedHouseId: null,
+        buzzerGraded: false,
         buzzerTimerRemaining: 0,
         buzzerTimerInterval: null,
         buzzerAutoOpenTimer: null,
@@ -54,9 +55,11 @@
 
         // מצב נר 8 (הבחירה של נועה)
         noaBonusGiven: false,
+        noaChosenId: null,
 
-        // טיימרים לטקס הפודיום המדורג (3 -> 2 -> 1)
+        // מצב טקס הפודיום המדורג (משורשר onEnd עם token למניעת חפיפות)
         podiumTimers: [],
+        podiumCeremonyToken: 0,
         podiumFullyRevealed: false
     };
 
@@ -88,12 +91,30 @@
             .replace(/'/g, '&#39;');
     }
 
+    function isGloballyFrozen() {
+        const app = getApp();
+        if (app && typeof app.isFrozen === 'function' && app.isFrozen()) return true;
+        const clickers = getClickers();
+        return Boolean(clickers && typeof clickers.isPaused === 'function' && clickers.isPaused());
+    }
+
     function setHeaderBadge(text) {
         const el = document.getElementById('headerStageBadge');
         if (el) el.textContent = text;
     }
 
+    function getPhoneDisplayParts() {
+        const data = getData();
+        const s = data ? data.getSettings() : {};
+        return {
+            phone: escapeHtml(s.phoneNumber || '077-532-9536'),
+            ext: escapeHtml(s.phoneExt || '7'),
+            pin: escapeHtml(s.familyPin || '2026')
+        };
+    }
+
     function clearPodiumTimers() {
+        viewState.podiumCeremonyToken += 1;
         viewState.podiumTimers.forEach((id) => clearTimeout(id));
         viewState.podiumTimers = [];
     }
@@ -105,9 +126,6 @@
         }
     }
 
-    /**
-     * ניקוי כל הטיימרים, המאזינים והאנימציות במעבר בין מסכים
-     */
     function cleanup() {
         if (typeof viewState.parallaxCleanup === 'function') {
             viewState.parallaxCleanup();
@@ -132,7 +150,282 @@
     }
 
     // =========================================================================
-    // 3. מסך הבית: החנוכייה המלכותית התלת-ממדית עם Parallax (רעיון 4)
+    // 3. רכיב משותף: פס שלישיית המובילים בטורניר (🥇🥈🥉)
+    // =========================================================================
+    function buildTop3StripHtml(highlightUpset = false) {
+        const data = getData();
+        if (!data) return '';
+
+        const top3 = data.getTop3Houses();
+        const hasAnyScore = top3.some((h) => Number(h.score || 0) > 0);
+        const gap = top3.length >= 2 ? Math.max(0, Number(top3[0].score || 0) - Number(top3[1].score || 0)) : 0;
+        const medals = ['🥇', '🥈', '🥉'];
+
+        if (!hasAnyScore) {
+            return `
+                <div class="top3-tournament-strip">
+                    <span class="text-xs font-black text-amber-300">🏆 צמרת הטורניר:</span>
+                    <span class="text-xs font-bold text-slate-300">הלוח עדיין פתוח לגמרי – מי יכבוש ראשון את הפסגה? 🚀</span>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="top3-tournament-strip ${highlightUpset ? 'border-yellow-300 shadow-[0_0_22px_rgba(251,191,36,0.35)]' : ''}">
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-xs font-black text-amber-300">🏆 שלישיית הצמרת:</span>
+                    ${highlightUpset ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black animate-pulse">🔥 מהפך!</span>' : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 justify-end">
+                    ${top3.map((h, i) => `
+                        <span class="top3-pill top3-pill-${i + 1}">
+                            <span>${medals[i]}</span>
+                            <span>${h.icon}</span>
+                            <span>${escapeHtml(h.shortName)}</span>
+                            <span class="text-yellow-300 font-display">${h.score} נק׳</span>
+                            ${i === 0 && gap > 0 ? `<span class="text-[10px] text-emerald-300">(+${gap})</span>` : ''}
+                        </span>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function updateTop3Bars(highlightUpset = false) {
+        const markup = buildTop3StripHtml(highlightUpset);
+        const quizTop3 = document.getElementById('quizTop3TournamentBar');
+        if (quizTop3) quizTop3.innerHTML = markup;
+
+        const giantTop3 = document.getElementById('giantTop3TournamentBar');
+        if (giantTop3) giantTop3.innerHTML = markup;
+    }
+
+    // =========================================================================
+    // 4. מסך הלובי החי הייעודי: "מי כבר מחובר?" (L)
+    // =========================================================================
+    function buildLobbyHouseCardsHtml(lobby) {
+        const data = getData();
+        const fallbackHouses = data ? data.getHouses() : [];
+
+        const list = (lobby && Array.isArray(lobby.housesStatus) && lobby.housesStatus.length)
+            ? lobby.housesStatus
+            : fallbackHouses.map((h) => ({
+                houseId: h.id,
+                name: h.name,
+                shortName: h.shortName,
+                icon: h.icon,
+                color: h.color,
+                status: 'waiting',
+                phoneConnected: false,
+                phoneDisconnected: false,
+                connectedPhones: [],
+                webConnected: false,
+                videoActive: false,
+                webPlayers: []
+            }));
+
+        return list.map((item) => {
+            const statusClass = item.status === 'connected'
+                ? 'lobby-status-connected'
+                : item.status === 'disconnected'
+                    ? 'lobby-status-disconnected'
+                    : 'lobby-status-waiting';
+
+            const statusBadge = item.status === 'connected'
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[10px] sm:text-xs shadow">✅ מחובר ומוכן!</span>'
+                : item.status === 'disconnected'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-rose-500 text-white font-black text-[10px] sm:text-xs animate-pulse">⚠️ התנתק מהקו</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-black text-[10px] sm:text-xs">⏳ עדיין לא מחובר</span>';
+
+            const channels = [];
+            if (item.phoneConnected) {
+                channels.push(`<span class="px-1.5 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-[10px] font-black">☎️ על הקו (${item.connectedPhones.length})</span>`);
+            }
+            if (item.webConnected) {
+                channels.push('<span class="px-1.5 py-0.5 rounded-md bg-cyan-950/90 border border-cyan-400/60 text-cyan-200 text-[10px] font-black">✈️ חו״ל /play</span>');
+            }
+            if (item.videoActive) {
+                channels.push('<span class="px-1.5 py-0.5 rounded-md bg-amber-500/25 border border-amber-300/70 text-yellow-200 text-[10px] font-black">🎥 וידאו חי</span>');
+            }
+            if (channels.length === 0) {
+                channels.push('<span class="text-[10px] font-bold text-slate-500">ממתינים לחיוג או כניסה ל-/play...</span>');
+            }
+
+            return `
+                <div class="lobby-house-card ${statusClass} flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-2xl sm:text-3xl shrink-0 drop-shadow">${item.icon}</span>
+                            <div class="min-w-0 leading-tight">
+                                <div class="font-display font-black text-sm sm:text-base text-white truncate">${escapeHtml(item.name)}</div>
+                                <div class="text-[10px] font-bold text-slate-400">בית #${item.houseId}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-white/10">
+                        <div class="flex flex-wrap items-center gap-1">${channels.join('')}</div>
+                        ${statusBadge}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function buildLobbyUnmappedHtml(lobby) {
+        const data = getData();
+        const houses = data ? data.getHouses() : [];
+        const unmapped = (lobby && Array.isArray(lobby.unmappedCallers)) ? lobby.unmappedCallers : [];
+
+        if (unmapped.length === 0) {
+            return '';
+        }
+
+        return `
+            <div class="rounded-2xl bg-amber-950/60 border-2 border-amber-400/70 p-3 flex flex-col gap-2 shrink-0">
+                <div class="text-xs sm:text-sm font-black text-yellow-200">
+                    📞 מספרים חדשים שחייגו ל-077-532-9536 וטרם שויכו לבית (שיוך מיידי בלחיצה):
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    ${unmapped.map((u, idx) => `
+                        <div class="flex items-center gap-1.5 rounded-xl bg-black/75 border border-amber-400/40 px-2.5 py-1.5">
+                            <span class="w-2 h-2 rounded-full ${u.status === 'connected' ? 'bg-emerald-400' : 'bg-slate-500'}"></span>
+                            <span dir="ltr" class="font-display font-black text-xs text-yellow-200">${escapeHtml(u.phone)}</span>
+                            <select id="lobbyMapSel_${idx}" class="px-1.5 py-1 rounded-lg bg-slate-900 border border-slate-600 text-[11px] font-bold text-white">
+                                ${houses.map((h) => `<option value="${h.id}">${h.icon} ${escapeHtml(h.shortName)}</option>`).join('')}
+                            </select>
+                            <button onclick="ClickerHub.quickMapUnmappedPhone('${escapeHtml(u.phone)}', document.getElementById('lobbyMapSel_${idx}').value)"
+                                    class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition">
+                                ✓ שייך
+                            </button>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderLobby() {
+        cleanup();
+        const container = document.getElementById('mainContainer');
+        const clickers = getClickers();
+        if (!container) return;
+
+        if (clickers) {
+            clickers.setStudioMood('lobby');
+            clickers.requestLobbyRefresh();
+        }
+
+        const lobby = clickers ? clickers.getLobbyData() : null;
+        const connectedCount = lobby ? lobby.connectedCount : 0;
+        const totalHouses = lobby ? lobby.totalHouses : 10;
+        const info = getPhoneDisplayParts();
+        const shareUrl = clickers ? clickers.buildOverseasShareUrl() : 'https://hanukkah-clickers.onrender.com/play';
+        const qrSrc = clickers ? clickers.buildQrImageUrl(shareUrl) : '';
+
+        setHeaderBadge(`🏠 לובי חיבורים (${connectedCount}/${totalHouses} מחוברים)`);
+
+        container.innerHTML = `
+            <div class="question-stage-card w-full h-full max-w-7xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
+
+                <!-- באנר התחברות עליון בולט (טלפון כשר + חו"ל /play + QR) -->
+                <div class="rounded-2xl bg-gradient-to-l from-emerald-950/75 via-slate-950/90 to-cyan-950/70 border-2 border-amber-400/50 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                    <div class="flex-1 min-w-[260px] space-y-1.5 text-right">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow">
+                                🏠 לובי התארגנות חי
+                            </span>
+                            <span id="lobbyConnectedCounter" class="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-display font-black text-xs sm:text-sm">
+                                מחוברים כעת: ${connectedCount} / ${totalHouses} בתים
+                            </span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-3 pt-0.5">
+                            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-black/75 border-2 border-emerald-400/75 shadow">
+                                <span class="text-lg">☎️</span>
+                                <span class="text-xs sm:text-sm font-black text-emerald-200">חייגו עכשיו:</span>
+                                <span dir="ltr" class="font-display font-black text-xl sm:text-3xl text-yellow-300 tracking-wide js-phone-display">${info.phone}</span>
+                                <span class="font-display font-black text-sm sm:text-xl text-emerald-300">• שלוחה <span class="js-ext-display">${info.ext}</span></span>
+                            </div>
+
+                            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-black/75 border border-cyan-400/65 text-xs sm:text-sm font-black text-cyan-200">
+                                <span>✈️ חו״ל:</span>
+                                <span dir="ltr" class="text-white">/play</span>
+                                <span>• PIN: <strong class="text-yellow-300">${info.pin}</strong></span>
+                                <button onclick="ClickerHub.copyOverseasLink()" class="px-2 py-0.5 rounded-lg bg-cyan-400 text-slate-950 text-[11px] font-black hover:bg-cyan-300 transition">
+                                    📋 העתק
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- QR קטן ונקי לסריקה מהירה -->
+                    ${qrSrc ? `
+                        <div class="hidden sm:flex items-center gap-2 bg-white p-1.5 rounded-xl shadow-lg shrink-0">
+                            <img src="${qrSrc}" alt="QR לחו״ל" class="w-16 h-16 block rounded">
+                            <div class="text-right text-[10px] font-black text-slate-900 leading-tight pl-1">
+                                סרקו ל-/play<br>קליקר + וידאו<br>קוד: ${info.pin}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+
+                <!-- מספרים לא ממופים על הקו (אם יש) -->
+                <div id="lobbyUnmappedContainer">${buildLobbyUnmappedHtml(lobby)}</div>
+
+                <!-- רשת 10 כרטיסי הבתים בזמן אמת -->
+                <div id="lobbyHousesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 flex-1 min-h-0 content-center overflow-y-auto pr-0.5">
+                    ${buildLobbyHouseCardsHtml(lobby)}
+                </div>
+
+                <!-- סרגל פעולות תחתון -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-400/20 shrink-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="ClickerHub.toggleVideoPip(true)"
+                                class="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-200 font-black text-xs sm:text-sm transition">
+                            🎥 פתח וידאו חי עם חו״ל (V)
+                        </button>
+                        <button onclick="ClickerHub.openModal()"
+                                class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 font-black text-xs sm:text-sm transition">
+                            📱 ערוך מיפוי מספרי טלפון
+                        </button>
+                        <button onclick="ClickerHub.requestLobbyRefresh(); GameApp.showToast('🔄 מרענן סטטוס חיבורים...');"
+                                class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs sm:text-sm transition">
+                            🔄 רענן
+                        </button>
+                    </div>
+
+                    <button onclick="GameApp.goHome()"
+                            class="gold-sheen px-7 py-2.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition">
+                        🕎 כולם מוכנים – עוברים לחנוכייה! ⬅️
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    function updateLobbyUI(lobby) {
+        if (!lobby) return;
+        const grid = document.getElementById('lobbyHousesGrid');
+        if (!grid) return; // מסך הלובי אינו פתוח כרגע
+
+        grid.innerHTML = buildLobbyHouseCardsHtml(lobby);
+
+        const counter = document.getElementById('lobbyConnectedCounter');
+        if (counter) {
+            counter.textContent = `מחוברים כעת: ${lobby.connectedCount} / ${lobby.totalHouses} בתים`;
+        }
+
+        const unmappedWrap = document.getElementById('lobbyUnmappedContainer');
+        if (unmappedWrap) {
+            unmappedWrap.innerHTML = buildLobbyUnmappedHtml(lobby);
+        }
+
+        setHeaderBadge(`🏠 לובי חיבורים (${lobby.connectedCount}/${lobby.totalHouses} מחוברים)`);
+    }
+
+    // =========================================================================
+    // 5. מסך הבית: החנוכייה המלכותית התלת-ממדית עם Parallax
     // =========================================================================
     function buildCandleMarkup(stage, isLit) {
         const cleanTitle = String(stage.title || '')
@@ -176,7 +469,7 @@
         const onMove = (e) => {
             const w = window.innerWidth || 1280;
             const h = window.innerHeight || 720;
-            const normX = (e.clientX / w - 0.5) * 2; // -1..1
+            const normX = (e.clientX / w - 0.5) * 2;
             const normY = (e.clientY / h - 0.5) * 2;
             const tiltX = (normX * 4.5).toFixed(2);
             const tiltY = (-normY * 3.5).toFixed(2);
@@ -214,6 +507,7 @@
         const litCount = data.getLitCandles().length;
         const rightCandles = stages.slice(0, 4);
         const leftCandles = stages.slice(4, 8);
+        const info = getPhoneDisplayParts();
 
         const nextUnlit = stages.find((s) => !data.isCandleLit(s.id));
         const shamashLabel = nextUnlit ? `הדליקי נר ${nextUnlit.id}!` : 'לפודיום המנצחים!';
@@ -222,12 +516,18 @@
 
         container.innerHTML = `
             <div class="w-full h-full flex flex-col items-center justify-between py-1 sm:py-2 fade-slide-in">
-                <!-- כותרת עליונה -->
                 <div class="text-center space-y-1">
-                    <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-400/15 border border-amber-300/45 text-amber-200 text-xs sm:text-sm font-black">
-                        <span>✨ חנוכה שמח למשפחת תורג׳מן ✨</span>
-                        <span>•</span>
-                        <span>${litCount} מתוך 8 נרות דולקים</span>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/45 text-amber-200 text-xs sm:text-sm font-black">
+                            <span>✨ חנוכה שמח למשפחת תורג׳מן ✨</span>
+                            <span>•</span>
+                            <span>${litCount}/8 נרות</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-emerald-100 text-xs sm:text-sm font-black">
+                            <span>☎️ קו המשחק:</span>
+                            <span dir="ltr" class="text-yellow-300 js-phone-display">${info.phone}</span>
+                            <span>(שלוחה <span class="js-ext-display">${info.ext}</span>)</span>
+                        </span>
                     </div>
                     <h1 class="font-display font-black text-2xl sm:text-4xl lg:text-5xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400 drop-shadow">
                         בחרו נר להדלקה – המרוץ לאור! 🕎
@@ -239,13 +539,11 @@
                     <div class="menorah-parallax-inner">
                         <div class="menorah-halo-glow"></div>
 
-                        <!-- שורת 8 הנרות + השמש המוגבה של נועה במרכז -->
                         <div class="relative z-10 flex items-end justify-center gap-1 sm:gap-2 md:gap-3">
                             <div class="flex items-end gap-1 sm:gap-2 md:gap-3">
                                 ${rightCandles.map((s) => buildCandleMarkup(s, data.isCandleLit(s.id))).join('')}
                             </div>
 
-                            <!-- השמש המוגבה במרכז – הכפתור של נועה! -->
                             <button onclick="GameApp.triggerNoaAction()"
                                     class="menorah-candle-btn group mx-1 sm:mx-2.5 -translate-y-4 sm:-translate-y-6 focus:outline-none"
                                     title="השמש של נועה (מקש רווח Space)">
@@ -271,7 +569,6 @@
                             </div>
                         </div>
 
-                        <!-- קורת החנוכייה, עמוד תומך וכן מדורג בעל עומק -->
                         <div class="relative z-10 -mt-1 max-w-5xl mx-auto">
                             <div class="menorah-bar w-full"></div>
                             <div class="menorah-stem"></div>
@@ -282,15 +579,18 @@
                     </div>
                 </div>
 
-                <!-- סרגל פעולה מהיר תחתון -->
-                <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                     <button onclick="GameApp.triggerNoaAction()"
                             class="gold-sheen px-6 sm:px-8 py-2.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-sm sm:text-base shadow-xl transition active:scale-95">
                         🕯️ ${escapeHtml(shamashLabel)} (Space)
                     </button>
-                    <button onclick="ClickerHub.openModal()"
-                            class="px-4 py-2.5 rounded-2xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-400/50 text-cyan-200 font-extrabold text-xs sm:text-sm transition">
-                        ✈️ שיתוף אחים בחו״ל (/play)
+                    <button onclick="GameApp.openLobby()"
+                            class="px-4 py-2.5 rounded-2xl bg-emerald-950/85 hover:bg-emerald-900 border border-emerald-400/55 text-emerald-200 font-extrabold text-xs sm:text-sm transition">
+                        🏠 לובי חיבורים (L)
+                    </button>
+                    <button onclick="ClickerHub.toggleVideoPip(true)"
+                            class="px-4 py-2.5 rounded-2xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/55 text-cyan-200 font-extrabold text-xs sm:text-sm transition">
+                        🎥 וידאו חי חו״ל (V)
                     </button>
                     <button onclick="QuestionEditor.openModal('questions')"
                             class="px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-200 font-extrabold text-xs sm:text-sm transition">
@@ -304,7 +604,7 @@
     }
 
     // =========================================================================
-    // 4. במת השאלות והתשובות v2 + מד 10 בתים + הנפשה אחת-אחת + קיצורי במאי
+    // 6. במת השאלות והתשובות v3 (פס שלישיית צמרת + מד נעילות + טלפון + בועות)
     // =========================================================================
     function updateHouseLockMeter(votes) {
         const data = getData();
@@ -379,7 +679,11 @@
         const houses = data.getHouses();
         const totalHouses = houses.length;
         const shouldHidePre = Number(settings.readDelaySec ?? 8) > 0;
+        const info = getPhoneDisplayParts();
 
+        const currentTop3 = data.getTop3Houses();
+        viewState.preRevealLeaderId = currentTop3[0] && currentTop3[0].score > 0 ? currentTop3[0].id : null;
+        viewState.leaderChangedOnLastReveal = false;
         viewState.quizLastItem = safeIdx === items.length - 1;
         viewState.quizHouseIds = houses.map((h) => h.id);
 
@@ -397,50 +701,59 @@
             : '';
 
         container.innerHTML = `
-            <div class="question-stage-card ${isGolden ? 'question-stage-golden' : ''} w-full h-full max-w-6xl rounded-3xl p-3 sm:p-4 flex flex-col justify-between gap-2 sm:gap-2.5 overflow-hidden fade-slide-in">
+            <div class="question-stage-card ${isGolden ? 'question-stage-golden' : ''} w-full h-full max-w-5xl rounded-3xl p-3 sm:p-4 flex flex-col justify-between gap-2 overflow-hidden fade-slide-in">
 
-                <!-- שורה 1: כותרת הנר, מונה הצבעות, קיצורי במאי וניווט -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-amber-400/20 shrink-0">
+                <!-- שורה 1: כותרת הנר, טלפון, מונה נעילות, קיצורי במאי וניווט -->
+                <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-amber-400/20 shrink-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="px-3 py-1 rounded-xl bg-gradient-to-l ${stage.color || 'from-blue-600 to-indigo-700'} text-white font-display font-black text-xs sm:text-sm shadow">
+                        <span class="px-2.5 py-1 rounded-xl bg-gradient-to-l ${stage.color || 'from-blue-600 to-indigo-700'} text-white font-display font-black text-xs sm:text-sm shadow">
                             ${stage.icon} נר ${stage.id} • ${escapeHtml(stage.title)}
                         </span>
-                        <span class="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-700 text-amber-200 font-black text-xs">
+                        <span class="px-2 py-1 rounded-xl bg-slate-900/90 border border-slate-700 text-amber-200 font-black text-xs">
                             ${isCert ? 'תעודה' : 'שאלה'} ${safeIdx + 1}/${items.length}
                         </span>
-                        ${isGolden ? `<span class="gold-sheen px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow">⚡ נר הזהב ×2!</span>` : ''}
+                        ${isGolden ? '<span class="gold-sheen px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow">⚡ נר הזהב ×2!</span>' : ''}
                         ${isPoll
-                            ? `<span class="px-2.5 py-1 rounded-xl bg-sky-500/25 border border-sky-400 text-sky-200 font-black text-xs">📊 סקר קהל (+${item.points || 10} נק׳)</span>`
-                            : `<span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-black text-xs">+${(item.points || 15) * (isGolden ? 2 : 1)} נק׳</span>`}
+                            ? `<span class="px-2 py-1 rounded-xl bg-sky-500/25 border border-sky-400 text-sky-200 font-black text-xs">📊 סקר (+${item.points || 10})</span>`
+                            : `<span class="px-2 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-black text-xs">+${(item.points || 15) * (isGolden ? 2 : 1)} נק׳</span>`}
                     </div>
 
                     <div class="flex items-center gap-1.5">
+                        <span class="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-[11px] font-black text-emerald-200">
+                            <span>☎️</span>
+                            <span dir="ltr" class="text-yellow-300 js-phone-display">${info.phone}</span>
+                            <span>(<span class="js-ext-display">${info.ext}</span>)</span>
+                        </span>
                         <span id="liveVotesBadge" class="px-2.5 py-1 rounded-xl bg-slate-900 border border-emerald-400/40 text-emerald-300 font-black text-xs">
                             📞 נעלו: 0/${totalHouses}
                         </span>
-                        <!-- קיצורי במאי מהירים -->
-                        <button id="directorPauseBtn" onclick="ClickerHub.togglePause()"
+                        <button id="directorPauseBtn" onclick="GameApp.toggleGlobalFreeze()"
                                 class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition"
-                                title="השהה / המשך שעון (קיצור מקלדת: P)">
-                            ⏸️ השהה
+                                title="עצור / המשך תוכנית (מקש P)">
+                            ⏸️ עצור
                         </button>
                         <button onclick="ClickerHub.rerunQuestion()"
                                 class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-sky-500/30 border border-slate-600 text-sky-200 text-xs font-black transition"
-                                title="הרץ שאלה זו מחדש נקי (מאפס הצבעות של השאלה בלבד)">
-                            🔁 הרץ מחדש
+                                title="הרץ שאלה זו מחדש נקי (מקש R)">
+                            🔁 מחדש
                         </button>
                         <button onclick="GameApp.prevItem()" ${safeIdx === 0 ? 'disabled' : ''}
-                                class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-black transition">
+                                class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-black transition" title="שאלה קודמת (→)">
                             ➡️
                         </button>
                         <button onclick="GameApp.nextItem()"
-                                class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black transition">
+                                class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black transition" title="הבא (←)">
                             ${safeIdx === items.length - 1 ? 'סיכום 🏁' : 'הבא ⬅️'}
                         </button>
                     </div>
                 </div>
 
-                <!-- שורה 1.5: מד נעילות חי של 10 הבתים בראש הבמה (שדרוג 1) -->
+                <!-- שורה 1.2: פס שלישיית המובילים בטורניר (🥇🥈🥉) -->
+                <div id="quizTop3TournamentBar" class="shrink-0">
+                    ${buildTop3StripHtml(false)}
+                </div>
+
+                <!-- שורה 1.5: מד נעילות חי של 10 הבתים -->
                 <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div id="houseLockMeter" class="house-lock-meter">
                         ${houses.map((h) => `
@@ -453,15 +766,14 @@
                     <span id="waitingLastHousesBadge" class="hidden px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs animate-pulse shrink-0"></span>
                 </div>
 
-                <!-- באנר סבב בולט (במיוחד לנר 4: גברים / נשים) -->
                 ${item.roundBanner ? `
                     <div class="rounded-xl bg-gradient-to-l from-amber-500/25 via-yellow-400/20 to-amber-500/25 border border-amber-300/60 px-4 py-1 text-center font-display font-black text-sm sm:text-base text-yellow-200 shrink-0">
                         ${escapeHtml(item.roundBanner)}
                     </div>
                 ` : ''}
 
-                <!-- שורה 2: כרטיס השאלה/התעודה (Zoom-In) + שעון העצר העגול -->
-                <div class="question-prompt-box question-zoom-in rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-4 shrink-0">
+                <!-- שורה 2: כרטיס השאלה/התעודה + שעון העצר העגול -->
+                <div class="question-prompt-box question-zoom-in rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-4 shrink-0">
                     <div class="flex-1 min-w-0 space-y-1 text-right">
                         <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-black text-amber-300">
                             <span>${escapeHtml(item.tag || (isCert ? 'תעודת הסמכה משפחתית' : 'שאלת קליקרים'))}</span>
@@ -480,14 +792,13 @@
                         `}
                     </div>
 
-                    <!-- שעון העצר העגול -->
                     <div class="shrink-0">
                         ${stopwatchMarkup}
                     </div>
                 </div>
 
-                <!-- שורה 3: 4 תיבות התשובה התלת-ממדיות – נכנסות אחת-אחת בזה אחר זה! -->
-                <div id="quizOptionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 flex-1 min-h-0 content-center">
+                <!-- שורה 3: 4 תיבות התשובה התלת-ממדיות -->
+                <div id="quizOptionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 flex-1 min-h-0 content-center">
                     ${optList.map((optText, i) => {
                         const digit = String(i + 1);
                         return `
@@ -504,9 +815,7 @@
                                     <div class="font-display font-bold opt-text-dynamic text-white">
                                         ${escapeHtml(optText)}
                                     </div>
-                                    <!-- רשימת בתים שפגעו בתשובה הזו (מופיעה בחשיפה!) -->
                                     <div id="optionWinnerPills_${digit}" class="hidden mt-1.5 flex flex-wrap items-center gap-1"></div>
-                                    <!-- פס אחוזי הצבעה שמתמלא בחשיפה -->
                                     <div id="optionBarWrap_${digit}" class="hidden mt-1.5 flex items-center gap-2">
                                         <div class="flex-1 h-2 rounded-full bg-slate-950/80 overflow-hidden">
                                             <div id="optionBarFill_${digit}" class="h-full rounded-full bg-amber-400 transition-all duration-700" style="width: 0%;"></div>
@@ -520,7 +829,7 @@
                     }).join('')}
                 </div>
 
-                <!-- שורה 4: באנר חשיפה קומפקטי + כפתורי שליטה בשלב -->
+                <!-- שורה 4: באנר חשיפה קומפקטי + כפתורי שליטה -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-400/20 shrink-0">
                     <div id="quizRevealSummaryBar" class="flex-1 min-w-[220px] text-xs sm:text-sm font-bold text-slate-300 truncate">
                         ⏳ זמן קריאה והנפשת תשובות – מיד נפתחים הקליקרים בארץ ובחו״ל!
@@ -529,14 +838,13 @@
                     <div id="quizPhaseActions" class="flex flex-wrap items-center gap-2">
                         <button onclick="ClickerHub.skipReadDelay()"
                                 class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow transition">
-                            ⚡ פתח שעון עצר עכשיו
+                            ⚡ פתח שעון עצר עכשיו (Enter)
                         </button>
                     </div>
                 </div>
             </div>
         `;
 
-        // התחלת מחזור השאלה במנוע הקליקרים
         if (clickers) {
             clickers.startQuestionFlow(
                 item,
@@ -579,7 +887,7 @@
                 pauseBtn.textContent = '▶️ המשך';
                 pauseBtn.className = 'px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shadow animate-pulse transition';
             } else {
-                pauseBtn.textContent = '⏸️ השהה';
+                pauseBtn.textContent = '⏸️ עצור';
                 pauseBtn.className = 'px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition';
             }
         }
@@ -590,7 +898,7 @@
             actionsEl.innerHTML = `
                 <button onclick="ClickerHub.skipReadDelay()"
                         class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow transition">
-                    ⚡ דלג להתחלת שאלה
+                    ⚡ דלג להתחלת שאלה (Enter)
                 </button>
             `;
             return;
@@ -599,25 +907,25 @@
         if (phase === 'reading') {
             if (summaryBar) {
                 summaryBar.innerHTML = paused
-                    ? '⏸️ <span class="text-amber-300 font-black">השעון מושהה</span> – לחץ ▶️ המשך כשמוכנים!'
+                    ? '⏸️ <span class="text-amber-300 font-black">התוכנית מוקפאת</span> – לחץ ▶️ המשך (P) כשמוכנים!'
                     : '⏳ <span class="text-sky-300 font-black">זמן קריאה והנפשה</span> – מיד נפתחים הקליקרים בטלפונים ובחו״ל!';
             }
             actionsEl.innerHTML = `
                 <button onclick="ClickerHub.skipReadDelay()"
                         class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow transition">
-                    ⚡ פתח שעון עצר עכשיו
+                    ⚡ פתח שעון עצר עכשיו (Enter)
                 </button>
             `;
         } else if (phase === 'answering') {
             if (summaryBar) {
                 summaryBar.innerHTML = paused
-                    ? '⏸️ <span class="text-amber-300 font-black">השעון מושהה</span> – לחץ ▶️ המשך להשלמת המענה!'
-                    : '📞 <span class="text-emerald-300 font-black">הקליקרים פתוחים!</span> הקישו 1, 2, 3 או 4 בטלפון הכשר או ב-/play!';
+                    ? '⏸️ <span class="text-amber-300 font-black">התוכנית מוקפאת</span> – לחץ ▶️ המשך (P) להשלמת המענה!'
+                    : '📞 <span class="text-emerald-300 font-black">הקליקרים פתוחים!</span> הקישו 1, 2, 3 או 4 בטלפון או ב-/play!';
             }
             actionsEl.innerHTML = `
                 <button onclick="ClickerHub.closeAndReveal()"
                         class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow transition">
-                    🔓 נעל וחשוף תשובה
+                    🔓 נעל וחשוף תשובה (Enter)
                 </button>
             `;
         } else if (phase === 'revealed') {
@@ -638,8 +946,18 @@
     function handleQuizRevealUI(summary, isLastItem) {
         const totalVotes = Math.max(1, summary.totalVotes || 0);
         const winners = Array.isArray(summary.winners) ? summary.winners : [];
+        const data = getData();
 
-        // הדגשה חדה של התשובה הנכונה, עמעום השגויות, והצגת תגיות העונים נכונה ישירות בתוך התיבה!
+        // בדיקה אם התחלף המקום ה-1 בשלישיית הצמרת של הטורניר!
+        const newTop3 = data ? data.getTop3Houses() : [];
+        const newLeaderId = newTop3[0] && newTop3[0].score > 0 ? newTop3[0].id : null;
+        viewState.leaderChangedOnLastReveal = Boolean(
+            viewState.preRevealLeaderId &&
+            newLeaderId &&
+            Number(viewState.preRevealLeaderId) !== Number(newLeaderId)
+        );
+        updateTop3Bars(viewState.leaderChangedOnLastReveal);
+
         ['1', '2', '3', '4'].forEach((digit) => {
             const card = document.getElementById(`optionCard_${digit}`);
             const barWrap = document.getElementById(`optionBarWrap_${digit}`);
@@ -649,9 +967,7 @@
             const correctTag = document.getElementById(`optionCorrectTag_${digit}`);
             const winnerPills = document.getElementById(`optionWinnerPills_${digit}`);
 
-            if (card) {
-                card.classList.remove('option-hidden-pre');
-            }
+            if (card) card.classList.remove('option-hidden-pre');
 
             const count = (summary.optionCounts && summary.optionCounts[digit]) || 0;
             const pct = summary.totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
@@ -689,7 +1005,6 @@
             }
         });
 
-        // עדכון פס הסיכום על הבמה
         const summaryBar = document.getElementById('quizRevealSummaryBar');
         if (summaryBar) {
             const explanation = escapeHtml((summary.question && summary.question.explanation) || summary.correctText || '');
@@ -705,8 +1020,6 @@
             nextBtn.textContent = isLastItem ? 'למצעד המהפכים של הנר 🏁' : 'לשאלה הבאה ⬅️';
         }
 
-        // פתיחת מסך הזוכים הענק (אחרי 550ms קצר כדי שהקהל יראה את ההבזק המודגש על התיבה הנכונה!)
-        const data = getData();
         const giantEnabled = data ? data.getSettings().giantWinnerEnabled !== false : true;
         if (giantEnabled) {
             setTimeout(() => {
@@ -719,7 +1032,7 @@
     }
 
     // =========================================================================
-    // 5. מסך הזוכים הענק והמונפש (#giantWinnerOverlay) – הדגשת תשובה ברורה!
+    // 7. מסך הזוכים הענק (#giantWinnerOverlay) + פס שלישיית הצמרת המעודכן!
     // =========================================================================
     function showGiantWinnerOverlay(summary) {
         const overlay = document.getElementById('giantWinnerOverlay');
@@ -743,7 +1056,6 @@
                     : `✅ התשובה הנכונה היא ${summary.correctDigit} (${letter})!`;
         }
 
-        // תיבת הדגשת ענק לטקסט האפשרות הנכונה עצמה!
         if (optionHighlightEl) {
             if (!summary.isPoll && summary.correctText) {
                 optionHighlightEl.textContent = `✅ ${summary.correctDigit} (${letter}) — ${summary.correctText}`;
@@ -754,9 +1066,7 @@
         }
 
         if (textEl) {
-            const explain = summary.question && summary.question.explanation
-                ? summary.question.explanation
-                : '';
+            const explain = summary.question && summary.question.explanation ? summary.question.explanation : '';
             textEl.textContent = explain && explain !== summary.correctText ? explain : '';
         }
 
@@ -780,24 +1090,24 @@
                 if (first.source === 'web') bonusBadges.push('✈️ בשידור חי מחו״ל!');
 
                 topCardEl.innerHTML = `
-                    <div class="giant-top-card gold-sheen rounded-3xl p-5 sm:p-6 max-w-3xl mx-auto">
-                        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm mb-3 shadow">
+                    <div class="giant-top-card gold-sheen rounded-3xl p-4 sm:p-5 max-w-3xl mx-auto">
+                        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm mb-2.5 shadow">
                             <span>${summary.isPoll ? '⚡ מצביע ראשון בסקר!' : '🥇 מקום 1 במהירות בשאלה!'}</span>
                             <span>•</span>
                             <span>${escapeHtml(first.elapsedSec)} שניות</span>
                         </div>
 
-                        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
-                            <div class="text-6xl sm:text-7xl drop-shadow-xl">${first.houseIcon}</div>
+                        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                            <div class="text-5xl sm:text-6xl drop-shadow-xl">${first.houseIcon}</div>
                             <div class="text-center sm:text-right">
-                                <div class="font-display font-black text-3xl sm:text-5xl text-white drop-shadow leading-tight">
+                                <div class="font-display font-black text-3xl sm:text-4xl text-white drop-shadow leading-tight">
                                     ${escapeHtml(first.houseName)}
                                 </div>
-                                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2.5">
-                                    <span class="px-4 py-1.5 rounded-2xl bg-emerald-400 text-slate-950 font-display font-black text-xl sm:text-2xl shadow-lg">
+                                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2">
+                                    <span class="px-4 py-1 rounded-2xl bg-emerald-400 text-slate-950 font-display font-black text-lg sm:text-2xl shadow-lg">
                                         +${first.earnedPoints} נק׳ בשאלה!
                                     </span>
-                                    <span class="px-4 py-1.5 rounded-2xl bg-slate-950/85 border-2 border-amber-300 text-yellow-200 font-display font-black text-xl sm:text-2xl shadow-lg">
+                                    <span class="px-4 py-1 rounded-2xl bg-slate-950/85 border-2 border-amber-300 text-yellow-200 font-display font-black text-lg sm:text-2xl shadow-lg">
                                         🏆 סך נקודות: ${first.newTotalScore} נק׳
                                     </span>
                                 </div>
@@ -816,25 +1126,25 @@
                 otherGridEl.innerHTML = others.map((w, idx) => {
                     const rankMedal = w.rank === 2 ? '🥈' : w.rank === 3 ? '🥉' : `#${w.rank}`;
                     return `
-                        <div class="giant-other-card rounded-2xl p-3.5 text-right flex items-center justify-between gap-3" style="animation-delay:${(idx + 1) * 70}ms">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="text-2xl shrink-0">${rankMedal}</span>
+                        <div class="giant-other-card rounded-2xl p-3 text-right flex items-center justify-between gap-2.5" style="animation-delay:${(idx + 1) * 65}ms">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-xl shrink-0">${rankMedal}</span>
                                 <span class="text-2xl shrink-0">${w.houseIcon}</span>
                                 <div class="min-w-0">
-                                    <div class="font-display font-black text-base sm:text-lg text-white truncate">
+                                    <div class="font-display font-black text-sm sm:text-base text-white truncate">
                                         ${escapeHtml(w.houseName)} ${w.source === 'web' ? '✈️' : ''}
                                     </div>
                                     <div class="text-xs font-bold text-slate-300">
-                                        ⏱️ ${escapeHtml(w.elapsedSec)} שנ׳ ${w.streak >= 2 ? `• 🔥 רצף ${w.streak}` : ''}
+                                        ⏱️ ${escapeHtml(w.elapsedSec)} שנ׳ ${w.streak >= 2 ? `• 🔥${w.streak}` : ''}
                                     </div>
                                 </div>
                             </div>
-                            <div class="text-left shrink-0 flex flex-col items-end gap-1">
-                                <span class="px-2.5 py-0.5 rounded-xl bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-sm">
+                            <div class="text-left shrink-0 flex flex-col items-end gap-0.5">
+                                <span class="px-2 py-0.5 rounded-xl bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-xs sm:text-sm">
                                     +${w.earnedPoints} נק׳
                                 </span>
-                                <span class="px-2.5 py-0.5 rounded-xl bg-amber-400/20 border border-amber-300/60 text-yellow-200 font-black text-xs sm:text-sm">
-                                    סה״כ: ${w.newTotalScore} נק׳
+                                <span class="px-2 py-0.5 rounded-xl bg-amber-400/20 border border-amber-300/60 text-yellow-200 font-black text-xs">
+                                    סה״כ: ${w.newTotalScore}
                                 </span>
                             </div>
                         </div>
@@ -842,6 +1152,9 @@
                 }).join('');
             }
         }
+
+        // עדכון פס שלישיית המובילים המעודכן בתחתית מסך הזוכים הענק
+        updateTop3Bars(viewState.leaderChangedOnLastReveal);
 
         overlay.classList.remove('hidden');
         overlay.classList.add('flex');
@@ -874,8 +1187,19 @@
     }
 
     // =========================================================================
-    // 6. נר 3: אבא המורה נותן ציון (באזזר אוטומטי + ציונים עם קול המנחה)
+    // 8. נר 3: אבא המורה (באזזר 0–9 + חסימת ציון כפול + איפוס טיימר אוטומטי)
     // =========================================================================
+    function updateBuzzerGradeButtonsUI() {
+        const disabled = viewState.buzzerGraded;
+        ['btnDaddyGrade100', 'btnDaddyGrade70', 'btnDaddyGrade0'].forEach((id) => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.disabled = disabled;
+            btn.classList.toggle('opacity-45', disabled);
+            btn.classList.toggle('cursor-not-allowed', disabled);
+        });
+    }
+
     function renderBuzzerStage(stage, itemIndex) {
         cleanup();
         const container = document.getElementById('mainContainer');
@@ -890,25 +1214,29 @@
         const item = items[safeIdx];
         const houses = data.getHouses();
         const settings = data.getSettings();
+        const info = getPhoneDisplayParts();
 
         viewState.buzzerStage = stage;
         viewState.buzzerItemIndex = safeIdx;
         viewState.buzzerSelectedHouseId = null;
+        viewState.buzzerGraded = false;
         viewState.buzzerTimerRemaining = Number(item.timerSec || 15);
 
         if (clickers) clickers.setStudioMood('lobby');
         setHeaderBadge(`${stage.icon} נר ${stage.id}: ${stage.title} (${safeIdx + 1}/${items.length})`);
 
         container.innerHTML = `
-            <div class="question-stage-card w-full h-full max-w-6xl rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
-                <!-- כותרת עליונה וניווט -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-rose-400/30">
-                    <div class="flex items-center gap-2">
+            <div class="question-stage-card w-full h-full max-w-6xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-rose-400/30">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span class="px-3.5 py-1 rounded-xl bg-gradient-to-l from-rose-600 to-red-700 text-white font-display font-black text-sm shadow">
                             👨‍🏫 נר 3 • אבא המורה נותן ציון
                         </span>
                         <span class="px-3 py-1 rounded-xl bg-slate-900 border border-slate-700 text-amber-200 font-black text-xs sm:text-sm">
                             אתגר ${safeIdx + 1} / ${items.length}
+                        </span>
+                        <span class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-xs font-black text-emerald-200">
+                            ☎️ <span dir="ltr" class="text-yellow-300 js-phone-display">${info.phone}</span> (<span class="js-ext-display">${info.ext}</span>) • כל ספרה תופסת!
                         </span>
                     </div>
                     <div class="flex items-center gap-2">
@@ -919,14 +1247,12 @@
                     </div>
                 </div>
 
-                <!-- גוף האתגר -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 items-center">
                     <div class="lg:col-span-7 question-prompt-box question-zoom-in rounded-2xl p-5 space-y-4">
                         <div class="text-xs sm:text-sm font-black text-rose-300">${escapeHtml(item.tag || 'אתגר חי מול אבא המורה')}</div>
                         <h2 class="font-display font-black text-2xl sm:text-3xl text-amber-300 leading-tight">${escapeHtml(item.title)}</h2>
                         <p class="text-base sm:text-xl font-bold text-white leading-relaxed">${escapeHtml(item.prompt)}</p>
 
-                        <!-- טיימר משימה לאתגר -->
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-700/80">
                             <div class="flex items-center gap-3">
                                 <span id="buzzerChallengeTimer" class="font-display font-black text-4xl sm:text-5xl text-emerald-300 tabular-nums">
@@ -947,13 +1273,12 @@
                         </div>
                     </div>
 
-                    <!-- באזזר טלפוני וחו"ל חי -->
-                    <div class="lg:col-span-5 rounded-2xl bg-slate-900/85 border-2 border-rose-500/40 p-5 flex flex-col items-center justify-center gap-3.5 text-center">
+                    <div class="lg:col-span-5 rounded-2xl bg-slate-900/85 border-2 border-rose-500/40 p-5 flex flex-col items-center justify-center gap-3 text-center">
                         <button id="openPhoneBuzzerBtn" onclick="GameViews.openPhoneBuzzer()"
                                 class="buzzer-btn-glow w-36 h-36 sm:w-40 sm:h-40 rounded-full border-4 border-rose-200 flex flex-col items-center justify-center gap-1 text-white font-display font-black transition active:scale-95">
                             <span class="text-4xl">🚨</span>
                             <span class="text-lg">פתח באזזר!</span>
-                            <span class="text-[11px] font-bold opacity-90">הראשון תופס</span>
+                            <span class="text-[11px] font-bold opacity-90">כל ספרה 0–9 תופסת</span>
                         </button>
 
                         <div id="buzzerWinnerBox" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 p-3 text-sm font-bold text-slate-300">
@@ -968,17 +1293,16 @@
                     </div>
                 </div>
 
-                <!-- סרגל ציוני אבא המורה -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-rose-400/25 shrink-0">
-                    <button onclick="GameViews.giveDaddyGrade(100)"
+                    <button id="btnDaddyGrade100" onclick="GameViews.giveDaddyGrade(100)"
                             class="gold-sheen py-3 px-4 rounded-2xl bg-gradient-to-l from-emerald-500 to-green-600 hover:brightness-110 text-slate-950 font-display font-black text-base sm:text-lg shadow-lg transition active:scale-95">
                         💯 100 – מצטיין! (+${item.points || 20} נק׳)
                     </button>
-                    <button onclick="GameViews.giveDaddyGrade(70)"
+                    <button id="btnDaddyGrade70" onclick="GameViews.giveDaddyGrade(70)"
                             class="py-3 px-4 rounded-2xl bg-gradient-to-l from-amber-400 to-yellow-500 hover:brightness-110 text-slate-950 font-display font-black text-base sm:text-lg shadow-lg transition active:scale-95">
                         👍 70 – יש פוטנציאל! (+10 נק׳)
                     </button>
-                    <button onclick="GameViews.giveDaddyGrade(0)"
+                    <button id="btnDaddyGrade0" onclick="GameViews.giveDaddyGrade(0)"
                             class="py-3 px-4 rounded-2xl bg-gradient-to-l from-rose-600 to-red-700 hover:brightness-110 text-white font-display font-black text-base sm:text-lg shadow-lg transition active:scale-95">
                         🚨 ללוח / החוצה! (0 נק׳)
                     </button>
@@ -986,7 +1310,6 @@
             </div>
         `;
 
-        // פתיחת באזזר אוטומטית אם מופעלת בהגדרות
         if (settings.autoBuzzer !== false) {
             viewState.buzzerAutoOpenTimer = setTimeout(() => {
                 openPhoneBuzzer();
@@ -999,8 +1322,12 @@
         const item = viewState.buzzerStage && viewState.buzzerStage.items[viewState.buzzerItemIndex];
         const box = document.getElementById('buzzerWinnerBox');
 
+        // פתיחה מחודשת של באזזר מאפשרת הענקת ציון חדשה!
+        viewState.buzzerGraded = false;
+        updateBuzzerGradeButtonsUI();
+
         if (box) {
-            box.innerHTML = `<span class="text-rose-300 font-black animate-pulse">🚨 הבאזזר פתוח! הראשון שמקיש בטלפון או ב-/play תופס את המשימה!</span>`;
+            box.innerHTML = '<span class="text-rose-300 font-black animate-pulse">🚨 הבאזזר פתוח! הראשון שמקיש ספרה כלשהי בטלפון (0–9) או ב-/play תופס!</span>';
         }
 
         if (clickers) {
@@ -1031,6 +1358,9 @@
         if (!house) return;
 
         viewState.buzzerSelectedHouseId = house.id;
+        viewState.buzzerGraded = false;
+        updateBuzzerGradeButtonsUI();
+
         const box = document.getElementById('buzzerWinnerBox');
         if (box) {
             box.innerHTML = `
@@ -1047,10 +1377,24 @@
             clearInterval(viewState.buzzerTimerInterval);
             viewState.buzzerTimerInterval = null;
         }
+
+        const item = viewState.buzzerStage && viewState.buzzerStage.items[viewState.buzzerItemIndex];
+        // איפוס אוטומטי אם הטיימר כבר הגיע ל-0!
+        if (viewState.buzzerTimerRemaining <= 0) {
+            viewState.buzzerTimerRemaining = Number((item && item.timerSec) || 15);
+            const elInit = document.getElementById('buzzerChallengeTimer');
+            if (elInit) {
+                elInit.textContent = String(viewState.buzzerTimerRemaining);
+                elInit.className = 'font-display font-black text-4xl sm:text-5xl text-emerald-300 tabular-nums';
+            }
+        }
+
         const audio = getAudio();
         if (audio) audio.playSfx('openClickers');
 
         viewState.buzzerTimerInterval = setInterval(() => {
+            if (isGloballyFrozen()) return;
+
             viewState.buzzerTimerRemaining -= 1;
             const el = document.getElementById('buzzerChallengeTimer');
             if (el) {
@@ -1091,11 +1435,19 @@
         const clickers = getClickers();
         const item = viewState.buzzerStage && viewState.buzzerStage.items[viewState.buzzerItemIndex];
 
+        if (viewState.buzzerGraded) {
+            if (app) app.showToast('✅ ציון כבר הוענק לאתגר זה! (פתח באזזר מחדש או בחר בית אחר לסיבוב נוסף)');
+            return;
+        }
+
         const houseId = viewState.buzzerSelectedHouseId;
         if (!houseId && grade > 0) {
             if (app) app.showToast('👆 בחר קודם בית (דרך הבאזזר או מהרשימה) כדי להעניק ציון!');
             return;
         }
+
+        viewState.buzzerGraded = true;
+        updateBuzzerGradeButtonsUI();
 
         const pts = grade === 100 ? Number((item && item.points) || 20) : grade === 70 ? 10 : 0;
 
@@ -1129,7 +1481,7 @@
     }
 
     // =========================================================================
-    // 7. נר 7: גלגל המשימות + קלף 3D מתהפך + טיימר משימה מובנה (שדרוג 4)
+    // 9. נר 7: גלגל המשימות + שיוך אוטומטי לבתים + קלף 3D מתהפך + טיימר
     // =========================================================================
     const WHEEL_SLICE_COLORS = [
         '#2563eb', '#d97706', '#059669', '#dc2626', '#7c3aed',
@@ -1144,7 +1496,12 @@
         }
         const grp = data.WHEEL_GROUPS[viewState.wheelGroupId];
         if (!grp) return [];
-        return grp.members.map((name) => ({ label: name, fullName: name, houseId: null }));
+        // שיוך אוטומטי מדויק של כל שם פרטי (אליאב/משה/שמואל/חנה/מרית...) לבית שלו!
+        return grp.members.map((name) => ({
+            label: name,
+            fullName: name,
+            houseId: data.resolveHouseIdByMemberName(name)
+        }));
     }
 
     function renderWheelStage(stage, playIntroVoice = true) {
@@ -1174,7 +1531,6 @@
 
         container.innerHTML = `
             <div class="question-stage-card w-full h-full max-w-6xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
-                <!-- כותרת + בורר קבוצת הגלגל בהפרדה מלאה -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-pink-400/30 shrink-0">
                     <span class="px-3.5 py-1 rounded-xl bg-gradient-to-l from-pink-600 to-fuchsia-700 text-white font-display font-black text-sm shadow">
                         🎡 נר 7 • גלגל המשימות של נועה
@@ -1197,7 +1553,6 @@
                     </div>
                 </div>
 
-                <!-- אזור הגלגל + קלף המשימה התלת-ממדי המתהפך -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 items-center">
                     <div class="lg:col-span-6 flex flex-col items-center justify-center gap-3">
                         <div class="relative flex items-center justify-center">
@@ -1213,11 +1568,9 @@
                         </button>
                     </div>
 
-                    <!-- קלף משימה תלת-ממדי מתהפך (3D Card Flip) -->
                     <div class="lg:col-span-6 flex flex-col gap-3">
                         <div class="flip-card-scene">
                             <div id="wheelFlipCardInner" class="flip-card-inner">
-                                <!-- צד קדמי: לפני עצירת הגלגל -->
                                 <div class="flip-card-face flip-card-front space-y-3">
                                     <div class="text-5xl animate-bounce">🃏✨</div>
                                     <div class="font-display text-2xl sm:text-3xl font-black text-yellow-200">
@@ -1228,11 +1581,9 @@
                                     </p>
                                 </div>
 
-                                <!-- צד אחורי: המשימה שנחשפה + טיימר משימה חי -->
                                 <div class="flip-card-face flip-card-back text-right justify-between gap-3">
                                     <div id="wheelResultBox" class="space-y-2"></div>
 
-                                    <!-- טיימר מהיר למשימות בזמן קצוב (10 / 15 שניות) -->
                                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-pink-400/30">
                                         <div class="flex items-center gap-2">
                                             <span id="wheelTaskTimerDisplay" class="font-display font-black text-2xl text-yellow-300 tabular-nums">⏱️ --</span>
@@ -1256,7 +1607,6 @@
                             </div>
                         </div>
 
-                        <!-- פאנל הענקת ניקוד -->
                         <div id="wheelAwardPanel" class="hidden rounded-2xl bg-slate-900/90 border border-emerald-400/40 p-3">
                             <div class="flex flex-wrap items-center gap-2">
                                 <select id="wheelAwardHouseSelect" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-sm font-bold text-amber-200">
@@ -1367,12 +1717,20 @@
         stopWheelTaskTimer();
         if (timerDisp) timerDisp.textContent = '⏱️ מוכן';
 
+        const data = getData();
+        const mappedHouse = viewState.wheelWinnerHouseId && data
+            ? data.getHouseById(viewState.wheelWinnerHouseId)
+            : null;
         const pts = Number(viewState.wheelCurrentTask.points || 20);
+
         box.innerHTML = `
             <div class="space-y-2">
-                <span class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">
-                    🎯 הזוכה בגלגל!
-                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">
+                        🎯 הזוכה בגלגל!
+                    </span>
+                    ${mappedHouse ? `<span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 font-black text-[11px]">${mappedHouse.icon} ${escapeHtml(mappedHouse.shortName)}</span>` : ''}
+                </div>
                 <div class="font-display text-2xl sm:text-3xl font-black text-yellow-300 drop-shadow leading-tight">
                     ${escapeHtml(viewState.wheelWinnerLabel)}
                 </div>
@@ -1385,9 +1743,7 @@
             </div>
         `;
 
-        if (flipInner) {
-            flipInner.classList.add('is-flipped');
-        }
+        if (flipInner) flipInner.classList.add('is-flipped');
         if (awardPanel) awardPanel.classList.remove('hidden');
         if (sel && viewState.wheelWinnerHouseId) {
             sel.value = String(viewState.wheelWinnerHouseId);
@@ -1400,7 +1756,7 @@
     }
 
     function spinWheel() {
-        if (viewState.wheelSpinning) return;
+        if (viewState.wheelSpinning || isGloballyFrozen()) return;
         const members = getActiveWheelMembers();
         if (members.length === 0) return;
 
@@ -1408,7 +1764,6 @@
         viewState.wheelSpinning = true;
         viewState.wheelPointsAwarded = false;
 
-        // החזרת הקלף לצד הקדמי בזמן הסיבוב
         const flipInner = document.getElementById('wheelFlipCardInner');
         if (flipInner) flipInner.classList.remove('is-flipped');
 
@@ -1477,6 +1832,8 @@
         }
 
         viewState.wheelTaskTimerInterval = setInterval(() => {
+            if (isGloballyFrozen()) return;
+
             viewState.wheelTaskTimerSec -= 1;
             if (disp) {
                 disp.textContent = viewState.wheelTaskTimerSec > 0 ? `⏱️ ${viewState.wheelTaskTimerSec} שנ׳` : '🔔 הזמן תם!';
@@ -1539,7 +1896,7 @@
     }
 
     // =========================================================================
-    // 8. נר 8: הבחירה של נועה + מעבר לפודיום המדורג
+    // 10. נר 8: הבחירה של נועה + מעבר לפודיום המדורג
     // =========================================================================
     function renderNoaStage(stage) {
         cleanup();
@@ -1550,6 +1907,7 @@
         if (!container || !data || !stage) return;
 
         viewState.noaBonusGiven = false;
+        viewState.noaChosenId = null;
         setHeaderBadge('👑 נר 8: הבחירה של נועה');
         if (clickers) clickers.setStudioMood('golden');
         if (audio) audio.playHost('host_noa_intro', { interrupt: true });
@@ -1602,11 +1960,15 @@
 
         const stage = data.getStage(8);
         const bonus = Number((stage && stage.bonusPoints) || 15);
-        const choice = stage && stage.choices && stage.choices.find((c) => c.id === choiceId);
+
+        // אם כבר נבחרה אפשרות בעבר – משאירים את הבחירה המקורית של נועה ורק מפוצצים קונפטי!
+        const effectiveChoiceId = viewState.noaBonusGiven && viewState.noaChosenId ? viewState.noaChosenId : choiceId;
+        const choice = stage && stage.choices && stage.choices.find((c) => c.id === effectiveChoiceId);
         const label = choice ? `${choice.icon} ${choice.title}` : '🎁 מתנה מנועה!';
 
         if (!viewState.noaBonusGiven) {
             viewState.noaBonusGiven = true;
+            viewState.noaChosenId = effectiveChoiceId;
             data.lightCandle(8);
 
             const deltas = {};
@@ -1617,12 +1979,15 @@
 
             if (clickers) clickers.syncStateToServer();
             if (app) app.renderScoreboard(deltas);
+
+            if (audio) {
+                audio.playHost('host_noa_bonus', { interrupt: true });
+            }
         }
 
         if (audio) {
             audio.playSfx('bonus');
             audio.burstConfetti(150);
-            audio.playHost('host_noa_bonus', { interrupt: true });
         }
 
         const banner = document.getElementById('noaResultBanner');
@@ -1632,7 +1997,7 @@
     }
 
     // =========================================================================
-    // 9. מצעד המהפכים המונפש בסוף כל נר (שדרוג 2 – כל 10 הבתים + שיאן מהירות)
+    // 11. מצעד המהפכים המונפש בסוף כל נר (כל 10 הבתים + שיאן מהירות)
     // =========================================================================
     function renderStageSummary(stage) {
         cleanup();
@@ -1665,7 +2030,6 @@
 
         container.innerHTML = `
             <div class="question-stage-card ${analytics.leaderChanged ? 'question-stage-golden' : ''} w-full h-full max-w-6xl rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
-                <!-- כותרת + התרעת מהפך + שיאן מהירות -->
                 <div class="flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div class="text-right">
                         <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-xs mb-1">
@@ -1690,7 +2054,6 @@
                     ` : ''}
                 </div>
 
-                <!-- גריד 2 עמודות לכל 10 הבתים עם עמודות מזנקות מ-0 -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2 flex-1 min-h-0 content-center overflow-y-auto pr-1">
                     ${sorted.map((h, idx) => {
                         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
@@ -1724,7 +2087,6 @@
                     }).join('')}
                 </div>
 
-                <!-- כפתורי המשך -->
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-1 shrink-0">
                     <button onclick="GameApp.goHome()"
                             class="px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-black text-sm sm:text-base transition">
@@ -1745,7 +2107,6 @@
             </div>
         `;
 
-        // הנפשת צמיחת העמודות מ-0% לאחוז האמיתי!
         setTimeout(() => {
             document.querySelectorAll('.summary-score-bar').forEach((bar) => {
                 const w = bar.getAttribute('data-target-width') || '10%';
@@ -1755,13 +2116,25 @@
     }
 
     // =========================================================================
-    // 10. טקס פודיום המנצחים המדורג: מקום 3 -> מקום 2 -> מקום 1! (שדרוג 5)
+    // 12. טקס פודיום המנצחים המדורג: משורשר onEnd – אפס קטיעות בקול המנחה!
     // =========================================================================
     function revealPodiumStepElement(id) {
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.remove('podium-step-hidden');
         el.classList.add('podium-step-revealed');
+    }
+
+    function schedulePodiumStep(delayMs, token, fn) {
+        const id = setTimeout(() => {
+            if (token !== viewState.podiumCeremonyToken) return;
+            if (isGloballyFrozen()) {
+                schedulePodiumStep(450, token, fn);
+                return;
+            }
+            fn();
+        }, delayMs);
+        viewState.podiumTimers.push(id);
     }
 
     function revealAllPodiumNow() {
@@ -1774,14 +2147,17 @@
 
         const audio = getAudio();
         if (audio) {
+            audio.stopHostVoice(false);
             audio.playSfx('fanfare');
             audio.burstConfetti(170);
             audio.burstGoldSparks(85);
+            audio.playHost('host_podium_1', { interrupt: true, maxDurationMs: 18000 });
         }
     }
 
     function runPodiumCeremony() {
         clearPodiumTimers();
+        const myToken = viewState.podiumCeremonyToken;
         viewState.podiumFullyRevealed = false;
 
         ['podiumStep3', 'podiumStep2', 'podiumStep1', 'podiumRestGrid'].forEach((id) => {
@@ -1796,33 +2172,10 @@
         if (skipBtn) skipBtn.classList.remove('hidden');
 
         const audio = getAudio();
+        const hostOn = Boolean(audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled() && !audio.isMasterMuted());
 
-        // שלב 1: חשיפת מקום 3 🥉
-        viewState.podiumTimers.push(setTimeout(() => {
-            revealPodiumStepElement('podiumStep3');
-            if (audio) {
-                audio.playSfx('podiumStep');
-                audio.playHost('host_podium_3', { interrupt: true });
-            }
-        }, 400));
-
-        // שלב 2: חשיפת מקום 2 🥈
-        viewState.podiumTimers.push(setTimeout(() => {
-            revealPodiumStepElement('podiumStep2');
-            if (audio) {
-                audio.playSfx('podiumStep');
-                audio.burstGoldSparks(45);
-                audio.playHost('host_podium_2', { interrupt: true });
-            }
-        }, 3600));
-
-        // שלב 3א: תיפוף מתח דרמטי לפני האלוף!
-        viewState.podiumTimers.push(setTimeout(() => {
-            if (audio) audio.playSoundboard('drumroll');
-        }, 6400));
-
-        // שלב 3ב: חשיפת מקום 1 🥇 עם כתר, קונפטי, תרועה וצרחת המנחה!
-        viewState.podiumTimers.push(setTimeout(() => {
+        const runStep1Winner = () => {
+            if (myToken !== viewState.podiumCeremonyToken) return;
             viewState.podiumFullyRevealed = true;
             revealPodiumStepElement('podiumStep1');
             revealPodiumStepElement('podiumRestGrid');
@@ -1830,11 +2183,53 @@
 
             if (audio) {
                 audio.playSfx('fanfare');
-                audio.burstConfetti(200);
-                audio.burstGoldSparks(100);
-                audio.playHost('host_podium_1', { interrupt: true });
+                audio.burstConfetti(210);
+                audio.burstGoldSparks(105);
+                audio.playHost('host_podium_1', { interrupt: true, maxDurationMs: 18000 });
             }
-        }, 8200));
+        };
+
+        const runDrumrollThenFirst = () => {
+            if (myToken !== viewState.podiumCeremonyToken) return;
+            if (audio) audio.playSoundboard('drumroll');
+            schedulePodiumStep(1950, myToken, runStep1Winner);
+        };
+
+        const runStep2Second = () => {
+            if (myToken !== viewState.podiumCeremonyToken) return;
+            revealPodiumStepElement('podiumStep2');
+            if (audio) {
+                audio.playSfx('podiumStep');
+                audio.burstGoldSparks(45);
+            }
+            if (hostOn && audio) {
+                audio.playHost('host_podium_2', {
+                    interrupt: true,
+                    maxDurationMs: 12000,
+                    onEnd: () => schedulePodiumStep(450, myToken, runDrumrollThenFirst)
+                });
+            } else {
+                schedulePodiumStep(2000, myToken, runDrumrollThenFirst);
+            }
+        };
+
+        const runStep3Third = () => {
+            if (myToken !== viewState.podiumCeremonyToken) return;
+            revealPodiumStepElement('podiumStep3');
+            if (audio) audio.playSfx('podiumStep');
+
+            if (hostOn && audio) {
+                audio.playHost('host_podium_3', {
+                    interrupt: true,
+                    maxDurationMs: 16000,
+                    onEnd: () => schedulePodiumStep(450, myToken, runStep2Second)
+                });
+            } else {
+                schedulePodiumStep(2000, myToken, runStep2Second);
+            }
+        };
+
+        schedulePodiumStep(400, myToken, runStep3Third);
     }
 
     function renderPodium() {
@@ -1850,7 +2245,7 @@
             clickers.syncStateToServer({ phase: 'podium' });
         }
 
-        const sorted = data.getHouses().slice().sort((a, b) => b.score - a.score);
+        const sorted = data.getSortedHousesSnapshot();
         const first = sorted[0];
         const second = sorted[1];
         const third = sorted[2];
@@ -1858,7 +2253,6 @@
 
         container.innerHTML = `
             <div class="question-stage-card question-stage-golden w-full h-full max-w-6xl rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
-                <!-- כותרת הפודיום -->
                 <div class="text-center shrink-0">
                     <div class="inline-block px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs sm:text-sm mb-1 shadow">
                         ✨ חנוכה שמח למשפחת תורג׳מן! ✨
@@ -1868,7 +2262,6 @@
                     </h2>
                 </div>
 
-                <!-- 3 עמודי הפודיום (נחשפים בהדרגה 3 -> 2 -> 1) -->
                 <div class="flex items-end justify-center gap-3 sm:gap-6 pt-2 shrink-0">
                     ${second ? `
                         <div id="podiumStep2" class="podium-step-hidden flex flex-col items-center w-28 sm:w-44">
@@ -1906,7 +2299,6 @@
                     ` : ''}
                 </div>
 
-                <!-- מקומות 4 עד 10 -->
                 <div id="podiumRestGrid" class="podium-step-hidden grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 shrink-0">
                     ${rest.map((h, i) => `
                         <div class="rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-center">
@@ -1918,11 +2310,10 @@
                     `).join('')}
                 </div>
 
-                <!-- כפתורי שליטה בטקס -->
                 <div class="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
                     <button id="podiumSkipBtn" onclick="GameViews.revealAllPodiumNow()"
                             class="px-4 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm shadow transition">
-                        ⚡ חשוף הכול מיד
+                        ⚡ חשוף הכול מיד (Enter)
                     </button>
                     <button onclick="GameViews.runPodiumCeremony()"
                             class="px-4 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-200 font-black text-sm transition">
@@ -1944,10 +2335,12 @@
     }
 
     // =========================================================================
-    // 11. חשיפת window.GameViews
+    // 13. חשיפת window.GameViews
     // =========================================================================
     window.GameViews = {
         cleanup,
+        renderLobby,
+        updateLobbyUI,
         renderHome,
         renderQuizStage,
         renderBuzzerStage,
@@ -1956,6 +2349,8 @@
         renderStageSummary,
         renderPodium,
 
+        buildTop3StripHtml,
+        updateTop3Bars,
         updateHouseLockMeter,
         showGiantWinnerOverlay,
         closeGiantWinnerOverlay,
@@ -1975,6 +2370,8 @@
         awardWheelPoints,
 
         triggerNoaChoice,
+        isNoaBonusGiven: () => Boolean(viewState.noaBonusGiven),
+        isPodiumFullyRevealed: () => Boolean(viewState.podiumFullyRevealed),
         runPodiumCeremony,
         revealAllPodiumNow
     };

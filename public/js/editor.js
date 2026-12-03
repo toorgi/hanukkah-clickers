@@ -1,17 +1,14 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ה׳)
-   חלונית הגדרות v2 ועורך החלפת כל סוגי השאלות: public/js/editor.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 4)
+   חלונית הגדרות v3 ועורך החלפת כל סוגי השאלות: public/js/editor.js
    חושף את האובייקט הגלובלי: window.QuestionEditor
 
    כולל:
-   1. לשונית 1 – תזמונים, הנפשה וסאונד:
-      - זמן קריאה והנפשה (מוגבל 0–15 שניות, ברירת מחדל 8)
-      - משך שעון עצר למענה (ברירת מחדל 10 שנ׳) וזמן חשיפה (6 שנ׳)
-      - קצב הנפשת 4 התשובות אחת-אחת (מהיר / רגיל / דרמטי)
-      - קוד כניסה משפחתי (PIN) לאחים מחו״ל (/play)
-      - מתגי זרימה אוטומטית, מסך זוכים ענק, מנחה קולי אנושי ובאזזר אוטומטי
-   2. לשונית 2 – עורך מלא להחלפה, עריכה, הוספה, שינוי סדר ושחזור של
-      כל השאלות, התעודות, אתגרי הבאזזר ומשימות הגלגל בנרות 1–7
+   1. השהיה אוטומטית של שעון השאלה בפתיחת החלונית וחזרה בסגירה
+   2. לשונית 1 – תזמונים (עד 15 שנ׳ קריאה), מספר טלפון ושלוחה, PIN לחו״ל,
+      מיקסר עוצמות נפרד (BGM % / Host %), קישור Google Meet גיבוי ומתגי אולפן
+   3. לשונית 2 – עורך שאלות חי (oninput לשמירה מיידית בזמן הקלדה ללא אובדן אות!)
+      כולל עדכון אוטומטי של שם זוכה התעודה (recipient) בנר 6
    ============================================================================ */
 
 (function () {
@@ -23,8 +20,8 @@
     // 1. מצב פנימי של העורך
     // =========================================================================
     const editorState = {
-        activeTab: 'timings',   // 'timings' | 'questions'
-        selectedCandleId: 1,    // נר 1 עד 7
+        activeTab: 'timings',
+        selectedCandleId: 1,
         hasChanges: false
     };
 
@@ -70,6 +67,11 @@
         const modal = document.getElementById('settingsModal');
         if (!modal) return;
 
+        const clickers = getClickers();
+        if (clickers && typeof clickers.pauseForModal === 'function') {
+            clickers.pauseForModal();
+        }
+
         editorState.hasChanges = false;
         loadTimingsIntoForm();
         switchTab(initialTab);
@@ -85,12 +87,15 @@
             modal.classList.remove('flex');
         }
 
+        const clickers = getClickers();
         if (editorState.hasChanges) {
             editorState.hasChanges = false;
             const app = getApp();
             if (app && typeof app.refreshCurrentView === 'function') {
                 app.refreshCurrentView(true);
             }
+        } else if (clickers && typeof clickers.resumeAfterModal === 'function') {
+            clickers.resumeAfterModal();
         }
     }
 
@@ -132,7 +137,7 @@
     }
 
     // =========================================================================
-    // 4. לשונית 1: הגדרות תזמון (עד 15 שנ׳), קצב הנפשה, PIN, מנחה ובאזזר
+    // 4. לשונית 1: תזמונים, טלפון, מיקסר ווליום, PIN וגיבוי Meet
     // =========================================================================
     function loadTimingsIntoForm() {
         const data = getData();
@@ -142,8 +147,15 @@
         const readEl = document.getElementById('settingReadDelay');
         const answerEl = document.getElementById('settingAnswerTime');
         const revealEl = document.getElementById('settingRevealTime');
+        const phoneEl = document.getElementById('settingPhoneNumber');
+        const extEl = document.getElementById('settingPhoneExt');
         const animSpeedEl = document.getElementById('settingAnimSpeed');
         const pinEl = document.getElementById('settingFamilyPin');
+        const bgmVolEl = document.getElementById('settingBgmVolume');
+        const bgmVolVal = document.getElementById('settingBgmVolumeVal');
+        const hostVolEl = document.getElementById('settingHostVolume');
+        const hostVolVal = document.getElementById('settingHostVolumeVal');
+        const meetUrlEl = document.getElementById('settingMeetFallbackUrl');
         const autoFlowEl = document.getElementById('settingAutoFlow');
         const giantEl = document.getElementById('settingGiantWinner');
         const hostVoiceEl = document.getElementById('settingHostVoice');
@@ -152,8 +164,20 @@
         if (readEl) readEl.value = s.readDelaySec ?? 8;
         if (answerEl) answerEl.value = s.answerDurationSec ?? 10;
         if (revealEl) revealEl.value = s.revealDurationSec ?? 6;
+        if (phoneEl) phoneEl.value = s.phoneNumber || '077-532-9536';
+        if (extEl) extEl.value = s.phoneExt || '7';
         if (animSpeedEl) animSpeedEl.value = s.animSpeed || 'normal';
         if (pinEl) pinEl.value = s.familyPin || '2026';
+
+        const bgmPct = Math.round((Number(s.bgmVolume ?? 0.35)) * 100);
+        if (bgmVolEl) bgmVolEl.value = bgmPct;
+        if (bgmVolVal) bgmVolVal.textContent = `${bgmPct}%`;
+
+        const hostPct = Math.round((Number(s.hostVolume ?? 1.0)) * 100);
+        if (hostVolEl) hostVolEl.value = hostPct;
+        if (hostVolVal) hostVolVal.textContent = `${hostPct}%`;
+
+        if (meetUrlEl) meetUrlEl.value = s.meetFallbackUrl || '';
         if (autoFlowEl) autoFlowEl.checked = s.autoFlow !== false;
         if (giantEl) giantEl.checked = s.giantWinnerEnabled !== false;
         if (hostVoiceEl) hostVoiceEl.checked = s.hostVoiceEnabled !== false;
@@ -167,12 +191,16 @@
         const clickers = getClickers();
         if (!data) return;
 
-        // שמירה קשיחה על מגבלת 15 שניות מקסימום לזמן הקריאה!
         const readVal = Math.max(0, Math.min(15, Number(document.getElementById('settingReadDelay')?.value ?? 8)));
         const answerVal = Math.max(3, Math.min(60, Number(document.getElementById('settingAnswerTime')?.value ?? 10)));
         const revealVal = Math.max(2, Math.min(30, Number(document.getElementById('settingRevealTime')?.value ?? 6)));
+        const phoneVal = String(document.getElementById('settingPhoneNumber')?.value || '077-532-9536').trim() || '077-532-9536';
+        const extVal = String(document.getElementById('settingPhoneExt')?.value || '7').trim() || '7';
         const animSpeedVal = document.getElementById('settingAnimSpeed')?.value || 'normal';
         const familyPinVal = String(document.getElementById('settingFamilyPin')?.value || '2026').trim() || '2026';
+        const bgmVolVal = Math.max(5, Math.min(100, Number(document.getElementById('settingBgmVolume')?.value ?? 35))) / 100;
+        const hostVolVal = Math.max(10, Math.min(100, Number(document.getElementById('settingHostVolume')?.value ?? 100))) / 100;
+        const meetUrlVal = String(document.getElementById('settingMeetFallbackUrl')?.value || '').trim();
         const autoFlowVal = Boolean(document.getElementById('settingAutoFlow')?.checked);
         const giantVal = Boolean(document.getElementById('settingGiantWinner')?.checked);
         const hostVoiceVal = Boolean(document.getElementById('settingHostVoice')?.checked);
@@ -182,26 +210,36 @@
             readDelaySec: readVal,
             answerDurationSec: answerVal,
             revealDurationSec: revealVal,
+            phoneNumber: phoneVal,
+            phoneExt: extVal,
             animSpeed: animSpeedVal,
             familyPin: familyPinVal,
+            bgmVolume: bgmVolVal,
+            hostVolume: hostVolVal,
+            meetFallbackUrl: meetUrlVal,
             autoFlow: autoFlowVal,
             giantWinnerEnabled: giantVal,
             hostVoiceEnabled: hostVoiceVal,
             autoBuzzer: autoBuzzerVal
         });
 
-        // עדכון מיידי של מתג המנחה ב-AudioFX ושל ה-PIN בשרת לחו״ל (/play)
-        if (audio && typeof audio.setHostVoiceEnabled === 'function') {
-            audio.setHostVoiceEnabled(hostVoiceVal);
+        if (audio) {
+            if (typeof audio.setHostVoiceEnabled === 'function') audio.setHostVoiceEnabled(hostVoiceVal);
+            if (typeof audio.setBgmVolume === 'function') audio.setBgmVolume(bgmVolVal);
+            if (typeof audio.setHostVolume === 'function') audio.setHostVolume(hostVolVal);
             audio.playSfx('click');
         }
-        if (clickers && typeof clickers.syncStateToServer === 'function') {
-            clickers.syncStateToServer();
+        if (app && typeof app.syncPhoneDisplays === 'function') {
+            app.syncPhoneDisplays();
+        }
+        if (clickers) {
+            if (typeof clickers.syncStateToServer === 'function') clickers.syncStateToServer();
+            if (typeof clickers.updateVideoControlsUI === 'function') clickers.updateVideoControlsUI();
         }
 
         editorState.hasChanges = true;
         if (app && typeof app.showToast === 'function') {
-            app.showToast(`💾 ההגדרות נשמרו (${readVal} שנ׳ קריאה ← ${answerVal} שנ׳ מענה | PIN: ${familyPinVal})`);
+            app.showToast(`💾 ההגדרות נשמרו (${readVal}/${answerVal}/${revealVal} שנ׳ | ☎️ ${phoneVal} שלוחה ${extVal})`);
         }
         closeModal();
     }
@@ -217,18 +255,18 @@
         editorState.hasChanges = true;
 
         if (audio) {
-            if (typeof audio.setHostVoiceEnabled === 'function') {
-                audio.setHostVoiceEnabled(reset.hostVoiceEnabled !== false);
-            }
+            if (typeof audio.setHostVoiceEnabled === 'function') audio.setHostVoiceEnabled(reset.hostVoiceEnabled !== false);
+            if (typeof audio.setBgmVolume === 'function') audio.setBgmVolume(reset.bgmVolume);
+            if (typeof audio.setHostVolume === 'function') audio.setHostVolume(reset.hostVolume);
             audio.playSfx('click');
         }
         if (app && typeof app.showToast === 'function') {
-            app.showToast('↺ ההגדרות אופסו לברירת המחדל (8 שנ׳ קריאה / 10 שנ׳ מענה / 6 שנ׳ חשיפה)');
+            app.showToast('↺ ההגדרות אופסו לברירת המחדל (8 / 10 / 6 שנ׳)');
         }
     }
 
     // =========================================================================
-    // 5. לשונית 2: עורך והחלפת כל סוגי השאלות והאתגרים (נרות 1–7)
+    // 5. לשונית 2: עורך והחלפת כל סוגי השאלות (נרות 1–7) עם שמירה חיה oninput!
     // =========================================================================
     function renderAll() {
         renderCandleTabs();
@@ -276,7 +314,7 @@
                             ${isCert ? '🎓 תעודה' : '❓ שאלה'} #${idx + 1} מתוך ${total}
                         </span>
                         <input type="text" value="${escapeHtml(item.tag || '')}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
                                placeholder="תגית / כותרת משנה"
                                class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-amber-200 w-48 sm:w-64 focus:border-amber-400 focus:outline-none">
                     </div>
@@ -301,7 +339,7 @@
                     <div>
                         <label class="block text-[11px] font-black text-yellow-300 mb-1">שם התעודה:</label>
                         <input type="text" value="${escapeHtml(item.title || '')}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
                                placeholder="למשל: תעודת אלופי המשפחה"
                                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-yellow-200 focus:border-amber-400 focus:outline-none">
                     </div>
@@ -310,7 +348,7 @@
                 <div>
                     <label class="block text-[11px] font-black text-slate-300 mb-1">${isCert ? 'תיאור התעודה:' : 'נוסח השאלה:'}</label>
                     <textarea rows="2"
-                              onchange="QuestionEditor.updateItemField(${idx}, 'question', this.value)"
+                              oninput="QuestionEditor.updateItemField(${idx}, 'question', this.value)"
                               placeholder="הקלד כאן את השאלה..."
                               class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white focus:border-amber-400 focus:outline-none">${escapeHtml(item.question || '')}</textarea>
                 </div>
@@ -329,7 +367,7 @@
                                     <span class="text-xs font-black ${isRight ? 'text-emerald-300' : 'text-slate-300'}">${digit} (${HEBREW_LETTERS[optIdx]})</span>
                                 </label>
                                 <input type="text" value="${escapeHtml(opt)}"
-                                       onchange="QuestionEditor.updateOption(${idx}, ${optIdx}, this.value)"
+                                       oninput="QuestionEditor.updateOption(${idx}, ${optIdx}, this.value)"
                                        placeholder="אפשרות ${digit}"
                                        class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs sm:text-sm font-bold text-white focus:border-amber-400 focus:outline-none">
                             </div>
@@ -341,7 +379,7 @@
                     <div class="lg:col-span-6">
                         <label class="block text-[11px] font-black text-emerald-300 mb-1">הודעת חשיפה / הסבר קצר:</label>
                         <input type="text" value="${escapeHtml(item.explanation || '')}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'explanation', this.value)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'explanation', this.value)"
                                placeholder="טקסט שיוצג בחשיפת התשובה..."
                                class="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-bold text-emerald-100 focus:border-emerald-400 focus:outline-none">
                     </div>
@@ -349,7 +387,7 @@
                     <div class="lg:col-span-2">
                         <label class="block text-[11px] font-black text-amber-300 mb-1">ניקוד בסיס:</label>
                         <input type="number" min="5" max="100" step="5" value="${Number(item.points || 15)}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 15)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 15)"
                                class="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-center text-white">
                     </div>
 
@@ -384,7 +422,7 @@
                             🚨 אתגר אבא המורה #${idx + 1} מתוך ${total}
                         </span>
                         <input type="text" value="${escapeHtml(item.tag || '')}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
                                class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-rose-200 w-48">
                     </div>
 
@@ -399,19 +437,19 @@
                     <div class="md:col-span-6">
                         <label class="block text-[11px] font-black text-amber-300 mb-1">כותרת האתגר:</label>
                         <input type="text" value="${escapeHtml(item.title || '')}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
                                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-white">
                     </div>
                     <div class="md:col-span-3">
                         <label class="block text-[11px] font-black text-emerald-300 mb-1">טיימר משימה (שניות):</label>
                         <input type="number" min="5" max="120" value="${Number(item.timerSec || 15)}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'timerSec', Number(this.value) || 15)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'timerSec', Number(this.value) || 15)"
                                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-center text-white">
                     </div>
                     <div class="md:col-span-3">
                         <label class="block text-[11px] font-black text-amber-300 mb-1">ניקוד למצטיין (100):</label>
                         <input type="number" min="5" max="100" step="5" value="${Number(item.points || 20)}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 20)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 20)"
                                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-center text-white">
                     </div>
                 </div>
@@ -419,7 +457,7 @@
                 <div>
                     <label class="block text-[11px] font-black text-slate-300 mb-1">תיאור המשימה מול אבא המורה:</label>
                     <textarea rows="2"
-                              onchange="QuestionEditor.updateItemField(${idx}, 'prompt', this.value)"
+                              oninput="QuestionEditor.updateItemField(${idx}, 'prompt', this.value)"
                               class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white">${escapeHtml(item.prompt || '')}</textarea>
                 </div>
             </div>
@@ -435,21 +473,21 @@
                             🎡 משימת גלגל #${idx + 1} מתוך ${total}
                         </span>
                         <input type="text" value="${escapeHtml(item.tag || '')}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
                                class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-pink-200 w-36">
                     </div>
 
                     <div class="flex items-center gap-2">
                         <label class="text-xs font-black text-amber-300">נק׳:</label>
                         <input type="number" min="5" max="100" step="5" value="${Number(item.points || 20)}"
-                               onchange="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 20)"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 20)"
                                class="w-16 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-black text-center text-white">
                         <button onclick="QuestionEditor.deleteItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-950 hover:bg-rose-700 text-rose-200 text-xs font-bold">🗑️ מחק</button>
                     </div>
                 </div>
 
                 <textarea rows="2"
-                          onchange="QuestionEditor.updateItemField(${idx}, 'text', this.value)"
+                          oninput="QuestionEditor.updateItemField(${idx}, 'text', this.value)"
                           class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white">${escapeHtml(item.text || '')}</textarea>
             </div>
         `;
@@ -476,12 +514,8 @@
         }
 
         listEl.innerHTML = items.map((item, idx) => {
-            if (stage.type === 'buzzer') {
-                return buildBuzzerCardHtml(stage, item, idx, items.length);
-            }
-            if (stage.type === 'wheel') {
-                return buildWheelCardHtml(item, idx, items.length);
-            }
+            if (stage.type === 'buzzer') return buildBuzzerCardHtml(stage, item, idx, items.length);
+            if (stage.type === 'wheel') return buildWheelCardHtml(item, idx, items.length);
             return buildQuizCardHtml(stage, item, idx, items.length);
         }).join('');
     }
@@ -502,10 +536,14 @@
         if (!stage || !stage.items || !stage.items[idx]) return;
 
         stage.items[idx][field] = value;
-        if (stage.type === 'certificates' && field === 'options') {
+
+        // עדכון אוטומטי של זוכה התעודה (recipient) בנר 6 כשמשנים תשובה נכונה!
+        if (stage.type === 'certificates' && (field === 'correct' || field === 'options')) {
             const cIdx = Math.max(0, Math.min(3, parseInt(stage.items[idx].correct || '1', 10) - 1));
-            stage.items[idx].recipient = stage.items[idx].options[cIdx] || '';
+            const opts = Array.isArray(stage.items[idx].options) ? stage.items[idx].options : [];
+            stage.items[idx].recipient = opts[cIdx] || '';
         }
+
         commitStageChanges(`✅ נשמר עדכון בפריט #${idx + 1}`);
         if (field === 'correct') {
             renderItemsList();
@@ -602,9 +640,7 @@
         renderAll();
 
         const listEl = document.getElementById('editorItemsList');
-        if (listEl) {
-            listEl.scrollTop = listEl.scrollHeight;
-        }
+        if (listEl) listEl.scrollTop = listEl.scrollHeight;
     }
 
     function moveItem(idx, direction) {

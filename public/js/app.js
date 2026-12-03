@@ -1,29 +1,32 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v2 – שלב ה׳)
-   מנהל המשחק הראשי: public/js/app.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.0 – פעימה 4)
+   מנהל המשחק הראשי ומנוע קיצורי המקלדת: public/js/app.js
    חושף את האובייקט הגלובלי: window.GameApp
 
    כולל:
-   1. פתיחת שידור חי ומסך מלא בלחיצה אחת (startStudioBroadcast + host_welcome)
-   2. ניווט חלק בין החנוכייה, הנרות, מצעד המהפכים והפודיום המדורג
-   3. צילום דירוג אוטומטי בתחילת כל נר עבור מצעד המהפכים
-   4. לוח 10 הבתים התחתון עם קפיצות ניקוד צפות וסנכרון מלא לאחים בחו״ל (/play)
-   5. קיצורי מקלדת חכמים: Space (נועה/גלגל), P (השהה/המשך שעון), Esc (סגירה)
+   1. פתיחת שידור חי למסך הלובי או ישר לחנוכייה + סנכרון טלפון בכל המסכים
+   2. כפתור ומנגנון עצור/המשך תוכנית גלובלי (P / Pause) שמקפיא שעון, שמע ושרת
+      תוך שמירה על שיחת הווידאו מול חו"ל פתוחה ופעילה!
+   3. ניהול ערכת נושא (🌑 כהה עמוק כברירת מחדל / 🎭 אולפן כחול – מקש D)
+   4. ניווט חלק בין הלובי החי, החנוכייה, הנרות, מצעד המהפכים והפודיום
+   5. מנוע קיצורי מקלדת מלא למנחה:
+      P, M, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?/H, Esc
    ============================================================================ */
 
 (function () {
     'use strict';
 
     // =========================================================================
-    // 1. מצב הניווט והתצוגה הפעילה
+    // 1. מצב הניווט, ההקפאה הגלובלית והתצוגה הפעילה
     // =========================================================================
     const appState = {
-        currentView: 'home',   // 'home' | 'stage' | 'summary' | 'podium'
+        currentView: 'home',   // 'lobby' | 'home' | 'stage' | 'summary' | 'podium'
         activeStageId: null,
         activeItemIndex: 0,
         votedHouseIds: new Set(),
         toastTimer: null,
-        broadcastStarted: false
+        broadcastStarted: false,
+        globalFrozen: false
     };
 
     // =========================================================================
@@ -70,9 +73,125 @@
     }
 
     // =========================================================================
-    // 3. הזנקת שידור חי (פותח שמע, מוזיקת רקע, מנחה פתיחה ומסך מלא בלחיצה!)
+    // 3. סנכרון תצוגת טלפון וערכת נושא (🌑 כהה עמוק / 🎭 אולפן כחול)
     // =========================================================================
-    function startStudioBroadcast(enterFullscreen = true) {
+    function syncPhoneDisplays() {
+        const data = getData();
+        if (!data) return;
+        const s = data.getSettings();
+        const phone = s.phoneNumber || '077-532-9536';
+        const ext = s.phoneExt || '7';
+
+        document.querySelectorAll('.js-phone-display').forEach((el) => {
+            el.textContent = phone;
+        });
+        document.querySelectorAll('.js-ext-display').forEach((el) => {
+            el.textContent = ext;
+        });
+    }
+
+    function applyThemeUI(theme) {
+        const resolved = theme === 'studio' ? 'studio' : 'obsidian';
+        if (document && document.body) {
+            document.body.classList.toggle('theme-obsidian', resolved === 'obsidian');
+            document.body.classList.toggle('theme-studio', resolved === 'studio');
+        }
+        const btn = document.getElementById('themeToggleBtn');
+        if (btn) {
+            btn.textContent = resolved === 'obsidian' ? '🌑' : '🎭';
+            btn.title = resolved === 'obsidian'
+                ? 'מצב כהה עמוק פעיל – לחץ למעבר לאולפן כחול (מקש D)'
+                : 'מצב אולפן כחול פעיל – לחץ למעבר לכהה עמוק (מקש D)';
+        }
+    }
+
+    function toggleTheme(forceTheme) {
+        const data = getData();
+        const audio = getAudio();
+        const current = data ? data.getSettings().theme : 'obsidian';
+        const next = forceTheme || (current === 'obsidian' ? 'studio' : 'obsidian');
+
+        if (data) data.saveSettings({ theme: next });
+        applyThemeUI(next);
+
+        if (audio) audio.playSfx('click');
+        showToast(next === 'obsidian' ? '🌑 מצב כהה עמוק (למקרן ללא סנוור)' : '🎭 מצב אולפן כחול חגיגי');
+        return next;
+    }
+
+    // =========================================================================
+    // 4. כפתור חירום גלובלי: "⏸️ עצור תוכנית / המשך" (P)
+    // =========================================================================
+    function updateGlobalFreezeUI() {
+        const frozen = appState.globalFrozen;
+        if (document && document.body) {
+            document.body.classList.toggle('show-frozen', frozen);
+        }
+
+        const banner = document.getElementById('globalFreezeBanner');
+        if (banner) {
+            banner.classList.toggle('hidden', !frozen);
+            banner.classList.toggle('flex', frozen);
+        }
+
+        const btn = document.getElementById('globalFreezeBtn');
+        const icon = document.getElementById('globalFreezeIcon');
+        const label = document.getElementById('globalFreezeLabel');
+
+        if (btn) {
+            btn.className = frozen
+                ? 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 border border-emerald-200 text-slate-950 text-xs font-black shadow-lg animate-pulse transition shrink-0'
+                : 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/70 text-amber-200 text-xs font-black transition shrink-0';
+        }
+        if (icon) icon.textContent = frozen ? '▶️' : '⏸️';
+        if (label) label.textContent = frozen ? 'המשך תוכנית' : 'עצור תוכנית';
+    }
+
+    function setGlobalFreeze(frozen, reason = '') {
+        const next = Boolean(frozen);
+        if (next === appState.globalFrozen) {
+            updateGlobalFreezeUI();
+            return appState.globalFrozen;
+        }
+
+        const audio = getAudio();
+        const clickers = getClickers();
+
+        if (next) {
+            if (audio) {
+                audio.playSfx('freeze');
+                audio.freezeAudio();
+            }
+            appState.globalFrozen = true;
+            if (clickers && typeof clickers.setGlobalFreeze === 'function') {
+                clickers.setGlobalFreeze(true, reason);
+            }
+            updateGlobalFreezeUI();
+            showToast('⏸️ התוכנית נעצרה זמנית – לחצו P או "▶️ המשך תוכנית" כשמוכנים');
+        } else {
+            appState.globalFrozen = false;
+            if (clickers && typeof clickers.setGlobalFreeze === 'function') {
+                clickers.setGlobalFreeze(false);
+            }
+            if (audio) {
+                audio.unfreezeAudio();
+                audio.playSfx('unfreeze');
+            }
+            updateGlobalFreezeUI();
+            showToast('▶️ התוכנית ממשיכה מאותה שנייה!');
+        }
+
+        return appState.globalFrozen;
+    }
+
+    function toggleGlobalFreeze(reason = '') {
+        return setGlobalFreeze(!appState.globalFrozen, reason);
+    }
+
+    // =========================================================================
+    // 5. הזנקת שידור חי (לובי / חנוכייה + פתיחת שמע ומסך מלא בלחיצה)
+    // =========================================================================
+    function startStudioBroadcast(enterFullscreen = true, targetView = 'lobby') {
         appState.broadcastStarted = true;
 
         const gate = document.getElementById('studioStartGate');
@@ -97,12 +216,37 @@
             audio.playHost('host_welcome', { interrupt: true });
         }
 
-        showToast('🎬 השידור החי של "המרוץ לאור" יצא לדרך!');
+        if (targetView === 'lobby') {
+            openLobby();
+            showToast('🏠 לובי החיבורים פתוח – רואים בזמן אמת מי מחובר!');
+        } else {
+            goHome();
+            showToast('🎬 השידור החי של "המרוץ לאור" יצא לדרך!');
+        }
     }
 
     // =========================================================================
-    // 4. ניווט בין מסך החנוכייה, הנרות, מצעד המהפכים ופודיום המנצחים
+    // 6. ניווט בין הלובי החי, החנוכייה, הנרות, מצעד המהפכים והפודיום
     // =========================================================================
+    function openLobby() {
+        const clickers = getClickers();
+        const views = getViews();
+        const audio = getAudio();
+
+        if (audio) audio.stopHostVoice(false);
+        if (clickers) clickers.stopRound('idle');
+
+        appState.currentView = 'lobby';
+        appState.activeStageId = null;
+        appState.activeItemIndex = 0;
+        clearVotedMarks();
+
+        if (views && typeof views.renderLobby === 'function') {
+            views.renderLobby();
+        }
+        syncPhoneDisplays();
+    }
+
     function goHome() {
         const clickers = getClickers();
         const views = getViews();
@@ -117,6 +261,7 @@
         clearVotedMarks();
 
         if (views) views.renderHome();
+        syncPhoneDisplays();
     }
 
     function openStage(stageId, itemIndex = 0, options = {}) {
@@ -140,12 +285,12 @@
         appState.activeItemIndex = Math.max(0, Number(itemIndex) || 0);
         clearVotedMarks();
 
-        // שמירת צילום דירוג וניקוד בתחילת נר חדש עבור מצעד המהפכים
+        // שמירת צילום דירוג בתחילת נר חדש + מניעת התנגשות קול מנחה בכניסה לנר 6
         if (isNewStageEntry) {
             data.snapshotStageStart(stage.id);
             if (audio) {
                 audio.playSfx('candle');
-                if ([1, 2, 5, 6].includes(stage.id)) {
+                if ([1, 2, 5].includes(stage.id)) {
                     audio.playHost('host_candle_lit', { interrupt: true });
                 }
             }
@@ -162,6 +307,7 @@
         } else {
             goHome();
         }
+        syncPhoneDisplays();
     }
 
     function prevItem() {
@@ -222,9 +368,6 @@
         if (views) views.renderPodium();
     }
 
-    /**
-     * פעולת "השמש של נועה" (לחיצה על השמש בחנוכייה או מקש רווח Space)
-     */
     function triggerNoaAction() {
         const data = getData();
         const views = getViews();
@@ -236,7 +379,11 @@
         }
 
         if (appState.currentView === 'stage' && appState.activeStageId === 8) {
-            views.triggerNoaChoice('sufganiya');
+            if (typeof views.isNoaBonusGiven === 'function' && views.isNoaBonusGiven()) {
+                openPodium();
+            } else {
+                views.triggerNoaChoice('sufganiya');
+            }
             return;
         }
 
@@ -249,7 +396,10 @@
     }
 
     function refreshCurrentView(skipGoldenAlert = false) {
-        if (appState.currentView === 'home') {
+        syncPhoneDisplays();
+        if (appState.currentView === 'lobby') {
+            openLobby();
+        } else if (appState.currentView === 'home') {
             goHome();
         } else if (appState.currentView === 'stage' && appState.activeStageId) {
             openStage(appState.activeStageId, appState.activeItemIndex, {
@@ -266,7 +416,7 @@
     }
 
     // =========================================================================
-    // 5. לוח הניקוד המשפחתי החי (10 בתים) + קפיצות ניקוד צפות + סנכרון חו״ל
+    // 7. לוח הניקוד המשפחתי החי (10 בתים) + סנכרון פס שלישיית הצמרת
     // =========================================================================
     function renderScoreboard(scoreDeltas = {}) {
         const grid = document.getElementById('scoreboardGrid');
@@ -312,6 +462,11 @@
                 </div>
             `;
         }).join('');
+
+        const views = getViews();
+        if (views && typeof views.updateTop3Bars === 'function') {
+            views.updateTop3Bars(false);
+        }
     }
 
     function adjustScore(houseId, delta) {
@@ -333,9 +488,7 @@
         const id = Number(houseId);
         appState.votedHouseIds.add(id);
         const card = document.getElementById(`houseCard_${id}`);
-        if (card) {
-            card.classList.add('house-card-voted');
-        }
+        if (card) card.classList.add('house-card-voted');
     }
 
     function clearVotedMarks() {
@@ -346,8 +499,17 @@
     }
 
     // =========================================================================
-    // 6. חלונית איפוס משחק מעוצבת (#customModal) ומסך מלא
+    // 8. חלוניות אישור, עזרת קיצורי מקלדת (?) ומסך מלא
     // =========================================================================
+    function toggleShortcutsModal(forceOpen) {
+        const modal = document.getElementById('shortcutsModal');
+        if (!modal) return;
+        const currentlyOpen = !modal.classList.contains('hidden');
+        const next = typeof forceOpen === 'boolean' ? forceOpen : !currentlyOpen;
+        modal.classList.toggle('hidden', !next);
+        modal.classList.toggle('flex', next);
+    }
+
     function openResetModal() {
         const modal = document.getElementById('customModal');
         const iconEl = document.getElementById('modalIcon');
@@ -360,7 +522,7 @@
         if (iconEl) iconEl.textContent = '🔄';
         if (titleEl) titleEl.textContent = 'איפוס ניקוד ונרות המשחק';
         if (textEl) {
-            textEl.textContent = 'האם לאפס את הניקוד של כל 10 הבתים ואת הנרות שהודלקו כדי להתחיל משחק חדש? (השאלות, קוד ה-PIN ומיפוי הטלפונים יישמרו).';
+            textEl.textContent = 'האם לאפס את הניקוד של כל 10 הבתים ואת הנרות שהודלקו כדי להתחיל משחק חדש? (השאלות, מספר הטלפון, קוד ה-PIN ומיפוי הטלפונים יישמרו).';
         }
         if (btnsEl) {
             btnsEl.innerHTML = `
@@ -393,6 +555,7 @@
         const clickers = getClickers();
         if (data) data.resetScoresAndProgress();
 
+        if (appState.globalFrozen) setGlobalFreeze(false);
         closeModal();
         renderScoreboard();
         if (clickers) clickers.syncStateToServer({ phase: 'idle' });
@@ -413,26 +576,71 @@
     }
 
     // =========================================================================
-    // 7. קיצורי מקלדת חכמים (Space, P להשהיה, Escape) ואתחול המערכת
+    // 9. מנוע קיצורי המקלדת המלא למנחה (P, M, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?, Esc)
     // =========================================================================
-    function isAnyModalOpen() {
-        const ids = ['studioStartGate', 'customModal', 'clickerModal', 'settingsModal', 'giantWinnerOverlay'];
+    function isBlockingModalOpen() {
+        const ids = ['studioStartGate', 'customModal', 'clickerModal', 'settingsModal', 'shortcutsModal'];
         return ids.some((id) => {
             const el = document.getElementById(id);
             return el && !el.classList.contains('hidden');
         });
     }
 
+    function isGiantOverlayOpen() {
+        const el = document.getElementById('giantWinnerOverlay');
+        return Boolean(el && !el.classList.contains('hidden'));
+    }
+
+    function handleSmartAdvanceKey() {
+        const clickers = getClickers();
+        const views = getViews();
+
+        if (isGiantOverlayOpen()) {
+            nextFromOverlay();
+            return;
+        }
+
+        if (appState.currentView === 'lobby') {
+            goHome();
+            return;
+        }
+
+        if (appState.currentView === 'podium') {
+            if (views && !views.isPodiumFullyRevealed()) {
+                views.revealAllPodiumNow();
+            }
+            return;
+        }
+
+        if (appState.currentView === 'stage' && clickers) {
+            const phase = clickers.getPhase();
+            if (phase === 'golden_alert' || phase === 'reading') {
+                clickers.skipReadDelay();
+                return;
+            }
+            if (phase === 'answering') {
+                clickers.closeAndReveal();
+                return;
+            }
+            if (phase === 'revealed' || appState.activeStageId === 3) {
+                nextItem();
+            }
+        }
+    }
+
     function bindGlobalShortcuts() {
         document.addEventListener('keydown', (e) => {
-            const tag = (e.target && e.target.tagName) || '';
-            const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+            const target = e.target;
+            const tag = (target && target.tagName) || '';
+            const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target && target.isContentEditable);
 
+            // Esc עובד תמיד לסגירת חלוניות
             if (e.code === 'Escape') {
                 const views = getViews();
                 const clickers = getClickers();
                 const editor = window.QuestionEditor;
 
+                toggleShortcutsModal(false);
                 if (views) views.closeGiantWinnerOverlay(true);
                 closeModal();
                 if (clickers) clickers.closeModal();
@@ -440,21 +648,107 @@
                 return;
             }
 
-            if (isTyping || isAnyModalOpen()) return;
+            if (isTyping) return;
 
-            // מקש P – השהיה / המשך שעון מהיר לבמאי
-            if (e.code === 'KeyP' && appState.currentView === 'stage') {
-                const clickers = getClickers();
-                if (clickers) {
-                    e.preventDefault();
-                    clickers.togglePause();
-                }
+            // מקש ? או H – עזרת קיצורי מקלדת
+            if (e.key === '?' || e.code === 'KeyH') {
+                if (!document.getElementById('studioStartGate')?.classList.contains('hidden')) return;
+                e.preventDefault();
+                toggleShortcutsModal();
                 return;
             }
 
-            // מקש Space – השמש של נועה / סיבוב הגלגל / בחירת נועה
+            if (isBlockingModalOpen()) return;
+
+            const audio = getAudio();
+            const clickers = getClickers();
+
+            // P או Pause – עצור / המשך תוכנית גלובלית
+            if (e.code === 'KeyP' || e.code === 'Pause') {
+                e.preventDefault();
+                toggleGlobalFreeze();
+                return;
+            }
+
+            // M – השתק / הפעל את כל השמע במכה אחת
+            if (e.code === 'KeyM') {
+                e.preventDefault();
+                if (audio) audio.toggleMasterMute();
+                return;
+            }
+
+            // Shift + 1 / 2 / 3 – סאונד-בורד חי (👏 / 🥁 / 🎺)
+            if (e.shiftKey && audio) {
+                if (e.code === 'Digit1') {
+                    e.preventDefault();
+                    audio.playSoundboard('applause');
+                    return;
+                }
+                if (e.code === 'Digit2') {
+                    e.preventDefault();
+                    audio.playSoundboard('drumroll');
+                    return;
+                }
+                if (e.code === 'Digit3') {
+                    e.preventDefault();
+                    audio.playSoundboard('fanfare');
+                    return;
+                }
+            }
+
+            // L – מעבר מהיר ללובי חיבורים וחזרה לחנוכייה
+            if (e.code === 'KeyL') {
+                e.preventDefault();
+                if (appState.currentView === 'lobby') goHome();
+                else openLobby();
+                return;
+            }
+
+            // V – פתיחה/סגירה של חלונית וידאו חו"ל
+            if (e.code === 'KeyV') {
+                e.preventDefault();
+                if (clickers) clickers.toggleVideoPip();
+                return;
+            }
+
+            // D – החלפת מצב כהה עמוק / אולפן כחול
+            if (e.code === 'KeyD') {
+                e.preventDefault();
+                toggleTheme();
+                return;
+            }
+
+            // F – כניסה / יציאה ממסך מלא
+            if (e.code === 'KeyF') {
+                e.preventDefault();
+                toggleFullscreen();
+                return;
+            }
+
+            // R – הרץ שאלה מחדש נקי
+            if (e.code === 'KeyR' && appState.currentView === 'stage' && clickers) {
+                e.preventDefault();
+                clickers.rerunQuestion();
+                return;
+            }
+
+            // Enter או חץ שמאלה – צעד קדימה חכם
+            if (e.code === 'Enter' || e.code === 'ArrowLeft') {
+                e.preventDefault();
+                handleSmartAdvanceKey();
+                return;
+            }
+
+            // חץ ימינה – חזרה לשאלה הקודמת
+            if (e.code === 'ArrowRight' && appState.currentView === 'stage') {
+                e.preventDefault();
+                prevItem();
+                return;
+            }
+
+            // Space – השמש של נועה / סיבוב גלגל / בחירת נועה
             if (e.code === 'Space') {
-                if (appState.currentView === 'home' || appState.activeStageId === 7 || appState.activeStageId === 8) {
+                if (!isGiantOverlayOpen() && (appState.currentView === 'home' || appState.activeStageId === 7 || appState.activeStageId === 8)) {
                     e.preventDefault();
                     triggerNoaAction();
                 }
@@ -472,8 +766,15 @@
     }
 
     function bootstrap() {
+        const data = getData();
         const audio = getAudio();
         const clickers = getClickers();
+
+        // החלת מצב כהה עמוק כברירת מחדל (או ההעדפה השמורה) וסנכרון מספר הטלפון
+        const savedTheme = data ? data.getSettings().theme : 'obsidian';
+        applyThemeUI(savedTheme);
+        syncPhoneDisplays();
+        updateGlobalFreezeUI();
 
         if (audio && typeof audio.init === 'function') audio.init();
         if (clickers && typeof clickers.init === 'function') clickers.init();
@@ -490,10 +791,11 @@
     }
 
     // =========================================================================
-    // 8. חשיפת window.GameApp
+    // 10. חשיפת window.GameApp
     // =========================================================================
     window.GameApp = {
         startStudioBroadcast,
+        openLobby,
         goHome,
         openStage,
         prevItem,
@@ -503,11 +805,18 @@
         triggerNoaAction,
         refreshCurrentView,
 
+        syncPhoneDisplays,
+        toggleTheme,
+        setGlobalFreeze,
+        toggleGlobalFreeze,
+        isFrozen: () => appState.globalFrozen,
+
         renderScoreboard,
         adjustScore,
         markHouseVoted,
         clearVotedMarks,
 
+        toggleShortcutsModal,
         openResetModal,
         closeModal,
         confirmResetGame,
