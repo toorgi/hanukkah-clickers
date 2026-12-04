@@ -1,5 +1,5 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – פעימה 4)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.6 – פעימה 1)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
@@ -11,8 +11,9 @@
    4. חנוכייה מלכותית 3D עם Parallax
    5. נר 3 (באזזר 0–9 + קולות הבתים בציון 100 + עקיצת AI בציון 0 + נעילת כפילות)
    6. נר 7 (סיבוב דרמטי 5.6 שנ׳ + Fade-Out חלק + הכרזת שם הבית + קלף 3D)
-   7. מצעד המהפכים המונפש (הכרזת מוביל חדש במהפך) + פודיום מדורג משורשר
-      עם קריאת שמות 3 הבתים המנצחים האמיתיים ללא שום קטיעות!
+   7. מצעד המהפכים המונפש (v3.6: אמצע משחק בנר 4, קרב צמוד ורוטציית מורל)
+   8. פודיום מדורג משורשר (פתיח host_game_over_drum + שמות 3 המנצחים)
+      + טקס תודה לאבא ואמא וסיום הערב המלא (7 קטעי Voice Queue + כרטיס ברכה חי)
    ============================================================================ */
 
 (function () {
@@ -61,7 +62,10 @@
         // מצב טקס הפודיום המדורג (משורשר Voice Queue עם token למניעת חפיפות)
         podiumTimers: [],
         podiumCeremonyToken: 0,
-        podiumFullyRevealed: false
+        podiumFullyRevealed: false,
+
+        // מצב טקס התודה והסיום (v3.6)
+        finaleCeremonyActive: false
     };
 
     // =========================================================================
@@ -127,6 +131,15 @@
         }
     }
 
+    function hideFinaleOverlayUI() {
+        viewState.finaleCeremonyActive = false;
+        const overlay = document.getElementById('finaleCeremonyOverlay');
+        if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+    }
+
     function cleanup() {
         if (typeof viewState.parallaxCleanup === 'function') {
             viewState.parallaxCleanup();
@@ -146,6 +159,7 @@
         }
         stopWheelTaskTimer();
         clearPodiumTimers();
+        hideFinaleOverlayUI();
         viewState.wheelSpinning = false;
         closeGiantWinnerOverlay(false);
 
@@ -2044,7 +2058,7 @@
     }
 
     // =========================================================================
-    // 11. מצעד המהפכים המונפש בסוף כל נר (כולל הכרזת מוביל חדש במהפך!)
+    // 11. מצעד המהפכים המונפש בסוף כל נר (v3.6: אמצע משחק / קרב צמוד / מורל)
     // =========================================================================
     function renderStageSummary(stage) {
         cleanup();
@@ -2079,7 +2093,19 @@
                 }
                 audio.playVoiceQueue(queue, { interrupt: true });
             } else {
-                audio.playHost('host_stage_summary', { interrupt: true });
+                // גיוון v3.6: אמצע משחק בסוף נר 4, קרב צמוד (פער 1–25 נק׳), או רוטציית מורל
+                const gap12 = sorted.length >= 2
+                    ? Math.max(0, Number(sorted[0].score || 0) - Number(sorted[1].score || 0))
+                    : 0;
+                if (Number(stage.id) === 4) {
+                    audio.playHost('host_halfway_energy', { interrupt: true });
+                } else if (gap12 >= 1 && gap12 <= 25 && Number(sorted[0].score || 0) > 0) {
+                    audio.playHost('host_close_race', { interrupt: true });
+                } else if (typeof audio.playHostRandom === 'function') {
+                    audio.playHostRandom(['host_stage_summary', 'host_comeback_energy'], { interrupt: true });
+                } else {
+                    audio.playHost('host_stage_summary', { interrupt: true });
+                }
             }
         }
 
@@ -2173,7 +2199,7 @@
     }
 
     // =========================================================================
-    // 12. טקס פודיום המנצחים המדורג: Voice Queue משורשר עם שמות 3 המנצחים האמיתיים!
+    // 12. טקס פודיום המנצחים המדורג (v3.6: פתיח דרמטי + 3 המנצחים + טקס הודיה)
     // =========================================================================
     function revealPodiumStepElement(id) {
         const el = document.getElementById(id);
@@ -2313,7 +2339,177 @@
             }
         };
 
-        schedulePodiumStep(400, myToken, runStep3Third);
+        // פתיח דרמטי v3.6 לפני חשיפת מקום 3 (כולל אפשרות דילוג מיידי ב-"חשוף הכול מיד")
+        const runIntroDrumThenThird = () => {
+            if (myToken !== viewState.podiumCeremonyToken) return;
+            if (hostOn && audio) {
+                audio.playHost('host_game_over_drum', {
+                    interrupt: true,
+                    maxDurationMs: 22000,
+                    onEnd: () => schedulePodiumStep(350, myToken, runStep3Third)
+                });
+            } else {
+                schedulePodiumStep(400, myToken, runStep3Third);
+            }
+        };
+
+        schedulePodiumStep(350, myToken, runIntroDrumThenThird);
+    }
+
+    // =========================================================================
+    // 12B. טקס ההודיה לאבא ואמא וסיום הערב המלא (v3.6 – 7 קטעי Voice Queue)
+    // =========================================================================
+    function showFinaleCard(icon, title, subtitle, stepText = '') {
+        const overlay = document.getElementById('finaleCeremonyOverlay');
+        if (!overlay) return;
+
+        const iconEl = document.getElementById('finaleCardIcon');
+        const stepEl = document.getElementById('finaleCardStep');
+        const titleEl = document.getElementById('finaleCardTitle');
+        const subEl = document.getElementById('finaleCardSubtitle');
+
+        if (iconEl) iconEl.textContent = icon || '❤️🕎';
+        if (stepEl) {
+            if (stepText) {
+                stepEl.textContent = stepText;
+                stepEl.classList.remove('hidden');
+            } else {
+                stepEl.classList.add('hidden');
+            }
+        }
+        if (titleEl) titleEl.textContent = title || 'תודה למשפחת תורג׳מן!';
+        if (subEl) subEl.textContent = subtitle || '';
+
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+    }
+
+    function stopFinaleThanksCeremony(stopAudio = true) {
+        hideFinaleOverlayUI();
+        if (stopAudio) {
+            const audio = getAudio();
+            if (audio) audio.stopHostVoice(false);
+        }
+    }
+
+    function startFinaleThanksCeremony() {
+        clearPodiumTimers();
+        const audio = getAudio();
+        const app = getApp();
+        viewState.finaleCeremonyActive = true;
+
+        const steps = [
+            {
+                key: 'host_grand_finale_summary',
+                icon: '🏆✨',
+                step: 'טקס הסיום • 1 מתוך 7',
+                title: 'איזה ערב בלתי נשכח עברנו יחד!',
+                subtitle: 'צחוק, מתח, פרגון ומשפחתיות — היום באמת כל 10 הבתים ניצחו!',
+                gapMs: 380,
+                onStartExtra: () => {
+                    if (audio) audio.burstGoldSparks(75);
+                }
+            },
+            {
+                key: 'host_thanks_parents_main',
+                icon: '❤️🕎',
+                step: 'הוקרה מהלב • 2 מתוך 7',
+                title: 'תודה ענקית לאבא ולאמא היקרים שלנו!',
+                subtitle: 'אתם השמש שמאיר את כל החנוכייה של משפחת תורג׳מן – על האהבה, האירוח והבית החם!',
+                gapMs: 420
+            },
+            {
+                key: 'host_thanks_mom_special',
+                icon: '💐👑',
+                step: 'תודה מיוחדת • 3 מתוך 7',
+                title: 'תודה מיוחדת לאמא היקרה והמלכה שלנו!',
+                subtitle: 'על הלב הענק, הדאגה לכל פרט ולכל נכד, והאור שאת מכניסה לכולנו בכל יום!',
+                gapMs: 550,
+                onEndExtra: () => {
+                    if (audio) {
+                        audio.playSoundboard('applause');
+                        audio.burstGoldSparks(65);
+                    }
+                }
+            },
+            {
+                key: 'host_thanks_dad_special',
+                icon: '👑🕯️',
+                step: 'תודה מיוחדת • 4 מתוך 7',
+                title: 'כפיים ענקיות לאבא היקר שלנו!',
+                subtitle: 'המלך של שולחן השבת, השלווה, החיוך והחינוך – אוהבים ומעריכים עד השמיים!',
+                gapMs: 550,
+                onEndExtra: () => {
+                    if (audio) {
+                        audio.playSoundboard('applause');
+                        audio.burstGoldSparks(65);
+                    }
+                }
+            },
+            {
+                key: 'host_overseas_farewell',
+                icon: '✈️💖',
+                step: 'חיבוק מעבר לים • 5 מתוך 7',
+                title: 'חיבוק ענק לאחים האהובים שלנו בחו״ל!',
+                subtitle: 'הייתם איתנו כאן בסלון בכל שנייה – חנוכה שמח ונתראה בקרוב בעזרת ה׳!',
+                gapMs: 380
+            },
+            {
+                key: 'host_hanukkah_blessing',
+                icon: '🕎🌟',
+                step: 'ברכת החג • 6 מתוך 7',
+                title: 'ברכת חנוכה מאיר ושמח לכל המשפחה!',
+                subtitle: 'שמחה, בריאות איתנה, נחת מהילדים ומהנכדים וניסים גלויים בכל יום ויום!',
+                gapMs: 380
+            },
+            {
+                key: 'host_goodbye_warm',
+                icon: '🎉🍩🕎',
+                step: 'סיום ופרידה • 7 מתוך 7',
+                title: 'חנוכה שמח ומבורך – משפחת תורג׳מן!',
+                subtitle: 'חבקו את אבא ואמא, תיהנו מהסופגניות וניפגש תמיד בשמחות ובאור גדול!',
+                gapMs: 300,
+                onStartExtra: () => {
+                    if (audio) {
+                        audio.burstConfetti(180);
+                        audio.burstGoldSparks(100);
+                    }
+                },
+                onEndExtra: () => {
+                    if (audio) {
+                        audio.playSfx('fanfare');
+                        audio.burstConfetti(220);
+                    }
+                }
+            }
+        ];
+
+        const queue = steps.map((st) => ({
+            folder: 'host',
+            key: st.key,
+            maxDurationMs: 28000,
+            visualFallbackMs: 4200,
+            gapMs: st.gapMs,
+            onStart: () => {
+                showFinaleCard(st.icon, st.title, st.subtitle, st.step);
+                if (typeof st.onStartExtra === 'function') st.onStartExtra();
+            },
+            onEnd: () => {
+                if (typeof st.onEndExtra === 'function') st.onEndExtra();
+            }
+        }));
+
+        showFinaleCard(steps[0].icon, steps[0].title, steps[0].subtitle, steps[0].step);
+
+        if (audio && typeof audio.playVoiceQueue === 'function') {
+            audio.playVoiceQueue(queue, {
+                interrupt: true,
+                onComplete: () => {
+                    viewState.finaleCeremonyActive = false;
+                    if (app) app.showToast('🕎 חנוכה שמח ומבורך למשפחת תורג׳מן! ❤️');
+                }
+            });
+        }
     }
 
     function renderPodium() {
@@ -2395,6 +2591,10 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
+                    <button onclick="GameViews.startFinaleThanksCeremony()"
+                            class="gold-sheen px-5 py-2 rounded-2xl bg-gradient-to-l from-rose-500 via-amber-400 to-yellow-300 hover:brightness-110 text-slate-950 font-display font-black text-sm shadow-xl transition active:scale-95">
+                        ❤️ טקס תודה לאבא ואמא וסיום הערב!
+                    </button>
                     <button id="podiumSkipBtn" onclick="GameViews.revealAllPodiumNow()"
                             class="px-4 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm shadow transition">
                         ⚡ חשוף הכול מיד (Enter)
@@ -2457,6 +2657,10 @@
         isNoaBonusGiven: () => Boolean(viewState.noaBonusGiven),
         isPodiumFullyRevealed: () => Boolean(viewState.podiumFullyRevealed),
         runPodiumCeremony,
-        revealAllPodiumNow
+        revealAllPodiumNow,
+
+        showFinaleCard,
+        startFinaleThanksCeremony,
+        stopFinaleThanksCeremony
     };
 })();

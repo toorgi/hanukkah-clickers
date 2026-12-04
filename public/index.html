@@ -349,6 +349,33 @@
                     🔄 איפוס משחק וניקוד
                 </button>
             </div>
+
+            <!-- קבוצה 5: טקס הוקרה לאבא ואמא וסיום הערב (v3.6) -->
+            <div class="drawer-section space-y-2 border-amber-400/40">
+                <div class="text-[11px] font-black text-rose-300 tracking-wide">❤️ הוקרה לאבא ואמא וסיום הערב</div>
+                <button onclick="GameApp.startFinaleCeremony()"
+                        class="gold-sheen w-full py-2.5 rounded-xl bg-gradient-to-l from-rose-500 via-amber-400 to-yellow-300 hover:brightness-110 text-slate-950 text-xs font-black shadow-lg transition">
+                    ❤️ הפעל טקס תודה וסיום מלא (7 קטעים)
+                </button>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="GameApp.playSingleThanksClip('host_thanks_parents_main', '❤️🕎', 'תודה ענקית לאבא ולאמא היקרים שלנו!', 'אתם השמש שמאיר את כל החנוכייה של משפחת תורג׳מן – על האהבה, האירוח והבית החם!')"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-500/25 border border-rose-400/45 text-rose-200 text-xs font-black transition">
+                        ❤️ אבא ואמא
+                    </button>
+                    <button onclick="GameApp.playSingleThanksClip('host_thanks_mom_special', '💐👑', 'תודה מיוחדת לאמא היקרה והמלכה שלנו!', 'על הלב הענק, הדאגה לכל פרט ולכל נכד, והאור שאת מכניסה לכולנו בכל יום!')"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-pink-500/25 border border-pink-400/45 text-pink-200 text-xs font-black transition">
+                        💐 תודה לאמא
+                    </button>
+                    <button onclick="GameApp.playSingleThanksClip('host_thanks_dad_special', '👑🕯️', 'כפיים ענקיות לאבא היקר שלנו!', 'המלך של שולחן השבת, השלווה, החיוך והחינוך – אוהבים ומעריכים עד השמיים!')"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-black transition">
+                        👑 תודה לאבא
+                    </button>
+                    <button onclick="GameApp.playSingleThanksClip('host_overseas_farewell', '✈️💖', 'חיבוק ענק לאחים האהובים שלנו בחו״ל!', 'הייתם איתנו כאן בסלון בכל שנייה – חנוכה שמח ונתראה בקרוב בעזרת ה׳!')"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-cyan-500/25 border border-cyan-400/45 text-cyan-200 text-xs font-black transition">
+                        ✈️ פרידה לחו״ל
+                    </button>
+                </div>
+            </div>
         </div>
     </aside>
 
@@ -906,6 +933,43 @@
             <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 font-bold">
                 <span>קיצורי המקלדת נכבים אוטומטית בזמן הקלדה בשדות טקסט.</span>
                 <button onclick="GameApp.toggleShortcutsModal(false)" class="px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black">סגור (Esc)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         חלונית 6: כרטיס טקס ההוקרה לאבא ואמא וסיום הערב (#finaleCeremonyOverlay)
+         ===================================================================== -->
+    <div id="finaleCeremonyOverlay" class="fixed inset-0 z-[74] hidden items-center justify-center bg-black/88 backdrop-blur-xl p-4 sm:p-6">
+        <div class="giant-winner-shell relative max-w-3xl w-full rounded-[2.2rem] border-2 border-amber-300/85 p-7 sm:p-11 text-center shadow-2xl overflow-hidden fade-slide-in">
+            <button onclick="GameViews.stopFinaleThanksCeremony(true)"
+                    class="absolute top-4 left-4 z-20 px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-rose-600 border border-slate-600 text-white text-xs font-black transition"
+                    title="עצור וסגור טקס (Esc)">
+                ✕ סגור טקס
+            </button>
+
+            <div class="relative z-10 space-y-4">
+                <div id="finaleCardStep" class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 font-display font-black text-xs sm:text-sm">
+                    טקס ההוקרה והסיום • משפחת תורג׳מן
+                </div>
+                <div id="finaleCardIcon" class="text-6xl sm:text-8xl drop-shadow-xl animate-bounce">❤️🕎</div>
+                <h2 id="finaleCardTitle" class="font-display font-black text-3xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-rose-300 leading-tight drop-shadow">
+                    תודה ענקית לאבא ולאמא היקרים שלנו!
+                </h2>
+                <p id="finaleCardSubtitle" class="font-display text-lg sm:text-2xl font-bold text-slate-100 leading-relaxed max-w-2xl mx-auto">
+                    אתם השמש שמאיר את כל החנוכייה של משפחת תורג׳מן!
+                </p>
+
+                <div class="pt-3 flex items-center justify-center gap-3">
+                    <button onclick="AudioFX.playSoundboard('applause'); AudioFX.burstGoldSparks(60);"
+                            class="px-5 py-2.5 rounded-2xl bg-amber-400/25 hover:bg-amber-400/40 border border-amber-300/60 text-yellow-200 font-black text-sm transition">
+                        👏 מחיאות כפיים!
+                    </button>
+                    <button onclick="GameViews.stopFinaleThanksCeremony(true)"
+                            class="px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
+                        סיום וסגירה
+                    </button>
+                </div>
             </div>
         </div>
     </div>

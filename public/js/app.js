@@ -308,6 +308,64 @@
         }
     }
 
+    function startFinaleCeremony() {
+        toggleDirectorDrawer(false);
+        const views = getViews();
+        const audio = getAudio();
+        const clickers = getClickers();
+
+        if (appState.globalFrozen) {
+            setGlobalFreeze(false);
+        }
+        if (clickers && typeof clickers.getPhase === 'function' && clickers.getPhase() !== 'idle') {
+            clickers.stopRound('podium');
+        }
+        if (audio && typeof audio.unlockAudio === 'function') {
+            audio.unlockAudio();
+        }
+        if (views && typeof views.startFinaleThanksCeremony === 'function') {
+            views.startFinaleThanksCeremony();
+        }
+    }
+
+    function playSingleThanksClip(clipKey, icon, title, subtitle) {
+        toggleDirectorDrawer(false);
+        const views = getViews();
+        const audio = getAudio();
+
+        if (appState.globalFrozen) {
+            setGlobalFreeze(false);
+        }
+        if (views && typeof views.showFinaleCard === 'function') {
+            views.showFinaleCard(
+                icon || '❤️🕎',
+                title || 'תודה למשפחת תורג׳מן!',
+                subtitle || '',
+                'הוקרה מהלב • משפחת תורג׳מן'
+            );
+        }
+        if (audio) {
+            if (typeof audio.unlockAudio === 'function') audio.unlockAudio();
+            if (typeof audio.burstGoldSparks === 'function') audio.burstGoldSparks(65);
+            if (clipKey && typeof audio.playHost === 'function') {
+                audio.playHost(clipKey, {
+                    interrupt: true,
+                    maxDurationMs: 28000,
+                    onEnd: () => {
+                        if (
+                            clipKey === 'host_thanks_mom_special' ||
+                            clipKey === 'host_thanks_dad_special' ||
+                            clipKey === 'host_thanks_parents_main'
+                        ) {
+                            audio.playSoundboard('applause');
+                            audio.burstGoldSparks(55);
+                        }
+                    }
+                });
+            }
+        }
+    }
+
     // =========================================================================
     // 4. כפתור חירום גלובלי: "⏸️ עצור תוכנית / המשך" (P)
     // =========================================================================
@@ -804,7 +862,14 @@
     // 9. מנוע קיצורי המקלדת המלא למנחה (P, M, B, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?, Esc)
     // =========================================================================
     function isBlockingModalOpen() {
-        const ids = ['studioStartGate', 'customModal', 'clickerModal', 'settingsModal', 'shortcutsModal'];
+        const ids = [
+            'studioStartGate',
+            'customModal',
+            'clickerModal',
+            'settingsModal',
+            'shortcutsModal',
+            'finaleCeremonyOverlay'
+        ];
         return ids.some((id) => {
             const el = document.getElementById(id);
             return el && !el.classList.contains('hidden');
@@ -868,8 +933,14 @@
                 const views = getViews();
                 const clickers = getClickers();
                 const editor = window.QuestionEditor;
+                const finaleOverlay = document.getElementById('finaleCeremonyOverlay');
 
                 if (appState.bumperActive) hideStageBumper(true);
+                if (finaleOverlay && !finaleOverlay.classList.contains('hidden')) {
+                    if (views && typeof views.stopFinaleThanksCeremony === 'function') {
+                        views.stopFinaleThanksCeremony(true);
+                    }
+                }
                 toggleDirectorDrawer(false);
                 toggleShortcutsModal(false);
                 if (views) views.closeGiantWinnerOverlay(true);
@@ -1067,6 +1138,8 @@
         toggleAiRoastsQuick,
         syncDrawerTogglesUI,
         triggerManualRoast,
+        startFinaleCeremony,
+        playSingleThanksClip,
         setGlobalFreeze,
         toggleGlobalFreeze,
         isFrozen: () => appState.globalFrozen,
