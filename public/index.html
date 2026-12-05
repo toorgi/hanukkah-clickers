@@ -237,7 +237,7 @@
             <div class="flex items-center gap-2">
                 <span class="text-2xl">🎛️</span>
                 <div>
-                    <div class="font-display font-black text-base text-amber-300">שולחן הבמאי (v3.5)</div>
+                    <div class="font-display font-black text-base text-amber-300">שולחן הבמאי (v3.7)</div>
                     <div class="text-[11px] text-slate-400 font-bold">שליטה מלאה למנחה • קיצור מקלדת: B</div>
                 </div>
             </div>
@@ -301,6 +301,84 @@
                         <span id="roastQuickToggleLabel">עקיצות: פעיל</span>
                     </button>
                 </div>
+            </div>
+
+            <!-- קבוצה 2B: תזמון מוזיקה, פסקול נרות ו-Auto-DJ (v3.7) -->
+            <div id="autoDjDrawerSection" class="drawer-section space-y-2.5 border-sky-400/40">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-[11px] font-black text-sky-300 tracking-wide">🎵 תזמון מוזיקה, פסקול נרות ו-Auto-DJ</div>
+                    <span class="px-1.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-[10px] font-black text-sky-200">v3.7</span>
+                </div>
+
+                <!-- חיווי חי של הרצועה המתנגנת כרגע -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/75 border border-sky-400/35">
+                    <span class="text-[11px] font-bold text-slate-400 shrink-0">מתנגן עכשיו:</span>
+                    <span id="bgmNowPlayingLabel" class="text-xs font-black text-amber-200 truncate text-left">מושהה</span>
+                </div>
+
+                <!-- 4 מתגי שליטה אוטומטיים -->
+                <div class="space-y-1.5">
+                    <label for="toggleAutoDj" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 cursor-pointer hover:border-sky-400/50 transition">
+                        <span class="text-xs font-black text-slate-100">🤖 Auto-DJ אוטומטי לפי שלב</span>
+                        <input id="toggleAutoDj" type="checkbox" checked class="w-4 h-4 accent-sky-400 cursor-pointer">
+                    </label>
+                    <label for="toggleCandleBgm" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 cursor-pointer hover:border-amber-400/50 transition">
+                        <span class="text-xs font-black text-slate-100">🕯️ פסקול ייחודי לכל נר (1–8)</span>
+                        <input id="toggleCandleBgm" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer">
+                    </label>
+                    <label for="toggleMidgameTrance" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 cursor-pointer hover:border-orange-400/50 transition">
+                        <span class="text-xs font-black text-slate-100">🔥 הפסקת טראנס בסיום נר 4</span>
+                        <input id="toggleMidgameTrance" type="checkbox" checked class="w-4 h-4 accent-orange-400 cursor-pointer">
+                    </label>
+                    <label for="toggleAutoDucking" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 cursor-pointer hover:border-emerald-400/50 transition">
+                        <span class="text-xs font-black text-slate-100">🎙️ Auto-Ducking (הנמכה לקריין)</span>
+                        <input id="toggleAutoDucking" type="checkbox" checked class="w-4 h-4 accent-emerald-400 cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- סליידר ווליום ייעודי למוזיקת הרקע -->
+                <div class="px-2.5 py-2 rounded-xl bg-slate-900/85 border border-slate-700/80 space-y-1">
+                    <div class="flex items-center justify-between text-[11px] font-black text-amber-200">
+                        <label for="bgmVolumeSlider">🎚️ עוצמת מוזיקת רקע (BGM)</label>
+                        <span id="bgmVolumePercent" class="font-display text-sky-300">35%</span>
+                    </div>
+                    <input id="bgmVolumeSlider" type="range" min="5" max="100" value="35"
+                           class="w-full accent-sky-400 cursor-pointer">
+                </div>
+
+                <!-- כפתורי שליפה ידנית מיידית לרצועות המוזיקה -->
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" data-bgm-track="trance"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-orange-500/25 border border-orange-400/45 text-orange-200 text-xs font-black transition">
+                        🔥 טראנס משפחתי
+                    </button>
+                    <button type="button" data-bgm-track="gameplay_loop"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-sky-500/25 border border-sky-400/45 text-sky-200 text-xs font-black transition">
+                        🎧 רקע שאלות
+                    </button>
+                    <button type="button" data-bgm-track="candle_3"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-500/25 border border-rose-400/45 text-rose-200 text-xs font-black transition">
+                        🚨 אקשן נר 3
+                    </button>
+                    <button type="button" data-bgm-track="candle_4"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-black transition">
+                        🍲 מזרחי נר 4
+                    </button>
+                    <button type="button" data-bgm-track="candle_5"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-emerald-500/25 border border-emerald-400/45 text-emerald-200 text-xs font-black transition">
+                        📚 מתח נר 5
+                    </button>
+                    <button type="button" data-bgm-track="podium_drama"
+                            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-yellow-500/25 border border-yellow-300/50 text-yellow-200 text-xs font-black transition">
+                        🏆 דרמת פודיום
+                    </button>
+                </div>
+
+                <!-- כפתור דעיכה רכה ועצירה -->
+                <button id="bgmFadeOutBtn" type="button"
+                        class="w-full py-2 rounded-xl bg-slate-950 hover:bg-rose-950/80 border border-slate-600 hover:border-rose-400/60 text-slate-200 hover:text-rose-200 text-xs font-black transition">
+                    🔇 דעיכה רכה ועצירת מוזיקה
+                </button>
             </div>
 
             <!-- קבוצה 3: סאונד-בורד חי -->

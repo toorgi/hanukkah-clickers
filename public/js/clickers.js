@@ -1,15 +1,16 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – קובץ מתוקן ונקי)
-   מנוע קליקרים, תזמון חכם לטקסט ארוך, תור קריינות, עקיצות AI ובועות שפריץ: public/js/clickers.js
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.7 – פעימה 2)
+   מנוע קליקרים, תזמון חכם, תור קריינות מגוון (No-Repeat), עקיצות AI ובועות שפריץ: public/js/clickers.js
    חושף את האובייקט הגלובלי: window.ClickerHub
 
    כולל:
    1. תזמון דינמי חכם לשאלות ולתשובות ארוכות (computeQuestionTimings) + סנכרון חו"ל
-   2. תור קריינות חכם (Voice Queue): תגובת מנחה ← שם הבית המהיר ← עקיצת AI + באנר
-      והפעלת מעבר אוטומטי רק לאחר סיום מלא של הקריינות (אפס קטיעות!)
-   3. בועות הצבעה "משפריצות" באקראיות ב-16 אזורי שוליים בטוחים (בלי לחזור על מקום)
-      עם 14 חלקיקי שפריץ וכוכבים, טבעת הדף כפולה וטקסט מהירות חי – בלי להסתיר טקסט!
-   4. מעקב חי ללובי ("מי כבר מחובר?"), וידאו דו-כיווני WebRTC, הקפאה גלובלית ובאזזר 0–9
+   2. שילוב מלא של שקי הערבוב ללא חזרה (No-Repeat Bag – v3.7):
+      - תמונת קהל בחשיפת תשובה: crowd_only_one, crowd_all_right, crowd_split ו-correct_regular
+      - זירוזים קצרים ב-5 שנ׳ אחרונות (hurry) כשנותרו 1–2 בתים ורק כשתור הקריינות פנוי
+      - גיוון מעברים ואווירת סלון (next_round), פתיחת קליקרים (clickers_open), נעילה מלאה (all_locked) ופספוס (miss_all)
+      - דרמה בצמרת הטבלה (leader_missed / leader_runaway) עם cooldown של 2 שאלות
+   3. בועות הצבעה "משפריצות" באקראיות ב-16 אזורי שוליים בטוחים + מעקב לובי + WebRTC
    ============================================================================ */
 
 (function () {
@@ -27,7 +28,6 @@
         ]
     };
 
-    // 14 זוויות התפוצצות לחלקיקי השפריץ והכוכבים סביב כל בועת הצבעה חיה
     const SPLASH_PARTICLE_COUNT = 14;
     const SPLASH_ZONE_COUNT = 16;
 
@@ -41,7 +41,6 @@
         heartbeatTimer: null,
         isInitialized: false,
 
-        // מצב סיבוב פעיל
         phase: 'idle', // idle | golden_alert | reading | answering | revealed | buzzer_waiting | buzzer_locked
         paused: false,
         globalFrozen: false,
@@ -57,28 +56,26 @@
         lastTickSecond: -1,
         urgentTriggered: false,
         urgentVoiceTriggered: false,
+        hurryVoiceTriggered: false,
         allLockedPending: false,
         revealedOptionsSet: new Set(),
+        varietyQuestionCounter: 0,
+        lastLeaderDramaQuestion: -10,
 
-        // נתוני אחים מחו"ל ומסך הלובי החי
         onlinePlayers: [],
         lobby: null,
 
-        // מפת הצבעות לשאלה הנוכחית
         votes: new Map(),
         lastRevealSummary: null,
         buzzerWinner: null,
 
-        // גיבוי ניקוד, רצפים ושיאן מהירות לפני חשיפה (עבור "🔁 הרץ שאלה מחדש")
         preRevealHouseBackup: null,
         preRevealFastestBackup: null,
 
-        // זמני תפוסה של 16 אזורי השוליים הבטוחים + היסטוריית מיקום לכל בית (לא חוזר לאותו מקום!)
         zoneBusyUntil: new Array(SPLASH_ZONE_COUNT).fill(0),
         lastZoneByHouse: {},
         lastUsedZone: -1,
 
-        // טיימרים
         stopwatchTimer: null,
         autoAdvanceTimer: null,
         autoAdvanceSec: 0,
@@ -86,7 +83,6 @@
         allLockedTimer: null,
         roastBannerTimer: null,
 
-        // מצב שיחת וידאו ושמע דו-כיוונית מובנית מול חו"ל (WebRTC)
         video: {
             pipOpen: false,
             expanded: false,
@@ -94,9 +90,9 @@
             broadcasting: false,
             localStream: null,
             camEnabled: true,
-            micEnabled: false,      // מושתק כברירת מחדל בזמן שאלות למניעת הד! נפתח ב-"🎤 דבר עם חו״ל"
+            micEnabled: false,
             speakerMuted: false,
-            peers: new Map()        // peerId -> { pc, info, pendingIce, stream }
+            peers: new Map()
         },
 
         callbacks: {
@@ -206,6 +202,20 @@
         return Boolean(state.paused || state.globalFrozen);
     }
 
+    /**
+     * שליפה בטוחה משק הערבוב ללא חזרה (No-Repeat Bag) ב-audio.js עם נפילה נקייה לגיבוי
+     */
+    function pickVarietyClip(audio, bagKey, fallbackKeys = []) {
+        if (!audio) return '';
+        if (typeof audio.pickNoRepeatClip === 'function') {
+            return audio.pickNoRepeatClip(bagKey, fallbackKeys);
+        }
+        if (Array.isArray(fallbackKeys) && fallbackKeys.length > 0 && typeof audio.pickRandomHostKey === 'function') {
+            return audio.pickRandomHostKey(fallbackKeys);
+        }
+        return Array.isArray(fallbackKeys) && fallbackKeys.length > 0 ? fallbackKeys[0] : '';
+    }
+
     // =========================================================================
     // 2B. באנר עקיצת AI הומוריסטית חיה (#aiRoastBanner)
     // =========================================================================
@@ -250,13 +260,12 @@
     }
 
     // =========================================================================
-    // 3. בועות הצבעה "משפריצות" באקראיות ל-2.0 שנ׳ ב-16 אזורי שוליים בטוחים (v3.5)
+    // 3. בועות הצבעה "משפריצות" באקראיות ל-2.0 שנ׳ ב-16 אזורי שוליים בטוחים
     // =========================================================================
     function pickRandomSafeSplashZone(houseId) {
         const now = Date.now();
         const prevHouseZone = state.lastZoneByHouse[houseId];
 
-        // מעדיפים אזור פנוי שאינו האזור האחרון של הבית וגם אינו האזור האחרון במסך
         let candidates = [];
         for (let z = 0; z < SPLASH_ZONE_COUNT; z++) {
             if (state.zoneBusyUntil[z] <= now && z !== prevHouseZone && z !== state.lastUsedZone) {
@@ -264,7 +273,6 @@
             }
         }
 
-        // אם כמעט הכול תפוס – מרשים כל אזור פנוי השונה מהקודם של הבית
         if (candidates.length === 0) {
             for (let z = 0; z < SPLASH_ZONE_COUNT; z++) {
                 if (state.zoneBusyUntil[z] <= now && z !== prevHouseZone) {
@@ -273,7 +281,6 @@
             }
         }
 
-        // גיבוי אם כל 16 האזורים תפוסים בדיוק באותה אלפית שנייה – מחליפים את הוותיק ביותר
         let chosen = 0;
         if (candidates.length > 0) {
             chosen = candidates[Math.floor(Math.random() * candidates.length)];
@@ -298,12 +305,10 @@
         const zoneIdx = pickRandomSafeSplashZone(voteEntry.houseId);
         const houseColor = voteEntry.houseColor || '#fbbf24';
 
-        // סטייה אקראית קלה ונטייה חיה כדי שכל בועה תיראה ייחודית ותוססת
         const jitterX = Math.round((Math.random() - 0.5) * 16);
         const jitterY = Math.round((Math.random() - 0.5) * 18);
         const rotDeg = ((Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 5.2)).toFixed(1);
 
-        // טקסט מהירות דינמי לפי זמן התגובה
         const ms = Number(voteEntry.elapsedMs || 0);
         const speedTag = ms > 0 && ms < 2000
             ? '⚡ טיל בליסטי!'
@@ -358,7 +363,6 @@
 
         layer.appendChild(anchor);
 
-        // נעלם ומוסר מה-DOM מיד בתום האנימציה (2.05 שניות)
         setTimeout(() => {
             if (anchor.parentNode) {
                 anchor.parentNode.removeChild(anchor);
@@ -535,7 +539,6 @@
             ? 'w-full h-full grid grid-cols-2 gap-1 p-1'
             : 'w-full h-full grid grid-cols-1 gap-1 p-1';
 
-        // מסיר אריחים של משתתפים שיצאו
         Array.from(grid.children).forEach((child) => {
             const pid = child.getAttribute('data-peer-id');
             if (!state.video.peers.has(pid)) {
@@ -589,7 +592,6 @@
         if (!state.video.broadcasting || !peerInfo || !peerInfo.peerId) return;
         const peerId = peerInfo.peerId;
 
-        // מנקה חיבור קודם לאותו משתתף אם קיים
         if (state.video.peers.has(peerId)) {
             removeRtcPeer(peerId);
         }
@@ -609,7 +611,6 @@
                     pc.addTrack(track, state.video.localStream);
                 });
             } else {
-                // מאפשר קבלת וידאו ושמע מהאחים בחו"ל גם אם לסלון אין מצלמה
                 try {
                     pc.addTransceiver('video', { direction: 'recvonly' });
                     pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -711,7 +712,6 @@
         state.video.localStream = stream;
         state.video.broadcasting = true;
         state.video.camEnabled = Boolean(stream && stream.getVideoTracks().length > 0);
-        // כברירת מחדל משתיקים מיקרופון סלון בזמן המשחק למניעת הד (ונפתח בלחיצה על "🎤 דבר עם חו״ל")
         state.video.micEnabled = Boolean(enableMicImmediately && stream && stream.getAudioTracks().length > 0);
 
         if (stream) {
@@ -848,7 +848,6 @@
             sendWs({ type: 'RTC_MEDIA_STATE', videoActive: state.video.camEnabled, micActive: true });
         }
 
-        // הפעלת שמע מרחוק + הקפאת התוכנית והמוזיקה לשיחה צלולה עם חו"ל!
         state.video.peers.forEach((_, peerId) => {
             const vidEl = document.getElementById(`remoteVid_${peerId}`);
             if (vidEl) {
@@ -874,7 +873,6 @@
         state.video.talkMode = false;
         state.video.expanded = false;
 
-        // משתיקים חזרה את מיקרופון הסלון למניעת הד בזמן השאלות
         if (state.video.localStream) {
             state.video.micEnabled = false;
             state.video.localStream.getAudioTracks().forEach((t) => { t.enabled = false; });
@@ -905,7 +903,6 @@
             hdrCount.textContent = `${lobby.connectedCount}/${lobby.totalHouses}`;
         }
 
-        // עדכון מספרים לא ממופים בחלונית הקליקרים
         const unmappedSection = document.getElementById('unmappedCallersSection');
         const unmappedBox = document.getElementById('unmappedCallersBox');
         const unmapped = Array.isArray(lobby.unmappedCallers) ? lobby.unmappedCallers : [];
@@ -938,7 +935,6 @@
             }
         }
 
-        // רענון חי של מסך הלובי אם הוא פתוח כרגע
         const views = getViews();
         if (views && typeof views.updateLobbyUI === 'function') {
             views.updateLobbyUI(lobby);
@@ -1211,7 +1207,6 @@
             return;
         }
 
-        // --- אירועי WebRTC מהאחים בחו"ל ---
         if (msg.type === 'RTC_PEERS_LIST' && Array.isArray(msg.peers)) {
             msg.peers.forEach((peer) => {
                 initiateOfferToPeer(peer);
@@ -1274,7 +1269,6 @@
             ? serverElapsedMs
             : Math.max(1, Date.now() - state.answerStartTime);
 
-        // --- מצב באזזר (נר 3: כל ספרה 0–9 תופסת מיד!) ---
         if (isBuzzer) {
             state.phase = 'buzzer_locked';
             state.buzzerWinner = {
@@ -1306,7 +1300,6 @@
             return;
         }
 
-        // --- מצב שאלת קליקרים רגילה ---
         if (state.phase !== 'answering' || state.allLockedPending) return;
 
         if (state.votes.has(house.id)) {
@@ -1335,7 +1328,6 @@
         const audio = getAudio();
         if (audio) audio.playSfx('vote');
 
-        // בועת שפריץ ל-2 שניות באחד מ-10 עוגני השוליים הבטוחים!
         spawnVoteBubble(voteEntry);
 
         const app = getApp();
@@ -1359,7 +1351,6 @@
             }
             updateStopwatchVisual(0, 1, 'stopwatch-phase-done', '🔥 כולם נעלו!', 'חושפים!');
 
-            // הגנת roundId למניעת חשיפה בטעות של השאלה הבאה אם המנחה דילג באמצע ההקלטה
             const revealIfStillSameRound = () => {
                 if (state.roundId !== lockedRoundId || state.phase !== 'answering') return;
                 state.allLockedPending = false;
@@ -1367,9 +1358,11 @@
             };
 
             if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled() && !audio.isMasterMuted()) {
-                audio.playHost('host_all_locked', {
+                // גיוון v3.7: שק ערבוב ללא חזרה בין host_all_locked ל-host_suspense_before_reveal
+                const lockedClip = pickVarietyClip(audio, 'all_locked', ['host_all_locked', 'host_suspense_before_reveal']);
+                audio.playHost(lockedClip || 'host_all_locked', {
                     interrupt: true,
-                    maxDurationMs: 12000,
+                    maxDurationMs: 14000,
                     onEnd: revealIfStillSameRound
                 });
             } else {
@@ -1383,7 +1376,7 @@
     }
 
     // =========================================================================
-    // 7. טיימרים, שעון עצר עגול והנפשת 4 תשובות מבוססת-שעון (מוקפאת ב-Pause!)
+    // 7. טיימרים, שעון עצר עגול והנפשת 4 תשובות מבוססת-שעון
     // =========================================================================
     function hideGoldenAlertOverlay() {
         const el = document.getElementById('goldenAlertOverlay');
@@ -1512,7 +1505,6 @@
         const baseStepMs = data && typeof data.getAnimStepMs === 'function' ? data.getAnimStepMs() : 600;
         const startDelayMs = 420;
 
-        // מוודא שכל 4 האפשרויות תמיד יעלו וישאירו לפחות 3.5 שניות קריאה נקיות לפני פתיחת השעון
         const totalReadMs = state.phaseTotalMs || 8000;
         const maxSafeStepMs = Math.max(220, Math.floor((totalReadMs - 3500 - startDelayMs) / 3));
         const stepMs = Math.min(baseStepMs, maxSafeStepMs);
@@ -1535,9 +1527,13 @@
         const audio = getAudio();
         if (!audio || !audio.isHostVoiceEnabled || !audio.isHostVoiceEnabled()) return;
 
+        const q = state.currentQuestion;
         const meta = state.currentMeta || {};
         const stageId = Number(meta.stageId || 0);
         const idx = Number(meta.itemIndex || 0);
+
+        // מניעת רצף כפול בשאלת נר הזהב (כמו תעודה #10 בנר 6)
+        if (q && q.isGolden) return;
 
         if (stageId === 4 && idx === 0) {
             audio.playHost('host_s4_men', { interrupt: true });
@@ -1551,10 +1547,18 @@
             audio.playHost('host_s6_cert', { interrupt: idx !== 0 });
             return;
         }
-        // מונע קטיעה של host_question_intro (15 שנ׳) בשאלות קצרות – משמיע רק בשאלות ארוכות או הקלטה קצרה!
         if (idx === 0 && readDelaySec >= 13) {
             audio.playHost('host_question_intro', { interrupt: false });
-        } else if (idx > 0 && idx % 3 === 0 && readDelaySec >= 6) {
+        } else if (idx > 0 && idx % 2 === 1 && readDelaySec >= 6) {
+            // גיוון v3.7: מעברים ואווירת סלון משק הערבוב ללא חזרה (כולל סופגניות, לא להציץ וד"ש לחו"ל)
+            const transPool = readDelaySec >= 8
+                ? 'next_round'
+                : ['host_trans_no_peeking', 'host_trans_trap', 'host_trans_sufganiyot', 'host_trans_overseas', 'host_options_reveal'];
+            const transClip = pickVarietyClip(audio, transPool, ['host_next_round_hype', 'host_options_reveal']);
+            if (transClip) {
+                audio.playHost(transClip, { interrupt: false });
+            }
+        } else if (idx > 0 && idx % 4 === 0 && readDelaySec >= 6) {
             audio.playHost('host_options_reveal', { interrupt: false });
         }
     }
@@ -1584,6 +1588,7 @@
         state.preRevealFastestBackup = null;
         state.urgentTriggered = false;
         state.urgentVoiceTriggered = false;
+        state.hurryVoiceTriggered = false;
         state.paused = false;
         state.revealedOptionsSet.clear();
         state.roundId = `q_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
@@ -1629,7 +1634,6 @@
         const finishAlert = () => {
             if (advanced || state.phase !== 'golden_alert' || state.roundId !== alertRoundId) return;
             if (isTimerPaused()) {
-                // ממתין להפשרה כדי שהשאלה לא תעלה מאחורי הקלעים בזמן עצירת תוכנית (P)
                 state.goldenAlertTimer = setTimeout(finishAlert, 350);
                 return;
             }
@@ -1643,13 +1647,12 @@
         };
 
         if (audio && audio.isHostVoiceEnabled && audio.isHostVoiceEnabled() && !audio.isMasterMuted()) {
-            // נותנים לכל 12.5 השניות של host_golden_alert להסתיים בשלמותן בלי קטיעה!
             audio.playHost('host_golden_alert', {
                 interrupt: true,
-                maxDurationMs: 15500,
+                maxDurationMs: 16500,
                 onEnd: finishAlert
             });
-            state.goldenAlertTimer = setTimeout(finishAlert, 16000);
+            state.goldenAlertTimer = setTimeout(finishAlert, 17000);
         } else {
             state.goldenAlertTimer = setTimeout(finishAlert, 2400);
         }
@@ -1779,6 +1782,7 @@
         state.paused = false;
         state.urgentTriggered = false;
         state.urgentVoiceTriggered = false;
+        state.hurryVoiceTriggered = false;
         state.allLockedPending = false;
         state.answerStartTime = Date.now();
         state.phaseTotalMs = answerDurationSec * 1000;
@@ -1810,14 +1814,16 @@
         const audio = getAudio();
         if (audio) {
             audio.playSfx('openClickers');
-            audio.playHostRandom(['host_clickers_open_1', 'host_clickers_open_2', 'host_clickers_open_3'], { interrupt: true });
+            const openClip = pickVarietyClip(audio, 'clickers_open', ['host_clickers_open_1', 'host_clickers_open_2', 'host_clickers_open_3']);
+            if (openClip) {
+                audio.playHost(openClip, { interrupt: true });
+            }
             audio.startThinkingPulse(false);
         }
 
         updateStopwatchVisual(answerDurationSec, answerDurationSec, 'stopwatch-phase-answer', '📞 הצביעו עכשיו!', 'שניות');
 
-        // הקדמת קריאת 3 השניות האחרונות (~6.1 שנ׳) ל-6 שנ׳ (ב-9+ שנ׳), ל-3 שנ׳ (ב-6–8 שנ׳), ודילוג בשאלות קצרות מ-6 שנ׳
-        const urgentVoiceSec = answerDurationSec >= 9 ? 6 : answerDurationSec >= 6 ? 3 : 0;
+        const urgentVoiceSec = answerDurationSec >= 9 ? 5 : answerDurationSec >= 6 ? 3 : 0;
 
         state.stopwatchTimer = setInterval(() => {
             if (isTimerPaused()) {
@@ -1837,11 +1843,37 @@
 
             updateStopwatchVisual(remainingSec, answerDurationSec, phaseClass, label, 'שניות');
 
+            // זירוזים חכמים ב-5 שניות אחרונות כשנותרו 1–2 בתים שטרם נעלו ורק אם תור הקריינות פנוי
+            if (wholeSec <= 5 && wholeSec >= 4 && !state.hurryVoiceTriggered && !state.urgentVoiceTriggered) {
+                const totalHousesCount = data ? data.getHouses().length : 10;
+                const unlockedCount = Math.max(0, totalHousesCount - state.votes.size);
+                if (unlockedCount >= 1 && unlockedCount <= 2 && state.votes.size >= 1) {
+                    const sfx = getAudio();
+                    const voiceBusy = Boolean(sfx && typeof sfx.isVoiceActive === 'function' && sfx.isVoiceActive());
+                    if (sfx && !voiceBusy) {
+                        state.hurryVoiceTriggered = true;
+                        state.urgentVoiceTriggered = true;
+                        const hurryClip = unlockedCount === 1
+                            ? pickVarietyClip(sfx, ['host_hurry_last_house'], ['host_hurry_5sec', 'host_hurry_guess', 'host_urgent_3sec'])
+                            : pickVarietyClip(sfx, 'hurry', ['host_urgent_3sec']);
+                        if (hurryClip) {
+                            sfx.playHost(hurryClip, { interrupt: false });
+                        }
+                    }
+                }
+            }
+
             if (urgentVoiceSec > 0 && wholeSec <= urgentVoiceSec && wholeSec > 0 && !state.urgentVoiceTriggered) {
                 state.urgentVoiceTriggered = true;
                 const sfx = getAudio();
+                const voiceBusy = Boolean(sfx && typeof sfx.isVoiceActive === 'function' && sfx.isVoiceActive());
                 if (sfx) {
-                    sfx.playHost('host_urgent_3sec', { interrupt: true });
+                    const urgentClip = voiceBusy
+                        ? 'host_urgent_3sec'
+                        : pickVarietyClip(sfx, ['host_urgent_3sec', 'host_hurry_5sec', 'host_hurry_guess'], ['host_urgent_3sec']);
+                    if (urgentClip) {
+                        sfx.playHost(urgentClip, { interrupt: urgentClip === 'host_urgent_3sec' });
+                    }
                 }
             }
 
@@ -1882,7 +1914,21 @@
         const data = getData();
         const stageId = state.currentMeta && state.currentMeta.stageId;
 
-        // שמירת גיבוי ניקוד, רצפים ושיאן מהירות לפני חלוקת הנקודות
+        // צילום מצב המוביל בטבלה לפני חלוקת הנקודות לזיהוי דרמה בצמרת (v3.7)
+        let preLeaderId = null;
+        let preLeaderScore = 0;
+        let preLeaderGap = 0;
+        if (data && typeof data.getSortedHousesSnapshot === 'function') {
+            const preSorted = data.getSortedHousesSnapshot();
+            if (preSorted.length > 0 && Number(preSorted[0].score || 0) > 0) {
+                preLeaderId = Number(preSorted[0].id);
+                preLeaderScore = Number(preSorted[0].score || 0);
+                preLeaderGap = preSorted.length > 1
+                    ? Math.max(0, preLeaderScore - Number(preSorted[1].score || 0))
+                    : preLeaderScore;
+            }
+        }
+
         if (data) {
             state.preRevealHouseBackup = data.getHouses().map((h) => ({
                 id: h.id,
@@ -2006,9 +2052,32 @@
         };
         state.lastRevealSummary = summary;
 
-        // עדכון מונה הרצפים עבור אלגוריתם עקיצות ה-AI החכם (v3.5)
         if (data && typeof data.recordQuestionOutcomes === 'function') {
             data.recordQuestionOutcomes(summary);
+        }
+
+        // זיהוי דרמה בצמרת הטבלה (המוביל מעד / בריחה קדימה) עם cooldown של 2 שאלות (v3.7)
+        let leaderDramaClip = '';
+        if (!isPoll) {
+            state.varietyQuestionCounter += 1;
+            const sinceLastDrama = state.varietyQuestionCounter - state.lastLeaderDramaQuestion;
+            const audioForDrama = getAudio();
+
+            if (sinceLastDrama >= 2 && data && typeof data.getSortedHousesSnapshot === 'function' && audioForDrama) {
+                const postSorted = data.getSortedHousesSnapshot();
+                const postLeader = postSorted[0] && Number(postSorted[0].score || 0) > 0 ? postSorted[0] : null;
+                const postGap = postLeader && postSorted.length > 1
+                    ? Math.max(0, Number(postLeader.score || 0) - Number(postSorted[1].score || 0))
+                    : 0;
+                const winnerIdSet = new Set(winners.map((w) => Number(w.houseId)));
+                const wrongIdSet = new Set(wrongVoters.map((v) => Number(v.houseId)));
+
+                if (preLeaderId && (wrongIdSet.has(preLeaderId) || (sortedVotes.length >= 2 && !winnerIdSet.has(preLeaderId)))) {
+                    leaderDramaClip = pickVarietyClip(audioForDrama, 'leader_missed', []);
+                } else if (postLeader && postGap >= 35 && postGap > preLeaderGap) {
+                    leaderDramaClip = pickVarietyClip(audioForDrama, 'leader_runaway', []);
+                }
+            }
         }
 
         sendWs({
@@ -2063,25 +2132,43 @@
             } else if (winners.length > 0) {
                 audio.playSfx('victory');
                 audio.burstConfetti(winners.length >= 3 ? 125 : 85);
-                const hostKey = typeof audio.pickRandomHostKey === 'function'
-                    ? audio.pickRandomHostKey(['host_reveal_winner_1', 'host_reveal_winner_2'])
-                    : 'host_reveal_winner_1';
-                voiceQueue.push({ folder: 'host', key: hostKey, gapMs: 220 });
 
-                // הכרזת שם הבית המהיר ביותר (h{id}_fast.mp3) מיד אחרי תגובת המנחה!
-                if (settings.houseVoicesEnabled !== false && winners[0] && winners[0].houseId) {
+                // גיוון v3.7: רצף אש -> תמונת קהל (רק אחד / כולם / חצי-חצי) -> מהירות שיא -> שק תשובה רגילה
+                const topWinner = winners[0];
+                const activeVotersCount = sortedVotes.length;
+                const correctRatio = activeVotersCount > 0 ? winners.length / activeVotersCount : 0;
+                let hostKey = 'host_reveal_winner_1';
+
+                if (topWinner && Number(topWinner.streak || 0) >= 3) {
+                    hostKey = 'host_streak_fire';
+                } else if (activeVotersCount >= 3 && winners.length === 1) {
+                    hostKey = pickVarietyClip(audio, 'crowd_only_one', ['host_reveal_winner_1', 'host_reveal_winner_2']);
+                } else if (activeVotersCount >= 3 && correctRatio >= 0.85) {
+                    hostKey = pickVarietyClip(audio, 'crowd_all_right', ['host_reveal_winner_2', 'host_reveal_winner_1']);
+                } else if (activeVotersCount >= 4 && correctRatio >= 0.4 && correctRatio <= 0.6) {
+                    hostKey = pickVarietyClip(audio, 'crowd_split', ['host_reveal_winner_1', 'host_reveal_winner_2']);
+                } else if (topWinner && Number(topWinner.elapsedMs || 9999) <= 2500) {
+                    hostKey = 'host_fast_fingers';
+                } else {
+                    hostKey = pickVarietyClip(audio, 'correct_regular', ['host_reveal_winner_1', 'host_reveal_winner_2']);
+                }
+
+                voiceQueue.push({ folder: 'host', key: hostKey || 'host_reveal_winner_1', gapMs: 220 });
+
+                if (settings.houseVoicesEnabled !== false && topWinner && topWinner.houseId) {
                     voiceQueue.push({
                         folder: 'houses',
-                        key: `h${winners[0].houseId}_fast`,
+                        key: `h${topWinner.houseId}_fast`,
                         gapMs: 260
                     });
                 }
             } else {
                 audio.playSfx('wrong');
-                voiceQueue.push({ folder: 'host', key: 'host_reveal_nobody', gapMs: 240 });
+                // גיוון v3.7: שק ערבוב ללא חזרה בין host_reveal_nobody ל-host_funny_miss_alt
+                const missKey = pickVarietyClip(audio, 'miss_all', ['host_reveal_nobody', 'host_funny_miss_alt']);
+                voiceQueue.push({ folder: 'host', key: missKey || 'host_reveal_nobody', gapMs: 240 });
             }
 
-            // בדיקה חכמה האם לזרוק עכשיו עקיצת AI מצחיקה לבית שפספס/נתקע (פעם ב-3+ שאלות)
             const roastCandidate = (!isPoll && data && typeof data.pickRoastCandidate === 'function')
                 ? data.pickRoastCandidate(summary)
                 : null;
@@ -2095,6 +2182,13 @@
                     gapMs: 240,
                     onStart: () => showAiRoastBanner(roastCandidate),
                     onEnd: () => hideAiRoastBanner()
+                });
+            } else if (leaderDramaClip) {
+                state.lastLeaderDramaQuestion = state.varietyQuestionCounter;
+                voiceQueue.push({
+                    folder: 'host',
+                    key: leaderDramaClip,
+                    gapMs: 220
                 });
             }
 
@@ -2153,7 +2247,6 @@
     }
 
     function togglePause() {
-        // אם התוכנית כולה מוקפאת גלובלית – מפעיל/משחרר דרך GameApp
         const app = getApp();
         if (state.globalFrozen && app && typeof app.toggleGlobalFreeze === 'function') {
             app.toggleGlobalFreeze();
@@ -2584,7 +2677,6 @@
         stopRound,
         stopAllTimers,
 
-        // וידאו ושמע דו-כיווני מובנה מול חו"ל
         toggleVideoPip,
         closeVideoPip,
         toggleVideoExpanded,

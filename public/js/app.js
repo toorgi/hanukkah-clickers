@@ -15,6 +15,8 @@
 (function () {
     'use strict';
 
+    const STORAGE_AUTODJ_PREFS_KEY = 'hanukkah_autodj_prefs_v37';
+
     const CANDLE_THEME_CLASSES = [
         'candle-theme-1', 'candle-theme-2', 'candle-theme-3', 'candle-theme-4',
         'candle-theme-5', 'candle-theme-6', 'candle-theme-7', 'candle-theme-8',
@@ -33,6 +35,7 @@
         broadcastStarted: false,
         globalFrozen: false,
         drawerOpen: false,
+        autoDjBound: false,
         bumperActive: false,
         bumperTimer: null,
         bumperOnFinish: null
@@ -251,6 +254,7 @@
         }
         if (next) {
             syncDrawerTogglesUI();
+            syncAutoDjUI();
         }
     }
 
@@ -367,6 +371,168 @@
     }
 
     // =========================================================================
+    // 3B. חיווט פקדי Auto-DJ ותזמון המוזיקה במגירת הבמאי (v3.7)
+    // =========================================================================
+    function syncAutoDjUI(stateOverride) {
+        const audio = getAudio();
+        const st = stateOverride || (audio && typeof audio.getAutoDjState === 'function' ? audio.getAutoDjState() : null);
+        if (!st) return;
+
+        const nowLbl = document.getElementById('bgmNowPlayingLabel');
+        if (nowLbl) {
+            const labelText = st.bgmPlaying
+                ? (st.currentBgmLabel || '🎵 מתנגן')
+                : (st.currentBgmLabel && st.currentBgmLabel !== 'מושהה' ? `⏸️ ${st.currentBgmLabel}` : 'מושהה');
+            nowLbl.textContent = labelText;
+        }
+
+        const autoDjEl = document.getElementById('toggleAutoDj');
+        if (autoDjEl) autoDjEl.checked = Boolean(st.autoDjEnabled);
+
+        const candleEl = document.getElementById('toggleCandleBgm');
+        if (candleEl) candleEl.checked = Boolean(st.candleBgmEnabled);
+
+        const midEl = document.getElementById('toggleMidgameTrance');
+        if (midEl) midEl.checked = Boolean(st.midgameTranceAfterCandle4);
+
+        const duckEl = document.getElementById('toggleAutoDucking');
+        if (duckEl) duckEl.checked = Boolean(st.autoDuckingEnabled);
+
+        const pct = Math.max(5, Math.min(100, Math.round((Number(st.bgmVolume ?? 0.35)) * 100)));
+        const volSlider = document.getElementById('bgmVolumeSlider');
+        const volPct = document.getElementById('bgmVolumePercent');
+        if (volSlider && Number(volSlider.value) !== pct) volSlider.value = String(pct);
+        if (volPct) volPct.textContent = `${pct}%`;
+
+        // סנכרון שקט גם עם סליידר העוצמה בחלונית ההגדרות (אם פתוחה)
+        const settingsVolSlider = document.getElementById('settingBgmVolume');
+        const settingsVolVal = document.getElementById('settingBgmVolumeVal');
+        if (settingsVolSlider && Number(settingsVolSlider.value) !== pct) settingsVolSlider.value = String(pct);
+        if (settingsVolVal) settingsVolVal.textContent = `${pct}%`;
+
+        // הדגשת הכפתור הפעיל מבין כפתורי השליפה המהירה במגירת הבמאי
+        document.querySelectorAll('#autoDjDrawerSection [data-bgm-track]').forEach((btn) => {
+            const key = btn.getAttribute('data-bgm-track');
+            const isActive = Boolean(st.bgmPlaying && st.currentBgmKey && key === st.currentBgmKey);
+            btn.classList.toggle('ring-2', isActive);
+            btn.classList.toggle('ring-amber-300', isActive);
+            btn.classList.toggle('brightness-125', isActive);
+        });
+    }
+
+    function bindAutoDjControls() {
+        if (appState.autoDjBound) {
+            syncAutoDjUI();
+            return;
+        }
+        appState.autoDjBound = true;
+
+        const audio = getAudio();
+        if (!audio) return;
+
+        // טעינת גיבוי מ-localStorage במידת הצורך
+        try {
+            const savedRaw = window.localStorage.getItem(STORAGE_AUTODJ_PREFS_KEY);
+            if (savedRaw) {
+                const parsed = JSON.parse(savedRaw);
+                if (typeof parsed.autoDjEnabled === 'boolean' && typeof audio.setAutoDjEnabled === 'function') {
+                    audio.setAutoDjEnabled(parsed.autoDjEnabled);
+                }
+                if (typeof parsed.candleBgmEnabled === 'boolean' && typeof audio.setCandleBgmEnabled === 'function') {
+                    audio.setCandleBgmEnabled(parsed.candleBgmEnabled);
+                }
+                if (typeof parsed.midgameTranceAfterCandle4 === 'boolean' && typeof audio.setMidgameTranceEnabled === 'function') {
+                    audio.setMidgameTranceEnabled(parsed.midgameTranceAfterCandle4);
+                }
+                if (typeof parsed.autoDuckingEnabled === 'boolean' && typeof audio.setAutoDuckingEnabled === 'function') {
+                    audio.setAutoDuckingEnabled(parsed.autoDuckingEnabled);
+                }
+            }
+        } catch (err) {}
+
+        const autoDjEl = document.getElementById('toggleAutoDj');
+        if (autoDjEl) {
+            autoDjEl.addEventListener('change', () => {
+                const enabled = Boolean(autoDjEl.checked);
+                if (typeof audio.setAutoDjEnabled === 'function') audio.setAutoDjEnabled(enabled);
+                audio.playSfx('click');
+                showToast(enabled ? '🤖 Auto-DJ אוטומטי הופעל!' : '🎛️ Auto-DJ הועבר לשליטה ידנית');
+            });
+        }
+
+        const candleEl = document.getElementById('toggleCandleBgm');
+        if (candleEl) {
+            candleEl.addEventListener('change', () => {
+                const enabled = Boolean(candleEl.checked);
+                if (typeof audio.setCandleBgmEnabled === 'function') audio.setCandleBgmEnabled(enabled);
+                audio.playSfx('click');
+                showToast(enabled ? '🕯️ פסקול ייחודי לכל נר הופעל!' : '🎧 נרות 1–8 ינגנו מוזיקת רקע אחידה');
+            });
+        }
+
+        const midEl = document.getElementById('toggleMidgameTrance');
+        if (midEl) {
+            midEl.addEventListener('change', () => {
+                const enabled = Boolean(midEl.checked);
+                if (typeof audio.setMidgameTranceEnabled === 'function') audio.setMidgameTranceEnabled(enabled);
+                audio.playSfx('click');
+                showToast(enabled ? '🔥 הפסקת טראנס אוטומטית בסיום נר 4 פעילה!' : 'ℹ️ הפסקת טראנס אוטומטית בנר 4 כובתה');
+            });
+        }
+
+        const duckEl = document.getElementById('toggleAutoDucking');
+        if (duckEl) {
+            duckEl.addEventListener('change', () => {
+                const enabled = Boolean(duckEl.checked);
+                if (typeof audio.setAutoDuckingEnabled === 'function') audio.setAutoDuckingEnabled(enabled);
+                audio.playSfx('click');
+                showToast(enabled ? '🎙️ הנמכה אוטומטית לקריין (Auto-Ducking) פעילה!' : '🔊 Auto-Ducking כובה');
+            });
+        }
+
+        const volSlider = document.getElementById('bgmVolumeSlider');
+        if (volSlider) {
+            volSlider.addEventListener('input', () => {
+                const pct = Math.max(5, Math.min(100, Number(volSlider.value) || 35));
+                const volPct = document.getElementById('bgmVolumePercent');
+                if (volPct) volPct.textContent = `${pct}%`;
+                if (typeof audio.setBgmMasterVolume === 'function') {
+                    audio.setBgmMasterVolume(pct / 100);
+                } else if (typeof audio.setBgmVolume === 'function') {
+                    audio.setBgmVolume(pct / 100);
+                }
+            });
+        }
+
+        document.querySelectorAll('#autoDjDrawerSection [data-bgm-track]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const trackKey = btn.getAttribute('data-bgm-track');
+                if (!trackKey) return;
+                if (typeof audio.unlockAudio === 'function') audio.unlockAudio();
+                if (typeof audio.playBgmByTrackKey === 'function') {
+                    audio.playBgmByTrackKey(trackKey, 1400);
+                }
+            });
+        });
+
+        const fadeOutBtn = document.getElementById('bgmFadeOutBtn');
+        if (fadeOutBtn) {
+            fadeOutBtn.addEventListener('click', () => {
+                if (typeof audio.fadeOutBgm === 'function') {
+                    audio.fadeOutBgm(1800);
+                    showToast('🔇 מבצע דעיכה רכה ועוצר את מוזיקת הרקע...');
+                }
+            });
+        }
+
+        if (typeof audio.onAutoDjChange === 'function') {
+            audio.onAutoDjChange((st) => syncAutoDjUI(st));
+        }
+
+        syncAutoDjUI();
+    }
+
+    // =========================================================================
     // 4. כפתור חירום גלובלי: "⏸️ עצור תוכנית / המשך" (P)
     // =========================================================================
     function updateGlobalFreezeUI() {
@@ -455,6 +621,11 @@
             } catch (err) {}
         }
 
+        const audio = getAudio();
+        if (audio) {
+            audio.unlockAudio();
+        }
+
         if (targetView === 'lobby') {
             openLobby({ keepHostVoice: true });
             showToast('🏠 לובי החיבורים פתוח – רואים בזמן אמת מי מחובר!');
@@ -463,10 +634,11 @@
             showToast('🎬 השידור החי של "המרוץ לאור" יצא לדרך!');
         }
 
-        const audio = getAudio();
         if (audio) {
-            audio.unlockAudio();
-            audio.startBgm();
+            const djState = typeof audio.getAutoDjState === 'function' ? audio.getAutoDjState() : null;
+            if (!djState || !djState.autoDjEnabled) {
+                audio.startBgm();
+            }
             audio.burstGoldSparks(80);
             audio.playHost('host_welcome', { interrupt: true, maxDurationMs: 20000 });
         }
@@ -1104,6 +1276,7 @@
         if (audio && typeof audio.init === 'function') audio.init();
         if (clickers && typeof clickers.init === 'function') clickers.init();
 
+        bindAutoDjControls();
         bindGlobalShortcuts();
         renderScoreboard();
         goHome();
@@ -1137,6 +1310,8 @@
         toggleCleanTvMode,
         toggleAiRoastsQuick,
         syncDrawerTogglesUI,
+        syncAutoDjUI,
+        bindAutoDjControls,
         triggerManualRoast,
         startFinaleCeremony,
         playSingleThanksClip,

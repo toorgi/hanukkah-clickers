@@ -1,14 +1,16 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – קובץ שמע מתוקן ונקי)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.7 – פעימה 1)
    קובץ: public/js/audio.js | חושף את האובייקט הגלובלי: window.AudioFX
 
    כולל:
-   1. תור קריינות חכם (Voice Queue) – משמיע ברצף נקי: מנחה ← שם הבית המנצח ← עקיצת AI
-      כולל שרשור תקין גם כשנקרא עם interrupt: false בזמן שקטע מנחה בודד פעיל
-   2. תמיכה מלאה ב-30 קולות הבתים והעקיצות (public/audio/houses/h{id}_{fast|win|roast}.mp3)
-      + גיבוי ויזואלי אוטומטי לעקיצות והפשרה תקינה מ-Pause
-   3. Fade-Out חלק לקריינות (לעצירת גלגל המשימות ללא קטיעה חדה)
-   4. מיקסר עוצמות נפרד (BGM % / Host %), השתקת הכול (M), הקפאה גלובלית (P) ועמעום לווידאו
+   1. תור קריינות חכם (Voice Queue) עם תקרת בטיחות מורחבת (28 שנ׳) – משמיע ברצף נקי
+      מבלי לקטוע קטעי הוקרה וברכות ארוכים (עד 20+ שניות)
+   2. מנגנון No-Repeat Bag (שק ערבוב ללא חזרה) ל-65 קובצי המנחה (49 קיימים + 16 גיוון)
+      ול-30 קולות הבתים והעקיצות (houses/) + גיבוי ויזואלי אוטומטי והפשרה תקינה מ-Pause
+   3. מנוע Auto-DJ מתקדם (v3.7): פסקול ייחודי לכל 8 הנרות עם Fallback חכם,
+      מעברי Crossfade חלקים (1.8 שנ׳), fadeOutBgm, שמירת העדפות ב-localStorage
+      ו-Auto-Ducking חכם (18%) בכל כניסת Voice Queue
+   4. Fade-Out חלק לקריינות, מיקסר עוצמות נפרד (BGM % / Host %), השתקת הכול (M) והקפאה (P)
    5. סאונד-בורד חי (👏 / 🥁 / 🎺), תזמון אקורד fanfare מדויק, פעימת מתח, קונפטי וניצוצות
    ============================================================================ */
 
@@ -16,8 +18,75 @@
     'use strict';
 
     // =========================================================================
-    // 1. מצב פנימי של מנוע השמע
+    // 1. מצב פנימי של מנוע השמע, שק הערבוב (No-Repeat) ומנוע Auto-DJ (v3.7)
     // =========================================================================
+    const DEFAULT_HOST_MAX_DURATION_MS = 28000;
+    const STORAGE_BGM_KEY = 'hanukkah_v3_selected_bgm_url';
+    const STORAGE_AUTODJ_PREFS_KEY = 'hanukkah_autodj_prefs_v37';
+
+    // שקי ערבוב (No-Repeat Bags) למניעת חזרתיות בקריינות המנחה Fenrir
+    const HOST_VARIETY_BAGS = {
+        crowd_all_right: ['host_crowd_all_right'],
+        crowd_only_one: ['host_crowd_only_one'],
+        crowd_split: ['host_crowd_split'],
+        hurry: ['host_hurry_last_house', 'host_hurry_5sec', 'host_hurry_guess'],
+        next_round: [
+            'host_next_round_hype',
+            'host_trans_no_peeking',
+            'host_trans_trap',
+            'host_trans_sufganiyot',
+            'host_trans_overseas',
+            'host_options_reveal'
+        ],
+        correct_regular: [
+            'host_reveal_winner_1',
+            'host_reveal_winner_2',
+            'host_correct_sharp',
+            'host_correct_smart',
+            'host_correct_bullseye'
+        ],
+        miss_all: ['host_reveal_nobody', 'host_funny_miss_alt'],
+        all_locked: ['host_all_locked', 'host_suspense_before_reveal'],
+        leader_missed: ['host_leader_missed'],
+        leader_runaway: ['host_leader_runaway'],
+        wheel_spin_hype: ['host_wheel_spin_hype'],
+        clickers_open: ['host_clickers_open_1', 'host_clickers_open_2', 'host_clickers_open_3'],
+        stage_summary_regular: ['host_stage_summary', 'host_comeback_energy']
+    };
+
+    // קטלוג רצועות ה-BGM המוכרות למנוע Auto-DJ ולפאנל הבמאי
+    const BGM_TRACK_CATALOG = {
+        trance: { file: 'bgm_family_trance.mp3', label: '🔥 טראנס משפחת תורג׳מן', mood: 'חגיגי ומקפיץ' },
+        gameplay_loop: { file: 'bgm_gameplay_loop.mp3', label: '🎧 רקע שאלות רגוע (Lo-Fi)', mood: 'ממוקד ולא חופר' },
+        podium_drama: { file: 'bgm_podium_drama.mp3', label: '🏆 דרמת פודיום ומנצחים', mood: 'קולנועי מותח' },
+        candle_1: { file: 'bgm_candle_1.mp3', label: '🕵️‍♂️ נר 1 • בלשי פאנקי', mood: 'קליל ושובב' },
+        candle_2: { file: 'bgm_candle_2.mp3', label: '🎭 נר 2 • תיאטרון רגוע', mood: 'לקריאה ארוכה' },
+        candle_3: { file: 'bgm_candle_3.mp3', label: '🚨 נר 3 • אקשן באזזר קצבי', mood: 'מאתגר ומהיר' },
+        candle_4: { file: 'bgm_candle_4.mp3', label: '🍲 נר 4 • גרוב מזרחי שמח', mood: 'מרוקו ותוניס' },
+        candle_5: { file: 'bgm_candle_5.mp3', label: '📚 נר 5 • מתח אינטלקטואלי', mood: 'שעשועון ידע' },
+        candle_6: { file: 'bgm_candle_6.mp3', label: '🎓 נר 6 • ערב גאלה אוסקר', mood: 'חגיגי ומכובד' },
+        candle_7: { file: 'bgm_candle_7.mp3', label: '🎡 נר 7 • קרנבל גלגל המזל', mood: 'עליז וקופצני' },
+        candle_8: { file: 'bgm_candle_8.mp3', label: '👑 נר 8 • זהב וחגיגה', mood: 'מרגש ומרים' },
+        thanks_soft: { file: 'bgm_thanks_soft.mp3', label: '❤️ נעימת הוקרה שקטה', mood: 'עדין ומרגש' }
+    };
+
+    // מפת עדיפויות עם Fallback חכם לכל סצנה ונר (עובד חלק גם אם רק חלק מהשירים הועלו)
+    const AUTO_DJ_STAGE_MAP = {
+        lobby: ['bgm_family_trance.mp3', 'The Show Must Be Go.mp3', 'Happy Happy Game Show.mp3'],
+        home: ['bgm_gameplay_loop.mp3', 'The Show Must Be Go.mp3', 'Happy Happy Game Show.mp3'],
+        candle_1: ['bgm_candle_1.mp3', 'Happy Happy Game Show.mp3', 'bgm_gameplay_loop.mp3'],
+        candle_2: ['bgm_candle_2.mp3', 'bgm_gameplay_loop.mp3', 'Happy Happy Game Show.mp3'],
+        candle_3: ['bgm_candle_3.mp3', 'bgm_gameplay_loop.mp3', 'The Show Must Be Go.mp3'],
+        candle_4: ['bgm_candle_4.mp3', 'bgm_gameplay_loop.mp3', 'Happy Happy Game Show.mp3'],
+        candle_5: ['bgm_candle_5.mp3', 'bgm_gameplay_loop.mp3', 'The Show Must Be Go.mp3'],
+        candle_6: ['bgm_candle_6.mp3', 'bgm_gameplay_loop.mp3', 'The Show Must Be Go.mp3'],
+        candle_7: ['bgm_candle_7.mp3', 'Happy Happy Game Show.mp3', 'bgm_gameplay_loop.mp3'],
+        candle_8: ['bgm_candle_8.mp3', 'bgm_candle_6.mp3', 'The Show Must Be Go.mp3', 'bgm_gameplay_loop.mp3'],
+        midgame_break: ['bgm_family_trance.mp3', 'The Show Must Be Go.mp3', 'Happy Happy Game Show.mp3'],
+        podium: ['bgm_podium_drama.mp3', 'The Show Must Be Go.mp3'],
+        thanks_ceremony: ['bgm_thanks_soft.mp3']
+    };
+
     let audioCtx = null;
     let sfxEnabled = true;
     let hostVoiceEnabled = true;
@@ -31,16 +100,29 @@
     let wasPulseActiveBeforeFreeze = false;
     let wasPulseUrgentBeforeFreeze = false;
 
-    // מצב מוזיקת רקע (BGM) + Auto-Ducking
+    // מצב מוזיקת רקע (BGM), Crossfade כפול-ערוצים ו-Auto-DJ
     let bgmPlaying = false;
     let bgmBaseVolume = 0.35;
     let bgmDucked = false;
     let bgmFadeRaf = null;
+    let bgmCrossfadeRaf = null;
+    let bgmSecondaryEl = null;
+    let bgmActiveSlot = 'primary'; // 'primary' (#bgmAudio) | 'secondary' (ערוץ Crossfade משני)
     let bgmLoadedSrc = '';
     let cloudBgmList = [];
     let talkDuckActive = false;
 
-    // מצב נגן מנחה האולפן (33 הקלטות host/ + 30 קולות בתים houses/)
+    // העדפות ומצב חי של Auto-DJ (נשמרות ב-localStorage)
+    let autoDjEnabled = true;
+    let candleBgmEnabled = true;
+    let midgameTranceAfterCandle4 = true;
+    let autoDuckingEnabled = true;
+    let currentBgmKey = '';
+    let currentBgmLabel = 'מושהה';
+    let currentSceneKey = '';
+    const autoDjListeners = new Set();
+
+    // מצב נגן מנחה האולפן (65 הקלטות host/ + 30 קולות בתים houses/)
     let hostBaseVolume = 1.0;
     let hostPlaying = false;
     let visualFallbackActive = false;
@@ -48,6 +130,8 @@
     let hostOnEndCallback = null;
     let hostFadeRaf = null;
     const lastRandomPickByGroup = {};
+    const varietyBagQueues = {};
+    const varietyBagLastPick = {};
 
     // זיהוי קבצים זמינים בענן (למניעת בקשות שווא ודילוג מיידי אם קובץ לא הועלה)
     let cloudInventoryLoaded = false;
@@ -75,14 +159,13 @@
     let isInitialized = false;
 
     const FALLBACK_BGM_CANDIDATES = [
+        'audio/bgm/bgm_gameplay_loop.mp3',
         'audio/bgm/The%20Show%20Must%20Be%20Go.mp3',
         'audio/bgm/Happy%20Happy%20Game%20Show.mp3',
         'audio/bgm/hanukkah_bgm_75min.mp3',
         'הקליקרים_מוכנים.mp3',
         '%D7%94%D7%A7%D7%9C%D7%99%D7%A7%D7%A8%D7%99%D7%9D_%D7%9E%D7%95%D7%9B%D7%A0%D7%99%D7%9D.mp3'
     ];
-
-    const STORAGE_BGM_KEY = 'hanukkah_v3_selected_bgm_url';
 
     // =========================================================================
     // 2. כלי עזר ו-Web Audio Context
@@ -470,6 +553,7 @@
         const bgmEl = document.getElementById('bgmAudio');
         const hostEl = document.getElementById('hostVoiceAudio');
         if (bgmEl) bgmEl.muted = masterMuted;
+        if (bgmSecondaryEl) bgmSecondaryEl.muted = masterMuted;
         if (hostEl) hostEl.muted = masterMuted;
 
         if (masterMuted) {
@@ -488,7 +572,8 @@
         if (isFrozen) return;
         isFrozen = true;
 
-        const bgmEl = document.getElementById('bgmAudio');
+        cancelCrossfade(true);
+        const bgmEl = getActiveBgmEl();
         const hostEl = document.getElementById('hostVoiceAudio');
 
         wasBgmPlayingBeforeFreeze = Boolean(bgmEl && !bgmEl.paused && bgmPlaying);
@@ -516,7 +601,7 @@
         if (!isFrozen) return;
         isFrozen = false;
 
-        const bgmEl = document.getElementById('bgmAudio');
+        const bgmEl = getActiveBgmEl();
         const hostEl = document.getElementById('hostVoiceAudio');
 
         if (wasBgmPlayingBeforeFreeze && bgmEl && !talkDuckActive) {
@@ -526,7 +611,7 @@
             hostEl.play().catch(() => {});
             hostSafetyTimer = setTimeout(() => {
                 if (hostPlaying) finishHostPlayback(true);
-            }, 18500);
+            }, DEFAULT_HOST_MAX_DURATION_MS);
         } else if (wasVisualFallbackBeforeFreeze && visualFallbackActive) {
             hostSafetyTimer = setTimeout(() => {
                 hostSafetyTimer = null;
@@ -551,20 +636,20 @@
 
     function duckForVideoTalk(isTalking) {
         talkDuckActive = Boolean(isTalking);
-        const bgmEl = document.getElementById('bgmAudio');
+        const bgmEl = getActiveBgmEl();
         if (!bgmEl) return;
         if (talkDuckActive) {
             if (!bgmEl.paused) {
                 rampBgmVolume(0.03, 180);
             }
         } else if (!isFrozen && bgmPlaying) {
-            const target = bgmDucked ? Math.max(0.06, bgmBaseVolume * 0.28) : bgmBaseVolume;
+            const target = getEffectiveBgmTargetVolume();
             rampBgmVolume(target, 350);
         }
     }
 
     // =========================================================================
-    // 7. מנוע מנחה האולפן (33 host/ + 30 houses/) ותור קריינות ללא קטיעות
+    // 7. מנוע מנחה האולפן (49 host/ + 30 houses/) ותור קריינות ללא קטיעות
     // =========================================================================
     function updateHostButtonUI() {
         const btn = document.getElementById('hostToggleBtn');
@@ -720,7 +805,7 @@
             el.play().catch(() => {});
             hostSafetyTimer = setTimeout(() => {
                 if (hostPlaying) finishHostPlayback(true);
-            }, 18500);
+            }, DEFAULT_HOST_MAX_DURATION_MS);
         }
     }
 
@@ -806,7 +891,7 @@
         el.onended = () => finishHostPlayback(true);
         el.onerror = () => finishHostPlayback(true);
 
-        const safetyMs = Number(options.maxDurationMs || 18500);
+        const safetyMs = Number(options.maxDurationMs || DEFAULT_HOST_MAX_DURATION_MS);
         hostSafetyTimer = setTimeout(() => {
             if (hostPlaying) {
                 finishHostPlayback(true);
@@ -873,7 +958,7 @@
         };
 
         playSingleClipInternal(folder, nextItem.key, {
-            maxDurationMs: nextItem.maxDurationMs || 18500,
+            maxDurationMs: nextItem.maxDurationMs || DEFAULT_HOST_MAX_DURATION_MS,
             visualFallbackMs: nextItem.visualFallbackMs || 0,
             onStart: nextItem.onStart,
             onEnd: proceedAfterItem
@@ -890,90 +975,144 @@
             return false;
         }
 
-        if (interrupt) {
-            stopHostVoice(false);
-        } else if (voiceQueueActive) {
-            voiceQueueItems.push(...cleanList);
-            if (onComplete) {
-                const prevDone = voiceQueueOnComplete;
-                voiceQueueOnComplete = () => {
-                    if (typeof prevDone === 'function') prevDone();
-                    onComplete();
-                };
+        if ((hostPlaying || voiceQueueActive) && !interrupt) {
+            if (voiceQueueActive) {
+                voiceQueueItems.push(...cleanList);
+                if (onComplete) {
+                    const prevComplete = voiceQueueOnComplete;
+                    voiceQueueOnComplete = () => {
+                        if (typeof prevComplete === 'function') {
+                            try { prevComplete(); } catch (err) {}
+                        }
+                        try { onComplete(); } catch (err) {}
+                    };
+                }
+                return true;
             }
-            return true;
-        } else if (hostPlaying || visualFallbackActive) {
-            // שרשור אוטומטי לסיום קטע בודד שכבר מתנגן (מונע תקיעת תור כשה-interrupt הוא false)
-            voiceQueueToken += 1;
-            const chainedToken = voiceQueueToken;
-            voiceQueueActive = true;
-            voiceQueueItems = cleanList.slice();
-            voiceQueueOnComplete = onComplete;
-            voiceQueuePendingResume = false;
-
+            // מקרה קצה: קובץ בודד מתנגן כרגע – משרשרים את התור מיד לסיום הקובץ הנוכחי
             const prevEnd = hostOnEndCallback;
             hostOnEndCallback = () => {
                 if (typeof prevEnd === 'function') {
                     try { prevEnd(); } catch (err) {}
                 }
-                if (chainedToken !== voiceQueueToken || !voiceQueueActive) return;
-                if (isFrozen) {
-                    voiceQueuePendingResume = true;
-                    return;
-                }
-                voiceQueueGapTimer = setTimeout(() => {
-                    voiceQueueGapTimer = null;
-                    runNextVoiceQueueStep(chainedToken);
-                }, 180);
+                playVoiceQueue(cleanList, { interrupt: true, onComplete });
             };
             return true;
         }
 
+        stopHostVoice(false);
         voiceQueueToken += 1;
-        const myToken = voiceQueueToken;
         voiceQueueActive = true;
         voiceQueueItems = cleanList.slice();
         voiceQueueOnComplete = onComplete;
-        voiceQueuePendingResume = false;
-
-        runNextVoiceQueueStep(myToken);
+        duckBgm(true);
+        runNextVoiceQueueStep(voiceQueueToken);
         return true;
     }
 
     function playHost(clipKey, options = {}) {
-        const onEnd = typeof options.onEnd === 'function' ? options.onEnd : null;
         const interrupt = options.interrupt !== false;
-
-        if (!hostVoiceEnabled || masterMuted || isFrozen || !clipKey) {
-            if (onEnd) setTimeout(onEnd, 50);
-            return false;
-        }
-
         if ((hostPlaying || voiceQueueActive) && !interrupt) {
-            if (onEnd) setTimeout(onEnd, 50);
+            if (typeof options.onEnd === 'function') {
+                setTimeout(options.onEnd, 40);
+            }
             return false;
         }
-
         if (interrupt) {
             stopHostVoice(false);
         }
-
         return playSingleClipInternal('host', clipKey, {
-            maxDurationMs: options.maxDurationMs || 18500,
+            maxDurationMs: options.maxDurationMs || DEFAULT_HOST_MAX_DURATION_MS,
+            visualFallbackMs: options.visualFallbackMs || 0,
             onStart: options.onStart,
-            onEnd
+            onEnd: options.onEnd
         });
+    }
+
+    function shuffleArray(list) {
+        const arr = list.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+        return arr;
+    }
+
+    /**
+     * שק ערבוב ללא חזרה (No-Repeat Bag):
+     * מבטיח שאותו קליפ קריינות לעולם לא יתנגן פעמיים ברצף עד שכל השק הושמע,
+     * ומסנן אוטומטית קבצים שעדיין לא קיימים בענן עם נפילה נקייה ל-fallbackKeys.
+     */
+    function pickNoRepeatClip(bagKey, fallbackKeys = []) {
+        const rawPool = Array.isArray(bagKey)
+            ? bagKey.slice()
+            : (HOST_VARIETY_BAGS[bagKey] ? HOST_VARIETY_BAGS[bagKey].slice() : []);
+
+        const normalizedKey = Array.isArray(bagKey) ? bagKey.join('|') : String(bagKey || '');
+        const fallbackList = Array.isArray(fallbackKeys) ? fallbackKeys.slice() : [];
+
+        // סינון לפי מלאי הענן שנטען (כדי שאם חלק מהקבצים טרם הועלו לא יהיה שקט)
+        let eligible = rawPool.filter((k) => k && hasCloudClip('host', k));
+        if (eligible.length === 0 && fallbackList.length > 0) {
+            eligible = fallbackList.filter((k) => k && hasCloudClip('host', k));
+        }
+        if (eligible.length === 0) {
+            eligible = rawPool.length > 0 ? rawPool : fallbackList;
+        }
+        if (eligible.length === 0) return '';
+        if (eligible.length === 1) {
+            varietyBagLastPick[normalizedKey] = eligible[0];
+            return eligible[0];
+        }
+
+        const eligibleSet = new Set(eligible);
+        let queue = Array.isArray(varietyBagQueues[normalizedKey])
+            ? varietyBagQueues[normalizedKey].filter((k) => eligibleSet.has(k))
+            : [];
+
+        if (queue.length === 0) {
+            queue = shuffleArray(eligible);
+            const lastPicked = varietyBagLastPick[normalizedKey];
+            // הגנה מפני חזרה כפולה בגבול שבין שק שהסתיים לשק חדש
+            if (lastPicked && queue.length > 1 && queue[0] === lastPicked) {
+                const swapIdx = 1 + Math.floor(Math.random() * (queue.length - 1));
+                const tmp = queue[0];
+                queue[0] = queue[swapIdx];
+                queue[swapIdx] = tmp;
+            }
+        }
+
+        const picked = queue.shift();
+        varietyBagQueues[normalizedKey] = queue;
+        varietyBagLastPick[normalizedKey] = picked;
+        return picked;
+    }
+
+    function playHostFromBag(bagKey, options = {}) {
+        const picked = pickNoRepeatClip(bagKey, options.fallbackKeys || []);
+        if (!picked) {
+            if (typeof options.onEnd === 'function') setTimeout(options.onEnd, 40);
+            return false;
+        }
+        return playHost(picked, options);
     }
 
     function pickRandomHostKey(clipKeys) {
         if (!Array.isArray(clipKeys) || clipKeys.length === 0) return '';
         if (clipKeys.length === 1) return clipKeys[0];
+        const picked = pickNoRepeatClip(clipKeys);
+        if (picked) {
+            lastRandomPickByGroup[clipKeys.join('|')] = picked;
+            return picked;
+        }
         const groupKey = clipKeys.join('|');
         const lastKey = lastRandomPickByGroup[groupKey];
         const candidates = clipKeys.filter((k) => k !== lastKey);
-        const picked = candidates[Math.floor(Math.random() * candidates.length)] || clipKeys[0];
-        lastRandomPickByGroup[groupKey] = picked;
-        return picked;
+        const fallbackPicked = candidates[Math.floor(Math.random() * candidates.length)] || clipKeys[0];
+        lastRandomPickByGroup[groupKey] = fallbackPicked;
+        return fallbackPicked;
     }
 
     function playHostRandom(clipKeys, options = {}) {
@@ -1000,7 +1139,7 @@
             stopHostVoice(false);
         }
         return playSingleClipInternal('houses', clipKey, {
-            maxDurationMs: options.maxDurationMs || 15000,
+            maxDurationMs: options.maxDurationMs || 18000,
             visualFallbackMs: options.visualFallbackMs || 0,
             onStart: options.onStart,
             onEnd: options.onEnd
@@ -1008,8 +1147,102 @@
     }
 
     // =========================================================================
-    // 8. נגן מוזיקת רקע (BGM) בענן ומהמחשב + Auto-Ducking חלק
+    // 8. נגן מוזיקת רקע (BGM), Crossfade כפול-ערוצים, Auto-DJ ו-Auto-Ducking (v3.7)
     // =========================================================================
+    function ensureSecondaryBgmEl() {
+        if (!bgmSecondaryEl && typeof document !== 'undefined') {
+            bgmSecondaryEl = document.createElement('audio');
+            bgmSecondaryEl.loop = true;
+            bgmSecondaryEl.preload = 'auto';
+            bgmSecondaryEl.muted = masterMuted;
+        }
+        return bgmSecondaryEl;
+    }
+
+    function getActiveBgmEl() {
+        if (bgmActiveSlot === 'secondary') {
+            return ensureSecondaryBgmEl() || document.getElementById('bgmAudio');
+        }
+        return document.getElementById('bgmAudio');
+    }
+
+    function getInactiveBgmEl() {
+        if (bgmActiveSlot === 'secondary') {
+            return document.getElementById('bgmAudio');
+        }
+        return ensureSecondaryBgmEl();
+    }
+
+    function getEffectiveBgmTargetVolume() {
+        if (talkDuckActive) return 0.03;
+        if (bgmDucked && autoDuckingEnabled) {
+            return Math.max(0.04, bgmBaseVolume * 0.18);
+        }
+        return bgmBaseVolume;
+    }
+
+    function loadAutoDjPrefs() {
+        try {
+            const raw = window.localStorage.getItem(STORAGE_AUTODJ_PREFS_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (typeof parsed.autoDjEnabled === 'boolean') autoDjEnabled = parsed.autoDjEnabled;
+            if (typeof parsed.candleBgmEnabled === 'boolean') candleBgmEnabled = parsed.candleBgmEnabled;
+            if (typeof parsed.midgameTranceAfterCandle4 === 'boolean') midgameTranceAfterCandle4 = parsed.midgameTranceAfterCandle4;
+            if (typeof parsed.autoDuckingEnabled === 'boolean') autoDuckingEnabled = parsed.autoDuckingEnabled;
+            if (typeof parsed.bgmVolume === 'number' && !Number.isNaN(parsed.bgmVolume)) {
+                bgmBaseVolume = Math.max(0.05, Math.min(1, parsed.bgmVolume));
+            }
+        } catch (err) {}
+    }
+
+    function saveAutoDjPrefs() {
+        try {
+            window.localStorage.setItem(STORAGE_AUTODJ_PREFS_KEY, JSON.stringify({
+                autoDjEnabled,
+                candleBgmEnabled,
+                midgameTranceAfterCandle4,
+                autoDuckingEnabled,
+                bgmVolume: bgmBaseVolume
+            }));
+        } catch (err) {}
+    }
+
+    function getAutoDjState() {
+        return {
+            autoDjEnabled,
+            candleBgmEnabled,
+            midgameTranceAfterCandle4,
+            autoDuckingEnabled,
+            bgmPlaying,
+            bgmVolume: bgmBaseVolume,
+            currentBgmKey,
+            currentBgmLabel,
+            currentSceneKey,
+            bgmLoadedSrc,
+            cloudBgmCount: cloudBgmList.length
+        };
+    }
+
+    function notifyAutoDjListeners() {
+        const snapshot = getAutoDjState();
+        autoDjListeners.forEach((fn) => {
+            try { fn(snapshot); } catch (err) {}
+        });
+        try {
+            if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('autodj:change', { detail: snapshot }));
+            }
+        } catch (err) {}
+    }
+
+    function onAutoDjChange(fn) {
+        if (typeof fn !== 'function') return () => {};
+        autoDjListeners.add(fn);
+        try { fn(getAutoDjState()); } catch (err) {}
+        return () => autoDjListeners.delete(fn);
+    }
+
     function toggleSfx() {
         sfxEnabled = !sfxEnabled;
         if (!sfxEnabled) stopThinkingPulse();
@@ -1027,10 +1260,24 @@
         if (label) {
             label.textContent = bgmPlaying ? 'מתנגן' : 'מוזיקה';
         }
+        notifyAutoDjListeners();
+    }
+
+    function cancelCrossfade(stopInactive = true) {
+        if (bgmCrossfadeRaf) {
+            cancelAnimationFrame(bgmCrossfadeRaf);
+            bgmCrossfadeRaf = null;
+        }
+        if (stopInactive) {
+            const inactive = getInactiveBgmEl();
+            if (inactive && !inactive.paused) {
+                try { inactive.pause(); } catch (err) {}
+            }
+        }
     }
 
     function rampBgmVolume(targetVol, durationMs = 260) {
-        const audioEl = document.getElementById('bgmAudio');
+        const audioEl = getActiveBgmEl();
         if (!audioEl) return;
 
         if (bgmFadeRaf) {
@@ -1039,7 +1286,7 @@
         }
 
         const startVol = audioEl.volume;
-        const clampedTarget = Math.max(0.02, Math.min(1, targetVol));
+        const clampedTarget = Math.max(0.0, Math.min(1, targetVol));
         const startTime = performance.now();
 
         function step(now) {
@@ -1062,18 +1309,366 @@
         if (data && typeof data.saveSettings === 'function') {
             data.saveSettings({ bgmVolume: bgmBaseVolume });
         }
+        saveAutoDjPrefs();
         if (!talkDuckActive) {
-            const target = bgmDucked ? Math.max(0.05, bgmBaseVolume * 0.28) : bgmBaseVolume;
+            const target = getEffectiveBgmTargetVolume();
             rampBgmVolume(target, 180);
         }
+        notifyAutoDjListeners();
+    }
+
+    function setBgmMasterVolume(vol) {
+        return setBgmVolume(vol);
     }
 
     function duckBgm(isDucked) {
         bgmDucked = Boolean(isDucked);
-        const audioEl = document.getElementById('bgmAudio');
+        const audioEl = getActiveBgmEl();
         if (!audioEl || audioEl.paused || talkDuckActive) return;
-        const target = bgmDucked ? Math.max(0.05, bgmBaseVolume * 0.26) : bgmBaseVolume;
+        const target = getEffectiveBgmTargetVolume();
         rampBgmVolume(target, bgmDucked ? 180 : 420);
+    }
+
+    function resolveBgmUrlByFilename(filename) {
+        if (!filename) return null;
+        const targetLower = String(filename).toLowerCase();
+
+        // התאמה מול רשימת קובצי ה-BGM הקיימים בפועל בשרת
+        if (cloudBgmList.length > 0) {
+            const found = cloudBgmList.find((t) => String(t.name || '').toLowerCase() === targetLower);
+            if (found && found.url) return found.url;
+            if (cloudInventoryLoaded) return null;
+        } else if (cloudInventoryLoaded) {
+            return null;
+        }
+
+        return `audio/bgm/${encodeURIComponent(filename)}`;
+    }
+
+    function findCatalogKeyByFilename(filenameOrUrl) {
+        if (!filenameOrUrl) return '';
+        let decoded = String(filenameOrUrl);
+        try { decoded = decodeURIComponent(decoded); } catch (err) {}
+        const lower = decoded.toLowerCase();
+        const entries = Object.entries(BGM_TRACK_CATALOG);
+        for (let i = 0; i < entries.length; i++) {
+            const [key, info] = entries[i];
+            if (lower.endsWith(info.file.toLowerCase())) {
+                return key;
+            }
+        }
+        return '';
+    }
+
+    function findLabelForUrl(url, fallbackLabel = '') {
+        if (fallbackLabel) return fallbackLabel;
+        const catKey = findCatalogKeyByFilename(url);
+        if (catKey && BGM_TRACK_CATALOG[catKey]) {
+            return BGM_TRACK_CATALOG[catKey].label;
+        }
+        const found = cloudBgmList.find((t) => t.url === url);
+        if (found && found.label) return `🎵 ${found.label}`;
+        return '🎵 מוזיקת רקע';
+    }
+
+    function syncBgmSelectDropdown(url) {
+        const select = document.getElementById('bgmTrackSelect');
+        if (!select || !url) return;
+        const hasOpt = Array.from(select.options || []).some((opt) => opt.value === url);
+        if (hasOpt && select.value !== url) {
+            select.value = url;
+        }
+    }
+
+    /**
+     * מעבר Crossfade חלק בין רצועת המוזיקה הנוכחית לרצועה החדשה (ברירת מחדל: 1.8 שנ׳).
+     * מקבל מפתח קטלוג (למשל 'candle_3' / 'trance'), שם קובץ MP3 או כתובת URL מלאה.
+     */
+    function crossfadeBgmTo(trackOrUrl, fadeMs = 1800, options = {}) {
+        ensureAudioContext();
+        if (!trackOrUrl) return false;
+
+        let resolvedUrl = '';
+        let resolvedKey = options.trackKey || '';
+        let resolvedLabel = options.label || '';
+
+        if (BGM_TRACK_CATALOG[trackOrUrl]) {
+            resolvedKey = trackOrUrl;
+            resolvedLabel = resolvedLabel || BGM_TRACK_CATALOG[trackOrUrl].label;
+            resolvedUrl = resolveBgmUrlByFilename(BGM_TRACK_CATALOG[trackOrUrl].file) || '';
+        } else if (/^https?:\/\/|^blob:|^\//i.test(trackOrUrl) || String(trackOrUrl).includes('/')) {
+            resolvedUrl = trackOrUrl;
+            resolvedKey = resolvedKey || findCatalogKeyByFilename(trackOrUrl);
+            resolvedLabel = findLabelForUrl(trackOrUrl, resolvedLabel);
+        } else {
+            resolvedUrl = resolveBgmUrlByFilename(trackOrUrl) || '';
+            resolvedKey = resolvedKey || findCatalogKeyByFilename(trackOrUrl);
+            resolvedLabel = findLabelForUrl(resolvedUrl || trackOrUrl, resolvedLabel);
+        }
+
+        if (!resolvedUrl) return false;
+
+        const currentEl = getActiveBgmEl();
+        const incomingEl = getInactiveBgmEl();
+        if (!currentEl) return false;
+
+        const sameTrackPlaying = Boolean(
+            bgmPlaying &&
+            bgmLoadedSrc === resolvedUrl &&
+            !currentEl.paused
+        );
+        if (sameTrackPlaying) {
+            currentBgmKey = resolvedKey || currentBgmKey;
+            currentBgmLabel = resolvedLabel || currentBgmLabel;
+            rampBgmVolume(getEffectiveBgmTargetVolume(), 300);
+            syncBgmSelectDropdown(resolvedUrl);
+            notifyAutoDjListeners();
+            return true;
+        }
+
+        if (isFrozen) {
+            bgmLoadedSrc = resolvedUrl;
+            currentBgmKey = resolvedKey;
+            currentBgmLabel = resolvedLabel;
+            syncBgmSelectDropdown(resolvedUrl);
+            notifyAutoDjListeners();
+            return true;
+        }
+
+        cancelCrossfade(false);
+        if (bgmFadeRaf) {
+            cancelAnimationFrame(bgmFadeRaf);
+            bgmFadeRaf = null;
+        }
+
+        const targetVol = getEffectiveBgmTargetVolume();
+        const safeFadeMs = Math.max(120, Number(fadeMs) || 1800);
+
+        // אם אין רצועה מנגנת כרגע או שאין ערוץ משני — ניגון ישיר עם Fade-In חלק
+        if (!incomingEl || currentEl.paused || !bgmPlaying) {
+            currentEl.src = resolvedUrl;
+            currentEl.loop = true;
+            currentEl.muted = masterMuted;
+            currentEl.volume = 0.01;
+            currentEl.play().then(() => {
+                bgmLoadedSrc = resolvedUrl;
+                bgmPlaying = true;
+                currentBgmKey = resolvedKey;
+                currentBgmLabel = resolvedLabel;
+                syncBgmSelectDropdown(resolvedUrl);
+                rampBgmVolume(targetVol, Math.min(safeFadeMs, 1100));
+                updateBgmButtonUI();
+                if (options.showToast) showAudioToast(`🎵 מתנגן: ${currentBgmLabel}`);
+            }).catch(() => {
+                bgmPlaying = false;
+                updateBgmButtonUI();
+            });
+            return true;
+        }
+
+        // Crossfade אמיתי בין הערוץ הנוכחי לערוץ הנכנס
+        const outgoingEl = currentEl;
+        const outgoingStartVol = outgoingEl.volume;
+
+        incomingEl.src = resolvedUrl;
+        incomingEl.loop = true;
+        incomingEl.muted = masterMuted;
+        incomingEl.volume = 0.01;
+
+        incomingEl.play().then(() => {
+            bgmActiveSlot = bgmActiveSlot === 'primary' ? 'secondary' : 'primary';
+            bgmLoadedSrc = resolvedUrl;
+            bgmPlaying = true;
+            currentBgmKey = resolvedKey;
+            currentBgmLabel = resolvedLabel;
+            syncBgmSelectDropdown(resolvedUrl);
+            updateBgmButtonUI();
+            if (options.showToast) showAudioToast(`🎵 מתנגן: ${currentBgmLabel}`);
+
+            const startTime = performance.now();
+            function step(now) {
+                const t = Math.min(1, (now - startTime) / safeFadeMs);
+                const liveTarget = getEffectiveBgmTargetVolume();
+                incomingEl.volume = Math.max(0.01, liveTarget * t);
+                outgoingEl.volume = Math.max(0.0, outgoingStartVol * (1 - t));
+
+                if (t < 1) {
+                    bgmCrossfadeRaf = requestAnimationFrame(step);
+                } else {
+                    bgmCrossfadeRaf = null;
+                    incomingEl.volume = getEffectiveBgmTargetVolume();
+                    try {
+                        outgoingEl.pause();
+                        outgoingEl.currentTime = 0;
+                    } catch (err) {}
+                }
+            }
+            bgmCrossfadeRaf = requestAnimationFrame(step);
+        }).catch(() => {
+            // גיבוי אם ניגון הערוץ המשני נחסם
+            outgoingEl.src = resolvedUrl;
+            outgoingEl.muted = masterMuted;
+            outgoingEl.volume = targetVol;
+            outgoingEl.play().then(() => {
+                bgmLoadedSrc = resolvedUrl;
+                bgmPlaying = true;
+                currentBgmKey = resolvedKey;
+                currentBgmLabel = resolvedLabel;
+                syncBgmSelectDropdown(resolvedUrl);
+                updateBgmButtonUI();
+            }).catch(() => {});
+        });
+
+        return true;
+    }
+
+    /**
+     * דעיכה הדרגתית ועצירה רכה של מוזיקת הרקע (לטקס ההוקרה לאבא ולאמא או לעצירה ידנית)
+     */
+    function fadeOutBgm(fadeMs = 2000, onDone = null) {
+        cancelCrossfade(true);
+        if (bgmFadeRaf) {
+            cancelAnimationFrame(bgmFadeRaf);
+            bgmFadeRaf = null;
+        }
+
+        const audioEl = getActiveBgmEl();
+        if (!audioEl || audioEl.paused) {
+            bgmPlaying = false;
+            currentBgmKey = '';
+            currentBgmLabel = 'שקט נקי';
+            updateBgmButtonUI();
+            if (typeof onDone === 'function') onDone();
+            return true;
+        }
+
+        const startVol = audioEl.volume;
+        const dur = Math.max(150, Number(fadeMs) || 2000);
+        const startTime = performance.now();
+
+        function step(now) {
+            const t = Math.min(1, (now - startTime) / dur);
+            audioEl.volume = Math.max(0.0, startVol * (1 - t));
+            if (t < 1) {
+                bgmFadeRaf = requestAnimationFrame(step);
+            } else {
+                bgmFadeRaf = null;
+                try { audioEl.pause(); } catch (err) {}
+                audioEl.volume = bgmBaseVolume;
+                bgmPlaying = false;
+                currentBgmKey = '';
+                currentBgmLabel = 'שקט נקי';
+                updateBgmButtonUI();
+                if (typeof onDone === 'function') onDone();
+            }
+        }
+
+        bgmFadeRaf = requestAnimationFrame(step);
+        return true;
+    }
+
+    function playBgmByTrackKey(trackKey, fadeMs = 1500) {
+        if (!trackKey || !BGM_TRACK_CATALOG[trackKey]) return false;
+        const ok = crossfadeBgmTo(trackKey, fadeMs, { showToast: true });
+        if (!ok) {
+            showAudioToast(`ℹ️ הקובץ ${BGM_TRACK_CATALOG[trackKey].file} עדיין לא נמצא בתיקיית bgm`);
+        }
+        return ok;
+    }
+
+    /**
+     * מנוע Auto-DJ לפי סצנה / נר (עם Fallback חכם):
+     * נקרא אוטומטית ממעברי המסכים (לובי, חנוכייה, נרות 1–8, הפסקת נר 4, פודיום, טקס תודה).
+     */
+    function applyAutoDjForScene(sceneKey, options = {}) {
+        const cleanScene = String(sceneKey || '').trim();
+        if (!cleanScene) return false;
+        currentSceneKey = cleanScene;
+
+        if (!autoDjEnabled && !options.force) {
+            notifyAutoDjListeners();
+            return false;
+        }
+
+        // הפסקת אמצע אחרי נר 4 נשלטת ע"י המתג הייעודי
+        if (cleanScene === 'midgame_break' && !midgameTranceAfterCandle4 && !options.force) {
+            notifyAutoDjListeners();
+            return false;
+        }
+
+        // אם פסקול ייחודי לכל נר כבוי – כל נרות 1–8 יורדים לרצועת הרקע האחידה של השאלות
+        let effectiveScene = cleanScene;
+        if (!candleBgmEnabled && /^candle_[1-8]$/.test(cleanScene)) {
+            effectiveScene = 'candle_2';
+        }
+
+        const candidates = AUTO_DJ_STAGE_MAP[effectiveScene] || [];
+        let chosenUrl = null;
+        let chosenFile = '';
+
+        for (let i = 0; i < candidates.length; i++) {
+            const url = resolveBgmUrlByFilename(candidates[i]);
+            if (url) {
+                chosenUrl = url;
+                chosenFile = candidates[i];
+                break;
+            }
+        }
+
+        // בטקס ההוקרה להורים: אם אין קובץ bgm_thanks_soft.mp3 – דעיכה רכה לשקט נקי ומכבד!
+        if (cleanScene === 'thanks_ceremony' && !chosenUrl) {
+            fadeOutBgm(options.fadeMs || 2200);
+            return true;
+        }
+
+        // גיבוי כללי לשיר הראשון שזמין בתיקיית bgm
+        if (!chosenUrl && cloudBgmList.length > 0) {
+            chosenUrl = cloudBgmList[0].url;
+            chosenFile = cloudBgmList[0].name;
+        }
+
+        if (!chosenUrl) {
+            notifyAutoDjListeners();
+            return false;
+        }
+
+        const fadeMs = Number(options.fadeMs || (cleanScene === 'podium' ? 1400 : 1800));
+        return crossfadeBgmTo(chosenUrl, fadeMs, {
+            trackKey: findCatalogKeyByFilename(chosenFile),
+            label: findLabelForUrl(chosenUrl)
+        });
+    }
+
+    function setAutoDjEnabled(enabled) {
+        autoDjEnabled = Boolean(enabled);
+        saveAutoDjPrefs();
+        notifyAutoDjListeners();
+        return autoDjEnabled;
+    }
+
+    function setCandleBgmEnabled(enabled) {
+        candleBgmEnabled = Boolean(enabled);
+        saveAutoDjPrefs();
+        notifyAutoDjListeners();
+        return candleBgmEnabled;
+    }
+
+    function setMidgameTranceEnabled(enabled) {
+        midgameTranceAfterCandle4 = Boolean(enabled);
+        saveAutoDjPrefs();
+        notifyAutoDjListeners();
+        return midgameTranceAfterCandle4;
+    }
+
+    function setAutoDuckingEnabled(enabled) {
+        autoDuckingEnabled = Boolean(enabled);
+        saveAutoDjPrefs();
+        const audioEl = getActiveBgmEl();
+        if (audioEl && !audioEl.paused && !talkDuckActive) {
+            rampBgmVolume(getEffectiveBgmTargetVolume(), 240);
+        }
+        notifyAutoDjListeners();
+        return autoDuckingEnabled;
     }
 
     function populateBgmSelector(tracks) {
@@ -1124,6 +1719,7 @@
                     cloudBgmList = json.bgm;
                     populateBgmSelector(cloudBgmList);
                 }
+                notifyAutoDjListeners();
             })
             .catch(() => {});
     }
@@ -1131,33 +1727,24 @@
     function selectCloudBgm(url, autoPlay = true) {
         if (!url) return;
         ensureAudioContext();
-        const audioEl = document.getElementById('bgmAudio');
-        if (!audioEl) return;
 
-        bgmLoadedSrc = url;
         try {
             localStorage.setItem(STORAGE_BGM_KEY, url);
         } catch (err) {}
 
-        const select = document.getElementById('bgmTrackSelect');
-        if (select && select.value !== url) {
-            select.value = url;
-        }
-
-        audioEl.src = url;
-        audioEl.muted = masterMuted;
-        audioEl.volume = bgmDucked ? Math.max(0.05, bgmBaseVolume * 0.26) : bgmBaseVolume;
+        syncBgmSelectDropdown(url);
 
         if (autoPlay && !isFrozen) {
-            audioEl.play().then(() => {
-                bgmPlaying = true;
-                updateBgmButtonUI();
-                const found = cloudBgmList.find((t) => t.url === url);
-                showAudioToast(`🎵 מתנגן: ${found ? found.label : 'מוזיקת רקע מהענן'}`);
-            }).catch(() => {
-                bgmPlaying = false;
-                updateBgmButtonUI();
+            const found = cloudBgmList.find((t) => t.url === url);
+            crossfadeBgmTo(url, 900, {
+                label: found ? `🎵 ${found.label}` : findLabelForUrl(url),
+                showToast: true
             });
+        } else {
+            bgmLoadedSrc = url;
+            currentBgmKey = findCatalogKeyByFilename(url);
+            currentBgmLabel = findLabelForUrl(url);
+            notifyAutoDjListeners();
         }
     }
 
@@ -1176,10 +1763,12 @@
         const candidate = list[idx];
         audioEl.src = candidate;
         audioEl.muted = masterMuted;
-        audioEl.volume = bgmDucked ? Math.max(0.05, bgmBaseVolume * 0.26) : bgmBaseVolume;
+        audioEl.volume = getEffectiveBgmTargetVolume();
         audioEl.play().then(() => {
             bgmLoadedSrc = candidate;
             bgmPlaying = true;
+            currentBgmKey = findCatalogKeyByFilename(candidate);
+            currentBgmLabel = findLabelForUrl(candidate);
             updateBgmButtonUI();
         }).catch(() => {
             tryPlayCandidates(audioEl, idx + 1);
@@ -1188,12 +1777,12 @@
 
     function startBgm() {
         ensureAudioContext();
-        const audioEl = document.getElementById('bgmAudio');
+        const audioEl = getActiveBgmEl();
         if (!audioEl || isFrozen) return false;
         if (!audioEl.paused && bgmPlaying) return true;
 
         audioEl.muted = masterMuted;
-        audioEl.volume = bgmDucked ? Math.max(0.05, bgmBaseVolume * 0.26) : bgmBaseVolume;
+        audioEl.volume = getEffectiveBgmTargetVolume();
 
         if (bgmLoadedSrc) {
             if (!audioEl.src || !audioEl.src.endsWith(bgmLoadedSrc)) {
@@ -1201,6 +1790,8 @@
             }
             audioEl.play().then(() => {
                 bgmPlaying = true;
+                currentBgmKey = findCatalogKeyByFilename(bgmLoadedSrc);
+                currentBgmLabel = findLabelForUrl(bgmLoadedSrc);
                 updateBgmButtonUI();
             }).catch(() => {
                 tryPlayCandidates(audioEl, 0);
@@ -1213,12 +1804,14 @@
 
     function toggleBgm() {
         ensureAudioContext();
-        const audioEl = document.getElementById('bgmAudio');
+        cancelCrossfade(true);
+        const audioEl = getActiveBgmEl();
         if (!audioEl) return false;
 
         if (!audioEl.paused) {
             audioEl.pause();
             bgmPlaying = false;
+            currentBgmLabel = 'מושהה';
             updateBgmButtonUI();
             return false;
         }
@@ -1236,35 +1829,27 @@
 
     function bindBgmFilePicker() {
         const input = document.getElementById('bgmFileInput');
-        const audioEl = document.getElementById('bgmAudio');
-        if (!input || !audioEl) return;
+        if (!input) return;
 
         input.addEventListener('change', (e) => {
             try {
                 const file = e.target.files && e.target.files[0];
                 if (!file) return;
                 const objectUrl = URL.createObjectURL(file);
-                bgmLoadedSrc = objectUrl;
-                audioEl.src = objectUrl;
-                audioEl.muted = masterMuted;
-                audioEl.volume = bgmDucked ? Math.max(0.05, bgmBaseVolume * 0.26) : bgmBaseVolume;
+                const cleanTitle = file.name.replace(/\.mp3$/i, '').slice(0, 26);
 
                 const select = document.getElementById('bgmTrackSelect');
                 if (select) {
                     const opt = document.createElement('option');
                     opt.value = objectUrl;
-                    opt.textContent = `📂 ${file.name.replace(/\.mp3$/i, '').slice(0, 26)}`;
+                    opt.textContent = `📂 ${cleanTitle}`;
                     select.insertBefore(opt, select.firstChild);
                     select.value = objectUrl;
                 }
 
-                audioEl.play().then(() => {
-                    bgmPlaying = true;
-                    updateBgmButtonUI();
-                    showAudioToast(`🎵 מתנגן מהמחשב: ${file.name}`);
-                }).catch(() => {
-                    bgmPlaying = false;
-                    updateBgmButtonUI();
+                crossfadeBgmTo(objectUrl, 700, {
+                    label: `📂 ${cleanTitle}`,
+                    showToast: true
                 });
             } catch (err) {
                 showAudioToast('שגיאה בטעינת קובץ השמע');
@@ -1484,6 +2069,7 @@
             if (typeof s.hostVolume === 'number') hostBaseVolume = s.hostVolume;
         }
 
+        loadAutoDjPrefs();
         resizeCanvases();
         bindBgmFilePicker();
         updateMasterMuteUI();
@@ -1499,6 +2085,10 @@
     window.AudioFX = {
         init,
         unlockAudio,
+
+        HOST_VARIETY_BAGS,
+        BGM_TRACK_CATALOG,
+        AUTO_DJ_STAGE_MAP,
 
         playSfx,
         playSoundboard,
@@ -1518,6 +2108,8 @@
         playHost,
         playHostRandom,
         pickRandomHostKey,
+        pickNoRepeatClip,
+        playHostFromBag,
         playHouseVoice,
         playVoiceQueue,
         clearVoiceQueue,
@@ -1538,7 +2130,18 @@
         toggleBgm,
         pickBgmFile,
         setBgmVolume,
+        setBgmMasterVolume,
         duckBgm,
+        crossfadeBgmTo,
+        fadeOutBgm,
+        playBgmByTrackKey,
+        applyAutoDjForScene,
+        getAutoDjState,
+        setAutoDjEnabled,
+        setCandleBgmEnabled,
+        setMidgameTranceEnabled,
+        setAutoDuckingEnabled,
+        onAutoDjChange,
         isBgmPlaying: () => bgmPlaying,
 
         burstConfetti,

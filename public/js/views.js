@@ -1,5 +1,5 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.6 – פעימה 1)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.7 – פעימה 3)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
@@ -10,10 +10,11 @@
    3. פס שלישיית המובילים בטורניר (🥇🥈🥉) בראש במת השאלות ובמסך הזוכים הענק
    4. חנוכייה מלכותית 3D עם Parallax
    5. נר 3 (באזזר 0–9 + קולות הבתים בציון 100 + עקיצת AI בציון 0 + נעילת כפילות)
-   6. נר 7 (סיבוב דרמטי 5.6 שנ׳ + Fade-Out חלק + הכרזת שם הבית + קלף 3D)
-   7. מצעד המהפכים המונפש (v3.6: אמצע משחק בנר 4, קרב צמוד ורוטציית מורל)
-   8. פודיום מדורג משורשר (פתיח host_game_over_drum + שמות 3 המנצחים)
-      + טקס תודה לאבא ואמא וסיום הערב המלא (7 קטעי Voice Queue + כרטיס ברכה חי)
+   6. נר 7 (סיבוב דרמטי 5.6 שנ׳ + רוטציית No-Repeat עם host_wheel_spin_hype + Fade-Out + קלף 3D)
+   7. מצעד המהפכים המונפש (אמצע משחק + הפסקת טראנס אוטומטית בנר 4, קרב צמוד ושק No-Repeat)
+   8. פודיום מדורג משורשר (פסקול דרמת פודיום + host_game_over_drum + שמות 3 המנצחים)
+      + טקס תודה לאבא ואמא וסיום הערב המלא (דעיכה שקטה / נעימה עדינה + 7 קטעי Voice Queue)
+   9. חיבור מלא למנוע Auto-DJ בכל מעברי המסכים והנרות (לובי, חנוכייה, נרות 1–8, פודיום וטקס)
    ============================================================================ */
 
 (function () {
@@ -106,6 +107,20 @@
     function setHeaderBadge(text) {
         const el = document.getElementById('headerStageBadge');
         if (el) el.textContent = text;
+    }
+
+    /**
+     * עוזר Auto-DJ (v3.7): מפעיל מוזיקת רקע מותאמת לסצנה/נר רק לאחר סגירת מסך הכניסה
+     * כדי למנוע חסימת Autoplay לפני הלחיצה הראשונה של המנחה.
+     */
+    function triggerAutoDjScene(sceneKey, options = {}) {
+        const gate = document.getElementById('studioStartGate');
+        if (gate && !gate.classList.contains('hidden')) return false;
+        const audio = getAudio();
+        if (audio && typeof audio.applyAutoDjForScene === 'function') {
+            return audio.applyAutoDjForScene(sceneKey, options);
+        }
+        return false;
     }
 
     function getPhoneDisplayParts() {
@@ -336,6 +351,7 @@
             clickers.setStudioMood('lobby');
             clickers.requestLobbyRefresh();
         }
+        triggerAutoDjScene('lobby');
 
         const lobby = clickers ? clickers.getLobbyData() : null;
         const connectedCount = lobby ? lobby.connectedCount : 0;
@@ -519,6 +535,7 @@
             clickers.setStudioMood('lobby');
             clickers.syncStateToServer({ phase: 'idle', stageTheme: '' });
         }
+        triggerAutoDjScene('home');
 
         const stages = data.getStages();
         const litCount = data.getLitCandles().length;
@@ -708,6 +725,7 @@
         viewState.quizHouseIds = houses.map((h) => h.id);
 
         setHeaderBadge(`${stage.icon} נר ${stage.id}: ${stage.title} (${safeIdx + 1}/${items.length})`);
+        triggerAutoDjScene(`candle_${stage.id}`);
 
         const optList = Array.isArray(item.options) && item.options.length === 4
             ? item.options
@@ -1247,6 +1265,7 @@
 
         if (clickers) clickers.setStudioMood('lobby');
         setHeaderBadge(`${stage.icon} נר ${stage.id}: ${stage.title} (${safeIdx + 1}/${items.length})`);
+        triggerAutoDjScene(`candle_${stage.id}`);
 
         container.innerHTML = `
             <div class="question-stage-card w-full h-full max-w-6xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
@@ -1564,6 +1583,7 @@
             clickers.setStudioMood('lobby');
             clickers.syncStateToServer({ phase: 'idle', stageId: 7, stageTheme: 'candle-theme-7' });
         }
+        triggerAutoDjScene('candle_7');
 
         if (playIntroVoice && audio) {
             audio.playHost('host_wheel_intro', { interrupt: true });
@@ -1821,7 +1841,11 @@
         const data = getData();
         const settings = data ? data.getSettings() : {};
         if (audio) {
-            audio.playHost('host_wheel_spin', { interrupt: true });
+            // גיוון v3.7: שק ערבוב ללא חזרה בין host_wheel_spin ל-host_wheel_spin_hype (עם גיבוי אוטומטי)
+            const spinClip = typeof audio.pickNoRepeatClip === 'function'
+                ? audio.pickNoRepeatClip(['host_wheel_spin', 'host_wheel_spin_hype'], ['host_wheel_spin'])
+                : 'host_wheel_spin';
+            audio.playHost(spinClip || 'host_wheel_spin', { interrupt: true });
         }
 
         function step(now) {
@@ -1972,6 +1996,7 @@
             clickers.setStudioMood('golden');
             clickers.syncStateToServer({ phase: 'idle', stageId: 8, stageTheme: 'candle-theme-8' });
         }
+        triggerAutoDjScene('candle_8');
         if (audio) audio.playHost('host_noa_intro', { interrupt: true });
 
         const choices = Array.isArray(stage.choices) ? stage.choices : [];
@@ -2058,7 +2083,7 @@
     }
 
     // =========================================================================
-    // 11. מצעד המהפכים המונפש בסוף כל נר (v3.6: אמצע משחק / קרב צמוד / מורל)
+    // 11. מצעד המהפכים המונפש בסוף כל נר (v3.7: הפסקת טראנס בנר 4 + שק No-Repeat)
     // =========================================================================
     function renderStageSummary(stage) {
         cleanup();
@@ -2081,6 +2106,10 @@
             clickers.setStudioMood(analytics.leaderChanged ? 'golden' : 'reveal');
             clickers.syncStateToServer({ phase: 'idle', stageId: stage.id, stageTheme: `candle-theme-${stage.id}` });
         }
+        // הפסקת טראנס אוטומטית באמצע המשחק (סיום נר 4) כאשר מתג התזמון פעיל ב-Auto-DJ
+        if (Number(stage.id) === 4) {
+            triggerAutoDjScene('midgame_break');
+        }
 
         if (audio) {
             audio.playSfx(analytics.leaderChanged ? 'victory' : 'candle');
@@ -2093,7 +2122,7 @@
                 }
                 audio.playVoiceQueue(queue, { interrupt: true });
             } else {
-                // גיוון v3.6: אמצע משחק בסוף נר 4, קרב צמוד (פער 1–25 נק׳), או רוטציית מורל
+                // גיוון v3.7: אמצע משחק בסוף נר 4, קרב צמוד (פער 1–25 נק׳), או שק No-Repeat למורל
                 const gap12 = sorted.length >= 2
                     ? Math.max(0, Number(sorted[0].score || 0) - Number(sorted[1].score || 0))
                     : 0;
@@ -2101,6 +2130,11 @@
                     audio.playHost('host_halfway_energy', { interrupt: true });
                 } else if (gap12 >= 1 && gap12 <= 25 && Number(sorted[0].score || 0) > 0) {
                     audio.playHost('host_close_race', { interrupt: true });
+                } else if (typeof audio.playHostFromBag === 'function') {
+                    audio.playHostFromBag('stage_summary_regular', {
+                        interrupt: true,
+                        fallbackKeys: ['host_stage_summary', 'host_comeback_energy']
+                    });
                 } else if (typeof audio.playHostRandom === 'function') {
                     audio.playHostRandom(['host_stage_summary', 'host_comeback_energy'], { interrupt: true });
                 } else {
@@ -2199,7 +2233,7 @@
     }
 
     // =========================================================================
-    // 12. טקס פודיום המנצחים המדורג (v3.6: פתיח דרמטי + 3 המנצחים + טקס הודיה)
+    // 12. טקס פודיום המנצחים המדורג (v3.7: פסקול דרמה + פתיח + 3 המנצחים + טקס הודיה)
     // =========================================================================
     function revealPodiumStepElement(id) {
         const el = document.getElementById(id);
@@ -2263,6 +2297,9 @@
 
         const skipBtn = document.getElementById('podiumSkipBtn');
         if (skipBtn) skipBtn.classList.remove('hidden');
+
+        // מעבר אוטומטי לפסקול הדרמה של הפודיום (Crossfade חלק של 1.4 שנ׳)
+        triggerAutoDjScene('podium', { fadeMs: 1400 });
 
         const data = getData();
         const audio = getAudio();
@@ -2357,7 +2394,7 @@
     }
 
     // =========================================================================
-    // 12B. טקס ההודיה לאבא ואמא וסיום הערב המלא (v3.6 – 7 קטעי Voice Queue)
+    // 12B. טקס ההודיה לאבא ואמא וסיום הערב המלא (v3.7 – דעיכה רכה + 7 קטעי Voice Queue)
     // =========================================================================
     function showFinaleCard(icon, title, subtitle, stepText = '') {
         const overlay = document.getElementById('finaleCeremonyOverlay');
@@ -2397,6 +2434,9 @@
         const audio = getAudio();
         const app = getApp();
         viewState.finaleCeremonyActive = true;
+
+        // דעיכה שקטה או מעבר לנעימה עדינה לקראת טקס ההוקרה לאבא ולאמא
+        triggerAutoDjScene('thanks_ceremony', { fadeMs: 2200 });
 
         const steps = [
             {
