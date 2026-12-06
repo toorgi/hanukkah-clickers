@@ -1,20 +1,18 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.7 – פעימה 3)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.9 – פעימה 2)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
    כולל:
    1. מסך הלובי החי הייעודי ("מי כבר מחובר?"): 10 כרטיסי בתים בזמן אמת
       (טלפון כשר 077-532-9536 שלוחה 7 + אחים בחו"ל /play + וידאו), QR ושיוך מהיר
-   2. תצוגת תזמון חכם לשאלות ותשובות ארוכות (📖 תגית תוספת זמן + שעון מותאם)
-   3. פס שלישיית המובילים בטורניר (🥇🥈🥉) בראש במת השאלות ובמסך הזוכים הענק
-   4. חנוכייה מלכותית 3D עם Parallax
-   5. נר 3 (באזזר 0–9 + קולות הבתים בציון 100 + עקיצת AI בציון 0 + נעילת כפילות)
-   6. נר 7 (סיבוב דרמטי 5.6 שנ׳ + רוטציית No-Repeat עם host_wheel_spin_hype + Fade-Out + קלף 3D)
-   7. מצעד המהפכים המונפש (אמצע משחק + הפסקת טראנס אוטומטית בנר 4, קרב צמוד ושק No-Repeat)
-   8. פודיום מדורג משורשר (פסקול דרמת פודיום + host_game_over_drum + שמות 3 המנצחים)
-      + טקס תודה לאבא ואמא וסיום הערב המלא (דעיכה שקטה / נעימה עדינה + 7 קטעי Voice Queue)
-   9. חיבור מלא למנוע Auto-DJ בכל מעברי המסכים והנרות (לובי, חנוכייה, נרות 1–8, פודיום וטקס)
+   2. שדרוג v3.9 ללוח השאלות: מצב פוקוס נקי (שורת כותרת אחת, כפתורים שקטים,
+      10 נקודות אור LED, מסגרת Phase Glow, תאימות צבעים 1–4 וכרטיסי זרקור)
+   3. מד התקדמות מנצנץ ("פתיל האור") עם כוכב-ראש, חלקיקי נצנצים ואבני דרך (⚡/💖)
+   4. שדרוג v3.9 למסך הזוכים הענק: פריסת 3 קומות נקייה ללא גלילה (באנר תשובה
+      מאוחד, פודיום מהירות לשלישייה + שורת צ'יפים ל-4–10, וגרף עמודות לסקרי פרגון)
+   5. חנוכייה מלכותית 3D עם Parallax, נר 3 (באזזר), נר 7 (גלגל), נר 8 (נועה),
+      מצעד המהפכים, פודיום מדורג משורשר, טקס תודה לאבא ואמא וחיבור מלא ל-Auto-DJ
    ============================================================================ */
 
 (function () {
@@ -233,6 +231,55 @@
 
         const giantTop3 = document.getElementById('giantTop3TournamentBar');
         if (giantTop3) giantTop3.innerHTML = markup;
+    }
+
+    // =========================================================================
+    // 3B. מד התקדמות מנצנץ ("פתיל האור" - v3.9) עם אבני דרך (⚡/💖) ונצנצים
+    // =========================================================================
+    function buildSparkleProgressHtml(items, currentIndex, isCert) {
+        const total = Math.max(1, Array.isArray(items) ? items.length : 1);
+        const currentNum = Math.min(total, Math.max(1, Number(currentIndex) + 1));
+        const pct = Math.round((currentNum / total) * 100);
+        const fillWidth = Math.max(4, pct);
+
+        const milestonesHtml = (Array.isArray(items) ? items : []).map((it, idx) => {
+            const posPct = ((idx + 1) / total) * 100;
+            const isPassed = idx <= currentIndex;
+            if (it && it.isGolden) {
+                return `<span class="sparkle-milestone-special ${isPassed ? 'is-passed' : ''}" style="right:${posPct.toFixed(1)}%;" title="שאלת נר הזהב ×2">⚡</span>`;
+            }
+            if (it && it.isPoll) {
+                return `<span class="sparkle-milestone-special is-poll ${isPassed ? 'is-passed' : ''}" style="right:${posPct.toFixed(1)}%;" title="סקר פרגון משפחתי">💖</span>`;
+            }
+            if (idx === total - 1) return '';
+            return `<span class="sparkle-milestone-dot ${isPassed ? 'is-passed' : ''}" style="right:${posPct.toFixed(1)}%;"></span>`;
+        }).join('');
+
+        const burstDots = [
+            [-18, -16], [14, -18], [-22, 4], [18, 12], [-10, 18], [8, -22]
+        ].map(([bx, by]) => `<span class="sparkle-burst-dot" style="--bx:${bx}px; --by:${by}px;"></span>`).join('');
+
+        return `
+            <div class="sparkle-progress-wrap shrink-0" aria-label="התקדמות בנר">
+                <span class="text-[11px] sm:text-xs font-black text-amber-200 whitespace-nowrap shrink-0">
+                    ✨ ${isCert ? 'תעודה' : 'שאלה'} ${currentNum} מתוך ${total}
+                </span>
+                <div class="sparkle-progress-track">
+                    <div class="sparkle-milestones-layer">${milestonesHtml}</div>
+                    <div class="sparkle-progress-fill" style="width:${fillWidth}%;">
+                        <div class="sparkle-head" aria-hidden="true">
+                            <span class="sparkle-head-star"></span>
+                            <span class="sparkle-mote sparkle-mote-1"></span>
+                            <span class="sparkle-mote sparkle-mote-2"></span>
+                            <span class="sparkle-mote sparkle-mote-3"></span>
+                            <span class="sparkle-mote sparkle-mote-4"></span>
+                            ${burstDots}
+                        </div>
+                    </div>
+                </div>
+                <span class="font-display font-black text-xs text-yellow-300 tabular-nums shrink-0">${pct}%</span>
+            </div>
+        `;
     }
 
     // =========================================================================
@@ -637,7 +684,7 @@
     }
 
     // =========================================================================
-    // 6. במת השאלות והתשובות v3.5 (תזמון חכם לטקסט ארוך + צמרת + מד נעילות)
+    // 6. במת השאלות והתשובות v3.9 (מצב פוקוס נקי + פתיל האור המנצנץ + 10 נקודות LED)
     // =========================================================================
     function updateHouseLockMeter(votes) {
         const data = getData();
@@ -651,20 +698,19 @@
         const showWaitingAlert = isAnswering && remainingHouses.length > 0 && remainingHouses.length <= 2;
 
         houses.forEach((h) => {
-            const chip = document.getElementById(`houseLockChip_${h.id}`);
-            if (!chip) return;
-
-            const isLocked = votedSet.has(Number(h.id));
-            chip.classList.remove('lock-chip-locked', 'lock-chip-waiting');
-
-            if (isLocked) {
-                chip.classList.add('lock-chip-locked');
-                chip.innerHTML = `<span>${h.icon}</span><span class="hidden xl:inline">${escapeHtml(h.shortName)}</span><span>✓</span>`;
-            } else if (showWaitingAlert) {
-                chip.classList.add('lock-chip-waiting');
-                chip.innerHTML = `<span>${h.icon}</span><span class="hidden xl:inline">${escapeHtml(h.shortName)}</span><span>⏳</span>`;
-            } else {
-                chip.innerHTML = `<span>${h.icon}</span><span class="hidden xl:inline">${escapeHtml(h.shortName)}</span>`;
+            const dot = document.getElementById(`houseLedDot_${h.id}`);
+            if (dot) {
+                const isLocked = votedSet.has(Number(h.id));
+                dot.classList.remove('led-dot-locked', 'led-dot-waiting');
+                if (isLocked) {
+                    dot.classList.add('led-dot-locked');
+                    dot.title = `${h.shortName} – נעל תשובה ✓`;
+                } else if (showWaitingAlert) {
+                    dot.classList.add('led-dot-waiting');
+                    dot.title = `${h.shortName} – ממתינים להקשה ⏳`;
+                } else {
+                    dot.title = `${h.shortName} – טרם נעל`;
+                }
             }
         });
 
@@ -677,6 +723,19 @@
             } else {
                 waitingNote.classList.add('hidden');
             }
+        }
+    }
+
+    function applyQuizPhaseGlow(phase) {
+        const card = document.getElementById('quizStageCard');
+        if (!card) return;
+        card.classList.remove('phase-glow-read', 'phase-glow-answer', 'phase-glow-urgent', 'phase-glow-reveal');
+        if (phase === 'reading' || phase === 'golden_alert') {
+            card.classList.add('phase-glow-read');
+        } else if (phase === 'answering') {
+            card.classList.add('phase-glow-answer');
+        } else if (phase === 'revealed') {
+            card.classList.add('phase-glow-reveal');
         }
     }
 
@@ -708,11 +767,11 @@
         const isCert = stage.type === 'certificates';
         const isGolden = Boolean(item.isGolden);
         const isPoll = Boolean(item.isPoll);
+        const isTwist = !isPoll && !isGolden && Number(item.points || 0) >= 30;
         const houses = data.getHouses();
         const totalHouses = houses.length;
-        const info = getPhoneDisplayParts();
 
-        // חישוב זמן קריאה ומענה חכם לפי אורך השאלה ו-4 התשובות (v3.5)
+        // חישוב זמן קריאה ומענה חכם לפי אורך השאלה ו-4 התשובות
         const timings = typeof data.computeQuestionTimings === 'function'
             ? data.computeQuestionTimings(item)
             : { readSec: 8, answerSec: 10, extraTimeLabel: '' };
@@ -732,91 +791,96 @@
             : ['אפשרות 1', 'אפשרות 2', 'אפשרות 3', 'אפשרות 4'];
 
         const qText = String(item.question || '');
-        const qFontClass = qText.length > 105 ? 'q-text-long' : 'q-text-dynamic';
+        const qFontClass = qText.length > 115 ? 'q-text-long' : 'q-text-dynamic';
 
         const stopwatchMarkup = clickers
             ? clickers.getStopwatchSVGMarkup(timings.readSec, '⏳ קריאת השאלה', 'stopwatch-phase-read')
             : '';
 
+        const stageSpecialClass = isGolden
+            ? 'question-stage-golden'
+            : isPoll
+                ? 'question-stage-poll'
+                : isTwist
+                    ? 'question-stage-twist'
+                    : isCert
+                        ? 'question-stage-cert'
+                        : '';
+
+        const specialTypeBadge = isGolden
+            ? '<span class="gold-sheen px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow">⚡ נר הזהב ×2!</span>'
+            : isPoll
+                ? `<span class="px-2.5 py-0.5 rounded-full bg-pink-500/25 border border-pink-400 text-pink-200 font-black text-xs">💖 סקר פרגון (+${item.points || 10} לכולם)</span>`
+                : isTwist
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-orange-500/30 border border-orange-400 text-orange-200 font-black text-xs">🔥 שאלת אתגר • ${item.points} נק׳!</span>`
+                    : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-black text-xs">+${item.points || 15} נק׳</span>`;
+
+        const cleanStageTitle = String(stage.title || '').replace(' (קליקרים!)', '');
+
         container.innerHTML = `
-            <div class="question-stage-card ${isGolden ? 'question-stage-golden' : ''} w-full h-full max-w-5xl rounded-3xl p-3 sm:p-4 flex flex-col justify-between gap-2 overflow-hidden fade-slide-in">
+            <div id="quizStageCard" class="question-stage-card phase-glow-read ${stageSpecialClass} w-full h-full max-w-5xl rounded-3xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 overflow-hidden fade-slide-in">
 
-                <!-- שורה 1: כותרת הנר, מונה נעילות וניווט נקי -->
-                <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-amber-400/20 shrink-0">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="px-2.5 py-1 rounded-xl bg-gradient-to-l ${stage.color || 'from-blue-600 to-indigo-700'} text-white font-display font-black text-xs sm:text-sm shadow">
-                            ${stage.icon} נר ${stage.id} • ${escapeHtml(stage.title)}
-                        </span>
-                        <span class="px-2 py-1 rounded-xl bg-slate-900/90 border border-slate-700 text-amber-200 font-black text-xs">
-                            ${isCert ? 'תעודה' : 'שאלה'} ${safeIdx + 1}/${items.length}
-                        </span>
-                        ${isGolden ? '<span class="gold-sheen px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow">⚡ נר הזהב ×2!</span>' : ''}
-                        ${isPoll
-                            ? `<span class="px-2 py-1 rounded-xl bg-sky-500/25 border border-sky-400 text-sky-200 font-black text-xs">📊 סקר (+${item.points || 10})</span>`
-                            : `<span class="px-2 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-black text-xs">+${(item.points || 15) * (isGolden ? 2 : 1)} נק׳</span>`}
-                    </div>
-
-                    <div class="flex items-center gap-1.5">
-                        <span class="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-[11px] font-black text-emerald-200">
-                            <span>☎️</span>
-                            <span dir="ltr" class="text-yellow-300 js-phone-display">${info.phone}</span>
-                            <span>(<span class="js-ext-display">${info.ext}</span>)</span>
-                        </span>
-                        <span id="liveVotesBadge" class="px-2.5 py-1 rounded-xl bg-slate-900 border border-emerald-400/40 text-emerald-300 font-black text-xs">
-                            📞 נעלו: 0/${totalHouses}
-                        </span>
-                        <button id="directorPauseBtn" onclick="GameApp.toggleGlobalFreeze()"
-                                class="clean-tv-hide px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition"
-                                title="עצור / המשך תוכנית (מקש P)">
-                            ⏸️ עצור
-                        </button>
-                        <button onclick="ClickerHub.rerunQuestion()"
-                                class="clean-tv-hide px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-sky-500/30 border border-slate-600 text-sky-200 text-xs font-black transition"
-                                title="הרץ שאלה זו מחדש נקי (מקש R)">
-                            🔁 מחדש
-                        </button>
-                        <button onclick="GameApp.prevItem()" ${safeIdx === 0 ? 'disabled' : ''}
-                                class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-black transition" title="שאלה קודמת (→)">
-                            ➡️
-                        </button>
-                        <button onclick="GameApp.nextItem()"
-                                class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black transition" title="הבא (←)">
-                            ${safeIdx === items.length - 1 ? 'סיכום 🏁' : 'הבא ⬅️'}
-                        </button>
-                    </div>
-                </div>
-
-                <!-- שורה 1.2: פס שלישיית המובילים בטורניר (🥇🥈🥉) -->
-                <div id="quizTop3TournamentBar" class="shrink-0">
-                    ${buildTop3StripHtml(false)}
-                </div>
-
-                <!-- שורה 1.5: מד נעילות חי של 10 הבתים -->
+                <!-- שורה 1: כותרת אחת נקייה + 10 נקודות אור LED + כפתורי ניווט שקטים -->
                 <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                    <div id="houseLockMeter" class="house-lock-meter">
-                        ${houses.map((h) => `
-                            <span id="houseLockChip_${h.id}" class="house-lock-chip" title="${escapeHtml(h.name)}">
-                                <span>${h.icon}</span>
-                                <span class="hidden xl:inline">${escapeHtml(h.shortName)}</span>
-                            </span>
-                        `).join('')}
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-3 py-1 rounded-xl bg-gradient-to-l ${stage.color || 'from-blue-600 to-indigo-700'} text-white font-display font-black text-xs sm:text-sm shadow">
+                            ${stage.icon} נר ${stage.id} • ${escapeHtml(cleanStageTitle)}
+                        </span>
+                        ${specialTypeBadge}
                     </div>
-                    <span id="waitingLastHousesBadge" class="hidden px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs animate-pulse shrink-0"></span>
+
+                    <div class="flex items-center gap-2">
+                        <!-- 10 נקודות אור מינימליסטיות (LED Dots) לבתי המשפחה -->
+                        <div class="hidden sm:inline-flex items-center gap-2">
+                            <div class="led-dots-bar" aria-label="סטטוס נעילת 10 הבתים">
+                                ${houses.map((h) => `<span id="houseLedDot_${h.id}" class="led-house-dot" style="--dot-color:${h.color || '#34d399'};" title="${escapeHtml(h.shortName)}"></span>`).join('')}
+                            </div>
+                            <span id="waitingLastHousesBadge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[11px] animate-pulse shrink-0"></span>
+                        </div>
+
+                        <span id="liveVotesBadge" class="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-emerald-400/40 text-emerald-300 font-black text-xs tabular-nums">
+                            📞 0/${totalHouses}
+                        </span>
+
+                        <div class="quiz-quiet-controls flex items-center gap-1">
+                            <button id="directorPauseBtn" onclick="GameApp.toggleGlobalFreeze()"
+                                    class="clean-tv-hide px-2 py-1 rounded-lg bg-slate-900 hover:bg-amber-500/30 border border-slate-700 text-amber-200 text-xs font-black transition"
+                                    title="עצור / המשך תוכנית (מקש P)">
+                                ⏸️
+                            </button>
+                            <button onclick="ClickerHub.rerunQuestion()"
+                                    class="clean-tv-hide px-2 py-1 rounded-lg bg-slate-900 hover:bg-sky-500/30 border border-slate-700 text-sky-200 text-xs font-black transition"
+                                    title="הרץ שאלה זו מחדש נקי (מקש R)">
+                                🔁
+                            </button>
+                            <button onclick="GameApp.prevItem()" ${safeIdx === 0 ? 'disabled' : ''}
+                                    class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 disabled:opacity-30 text-xs font-black transition" title="שאלה קודמת (→)">
+                                ➡️
+                            </button>
+                            <button onclick="GameApp.nextItem()"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black transition" title="הבא (←)">
+                                ${safeIdx === items.length - 1 ? 'סיכום 🏁' : '⬅️'}
+                            </button>
+                        </div>
+                    </div>
                 </div>
+
+                <!-- שורה 1.5: מד התקדמות מנצנץ ("פתיל האור" - v3.9) -->
+                ${buildSparkleProgressHtml(items, safeIdx, isCert)}
 
                 ${item.roundBanner ? `
-                    <div class="rounded-xl bg-gradient-to-l from-amber-500/25 via-yellow-400/20 to-amber-500/25 border border-amber-300/60 px-4 py-1 text-center font-display font-black text-sm sm:text-base text-yellow-200 shrink-0">
+                    <div class="rounded-xl bg-gradient-to-l from-amber-500/20 via-yellow-400/15 to-amber-500/20 border border-amber-300/50 px-4 py-1 text-center font-display font-black text-xs sm:text-sm text-yellow-200 shrink-0">
                         ${escapeHtml(item.roundBanner)}
                     </div>
                 ` : ''}
 
-                <!-- שורה 2: כרטיס השאלה/התעודה + תגית זמן מורחב לטקסט ארוך + שעון עגול -->
-                <div class="question-prompt-box question-zoom-in rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-4 shrink-0">
-                    <div class="flex-1 min-w-0 space-y-1 text-right">
-                        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-black text-amber-300">
-                            <span>${escapeHtml(item.tag || (isCert ? 'תעודת הסמכה משפחתית' : 'שאלת קליקרים'))}</span>
+                <!-- שורה 2: כרטיס השאלה/התעודה המרווח + שעון עצר עגול -->
+                <div class="question-prompt-box question-zoom-in rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 shrink-0">
+                    <div class="flex-1 min-w-0 space-y-1.5 text-right">
+                        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-black ${isPoll ? 'text-pink-300' : 'text-amber-300'}">
+                            <span>${escapeHtml(item.tag || (isCert ? '🎓 תעודת הסמכה משפחתית' : 'שאלת קליקרים'))}</span>
                             ${timings.extraTimeLabel ? `
-                                <span class="px-2.5 py-0.5 rounded-full bg-sky-950/90 border border-sky-400/65 text-sky-200 text-[11px] font-black shadow">
+                                <span class="px-2.5 py-0.5 rounded-full bg-sky-950/90 border border-sky-400/60 text-sky-200 text-[11px] font-black">
                                     ${escapeHtml(timings.extraTimeLabel)}
                                 </span>
                             ` : ''}
@@ -840,13 +904,13 @@
                     </div>
                 </div>
 
-                <!-- שורה 3: 4 תיבות התשובה התלת-ממדיות -->
-                <div id="quizOptionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 flex-1 min-h-0 content-center">
+                <!-- שורה 3: 4 תיבות התשובה התלת-ממדיות (תואמות 1:1 לצבעי /play) -->
+                <div id="quizOptionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-0 content-center">
                     ${optList.map((optText, i) => {
                         const digit = String(i + 1);
                         return `
                             <div id="optionCard_${digit}" data-digit="${digit}"
-                                 class="answer-card-3d ${shouldHidePre ? 'option-hidden-pre' : ''}">
+                                 class="answer-card-3d answer-opt-${digit} ${shouldHidePre ? 'option-hidden-pre' : ''}">
                                 <div class="answer-key-badge answer-key-${digit}">
                                     <span class="text-lg sm:text-xl">${digit}</span>
                                     <span class="text-[10px] opacity-90">${HEBREW_LETTERS[i]}</span>
@@ -872,13 +936,13 @@
                     }).join('')}
                 </div>
 
-                <!-- שורה 4: באנר חשיפה קומפקטי + כפתורי שליטה -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-400/20 shrink-0">
-                    <div id="quizRevealSummaryBar" class="flex-1 min-w-[220px] text-xs sm:text-sm font-bold text-slate-300 truncate">
+                <!-- שורה 4: שורת סטטוס והסבר נקייה (ללא חיתוך טקסט) + כפתור פעולה מרכזי -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-400/20 shrink-0">
+                    <div id="quizRevealSummaryBar" class="flex-1 min-w-[220px] text-xs sm:text-sm font-bold text-slate-300 leading-snug">
                         ⏳ זמן קריאה והנפשת תשובות – מיד נפתחים הקליקרים בארץ ובחו״ל!
                     </div>
 
-                    <div id="quizPhaseActions" class="flex flex-wrap items-center gap-2">
+                    <div id="quizPhaseActions" class="flex flex-wrap items-center gap-2 shrink-0">
                         <button onclick="ClickerHub.skipReadDelay()"
                                 class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow transition">
                             ⚡ פתח שעון עצר עכשיו (Enter)
@@ -893,13 +957,14 @@
                 item,
                 {
                     onPhaseChange: (phase, paused) => {
+                        applyQuizPhaseGlow(phase);
                         updateQuizPhaseControls(phase, paused, viewState.quizLastItem);
                         updateHouseLockMeter(clickers.getVotes());
                     },
                     onVotesChanged: (votes) => {
                         const badge = document.getElementById('liveVotesBadge');
                         if (badge) {
-                            badge.textContent = `📞 נעלו: ${votes.length}/${totalHouses}`;
+                            badge.textContent = `📞 ${votes.length}/${totalHouses}`;
                         }
                         updateHouseLockMeter(votes);
                     },
@@ -927,11 +992,11 @@
 
         if (pauseBtn) {
             if (paused) {
-                pauseBtn.textContent = '▶️ המשך';
-                pauseBtn.className = 'clean-tv-hide px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shadow animate-pulse transition';
+                pauseBtn.textContent = '▶️';
+                pauseBtn.className = 'clean-tv-hide px-2 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-black shadow animate-pulse transition';
             } else {
-                pauseBtn.textContent = '⏸️ עצור';
-                pauseBtn.className = 'clean-tv-hide px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-amber-500/30 border border-slate-600 text-amber-200 text-xs font-black transition';
+                pauseBtn.textContent = '⏸️';
+                pauseBtn.className = 'clean-tv-hide px-2 py-1 rounded-lg bg-slate-900 hover:bg-amber-500/30 border border-slate-700 text-amber-200 text-xs font-black transition';
             }
         }
 
@@ -1051,8 +1116,8 @@
         if (summaryBar) {
             const explanation = escapeHtml((summary.question && summary.question.explanation) || summary.correctText || '');
             const top = winners[0];
-            const topSnippet = top
-                ? ` • 🥇 <span class="text-yellow-300 font-black">${escapeHtml(top.houseShortName)} (+${top.earnedPoints} | סה״כ ${top.newTotalScore} נק׳)</span>`
+            const topSnippet = (!summary.isPoll && top)
+                ? ` • 🥇 <span class="text-yellow-300 font-black">${escapeHtml(top.houseShortName)} (+${top.earnedPoints} | סה״כ ${top.newTotalScore})</span>`
                 : '';
             summaryBar.innerHTML = `<span class="text-emerald-300 font-black">✅ ${explanation}</span>${topSnippet}`;
         }
@@ -1062,6 +1127,7 @@
             nextBtn.textContent = isLastItem ? 'למצעד המהפכים של הנר 🏁' : 'לשאלה הבאה ⬅️';
         }
 
+        // נשימה של 1.2 שנ׳ על לוח השאלות כדי לראות בבירור את התשובה נדלקת לפני מסך הזוכים (v3.9)
         const giantEnabled = data ? data.getSettings().giantWinnerEnabled !== false : true;
         if (giantEnabled) {
             setTimeout(() => {
@@ -1069,12 +1135,12 @@
                 if (clickers && clickers.getPhase() === 'revealed') {
                     showGiantWinnerOverlay(summary);
                 }
-            }, 550);
+            }, 1200);
         }
     }
 
     // =========================================================================
-    // 7. מסך הזוכים הענק (#giantWinnerOverlay) + פס שלישיית הצמרת המעודכן!
+    // 7. מסך חשיפת התשובה והזוכים ב-3 קומות נקיות ללא גלילה (#giantWinnerOverlay - v3.9)
     // =========================================================================
     function showGiantWinnerOverlay(summary) {
         const overlay = document.getElementById('giantWinnerOverlay');
@@ -1089,112 +1155,154 @@
 
         const digitIdx = Math.max(0, Math.min(3, parseInt(summary.correctDigit || '1', 10) - 1));
         const letter = HEBREW_LETTERS[digitIdx] || '';
+        const explanation = (summary.question && summary.question.explanation) ? String(summary.question.explanation) : '';
+        const winners = Array.isArray(summary.winners) ? summary.winners : [];
 
+        // קומה 1: באנר מאוחד אחד לתשובה הנכונה + הסבר (ללא כפילות של 3 שורות)
         if (badgeEl) {
-            badgeEl.textContent = summary.isPoll
-                ? '📊 סקר משפחתי הושלם! כל המצביעים זכו בניקוד'
-                : summary.isGolden
-                    ? `⚡ נר הזהב (×2 ניקוד)! התשובה הנכונה היא ${summary.correctDigit} (${letter})`
-                    : `✅ התשובה הנכונה היא ${summary.correctDigit} (${letter})!`;
+            badgeEl.classList.add('hidden');
+        }
+        if (textEl) {
+            textEl.textContent = '';
         }
 
         if (optionHighlightEl) {
-            if (!summary.isPoll && summary.correctText) {
-                optionHighlightEl.textContent = `✅ ${summary.correctDigit} (${letter}) — ${summary.correctText}`;
-                optionHighlightEl.classList.remove('hidden');
-            } else {
-                optionHighlightEl.classList.add('hidden');
+            optionHighlightEl.className = `giant-tier-1-banner ${summary.isPoll ? 'is-poll-banner' : ''} max-w-4xl mx-auto text-center space-y-1`;
+            const topTag = summary.isPoll
+                ? '<span class="inline-block px-3 py-0.5 rounded-full bg-pink-500/25 border border-pink-300/70 text-pink-100 text-xs font-black">💖 סקר משפחתי הושלם!</span>'
+                : summary.isGolden
+                    ? '<span class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">⚡ נר הזהב ×2 • תשובה נכונה</span>'
+                    : '<span class="inline-block px-3 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/60 text-emerald-200 text-xs font-black">✅ התשובה הנכונה</span>';
+
+            const mainHeadline = summary.isPoll
+                ? escapeHtml((summary.question && summary.question.title) || 'תוצאות הבחירה של משפחת תורג׳מן!')
+                : `✅ ${escapeHtml(summary.correctDigit)} (${letter}) — ${escapeHtml(summary.correctText)}`;
+
+            const subExplain = (explanation && explanation !== summary.correctText)
+                ? `<p class="text-sm sm:text-base font-bold text-yellow-100/95 leading-snug pt-0.5">${escapeHtml(explanation)}</p>`
+                : '';
+
+            optionHighlightEl.innerHTML = `
+                <div>${topTag}</div>
+                <div class="font-display font-black text-xl sm:text-3xl text-white drop-shadow leading-snug">${mainHeadline}</div>
+                ${subExplain}
+            `;
+        }
+
+        // קומה 2: במת הזוכים המסודרת (גרף עמודות לסקרים / פודיום מהירות + שורת צ'יפים לרגיל)
+        if (summary.isPoll) {
+            if (noWinnersEl) noWinnersEl.classList.add('hidden');
+            if (otherGridEl) otherGridEl.innerHTML = '';
+
+            const opts = (summary.question && Array.isArray(summary.question.options) && summary.question.options.length === 4)
+                ? summary.question.options
+                : ['אפשרות א׳', 'אפשרות ב׳', 'אפשרות ג׳', 'אפשרות ד׳'];
+            const totalVotes = Math.max(1, summary.totalVotes || 0);
+            const pts = Number((summary.question && summary.question.points) || 10);
+
+            if (topCardEl) {
+                topCardEl.innerHTML = `
+                    <div class="rounded-2xl bg-slate-950/65 border border-pink-400/35 p-3 sm:p-4 max-w-4xl mx-auto space-y-3">
+                        <div class="giant-poll-chart">
+                            ${opts.map((optText, i) => {
+                                const d = String(i + 1);
+                                const count = (summary.optionCounts && summary.optionCounts[d]) || 0;
+                                const pct = summary.totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+                                const barH = Math.max(8, pct);
+                                return `
+                                    <div class="giant-poll-bar-col">
+                                        <span class="font-display font-black text-sm sm:text-base text-yellow-200">${pct}% <span class="text-xs text-slate-400">(${count})</span></span>
+                                        <div class="giant-poll-bar-track">
+                                            <div class="giant-poll-bar-fill giant-poll-fill-${d}" style="height:${barH}%;"></div>
+                                        </div>
+                                        <div class="text-[11px] sm:text-xs font-bold text-slate-200 line-clamp-2 leading-tight px-1">
+                                            <span class="text-amber-300 font-black">${d}.</span> ${escapeHtml(optText)}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/70 text-emerald-200 font-display font-black text-xs sm:text-sm">
+                            <span>💖</span>
+                            <span>${winners.length > 0 ? `כל ${winners.length} הבתים שהצביעו קיבלו +${pts} נק׳ מתנה!` : 'סקר הושלם בהצלחה!'}</span>
+                        </div>
+                    </div>
+                `;
             }
-        }
-
-        if (textEl) {
-            const explain = summary.question && summary.question.explanation ? summary.question.explanation : '';
-            textEl.textContent = explain && explain !== summary.correctText ? explain : '';
-        }
-
-        const winners = Array.isArray(summary.winners) ? summary.winners : [];
-
-        if (winners.length === 0) {
+        } else if (winners.length === 0) {
             if (topCardEl) topCardEl.innerHTML = '';
             if (otherGridEl) otherGridEl.innerHTML = '';
             if (noWinnersEl) noWinnersEl.classList.remove('hidden');
         } else {
             if (noWinnersEl) noWinnersEl.classList.add('hidden');
 
-            const first = winners[0];
-            const others = winners.slice(1);
+            const topThree = winners.slice(0, 3);
+            const runnersUp = winners.slice(3);
 
             if (topCardEl) {
-                const bonusBadges = [];
-                if (first.speedBonus > 0) bonusBadges.push(`⚡ מהירות +${first.speedBonus}`);
-                if (first.streak >= 2) bonusBadges.push(`🔥 רצף ${first.streak}${first.streakBonus > 0 ? ` (+${first.streakBonus})` : ''}`);
-                if (first.multiplier > 1) bonusBadges.push(`✨ מכפיל ×${first.multiplier}`);
-                if (first.source === 'web') bonusBadges.push('✈️ בשידור חי מחו״ל!');
-
+                const countClass = `podium-count-${topThree.length}`;
                 topCardEl.innerHTML = `
-                    <div class="giant-top-card gold-sheen rounded-3xl p-4 sm:p-5 max-w-3xl mx-auto">
-                        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm mb-2.5 shadow">
-                            <span>${summary.isPoll ? '⚡ מצביע ראשון בסקר!' : '🥇 מקום 1 במהירות בשאלה!'}</span>
-                            <span>•</span>
-                            <span>${escapeHtml(first.elapsedSec)} שניות</span>
-                        </div>
+                    <div class="giant-podium-row ${countClass} max-w-4xl mx-auto">
+                        ${topThree.map((w, idx) => {
+                            const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉';
+                            const isFirst = idx === 0;
+                            const extraTag = w.streak >= 3
+                                ? `<span class="px-2 py-0.5 rounded-full bg-orange-500/25 border border-orange-400 text-orange-200 text-[10px] font-black">🔥 רצף ${w.streak}</span>`
+                                : w.source === 'web'
+                                    ? '<span class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[10px] font-black">✈️ חו״ל</span>'
+                                    : '';
 
-                        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-                            <div class="text-5xl sm:text-6xl drop-shadow-xl">${first.houseIcon}</div>
-                            <div class="text-center sm:text-right">
-                                <div class="font-display font-black text-3xl sm:text-4xl text-white drop-shadow leading-tight">
-                                    ${escapeHtml(first.houseName)}
-                                </div>
-                                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2">
-                                    <span class="px-4 py-1 rounded-2xl bg-emerald-400 text-slate-950 font-display font-black text-lg sm:text-2xl shadow-lg">
-                                        +${first.earnedPoints} נק׳ בשאלה!
-                                    </span>
-                                    <span class="px-4 py-1 rounded-2xl bg-slate-950/85 border-2 border-amber-300 text-yellow-200 font-display font-black text-lg sm:text-2xl shadow-lg">
-                                        🏆 סך נקודות: ${first.newTotalScore} נק׳
-                                    </span>
-                                </div>
-                                ${bonusBadges.length ? `
-                                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 mt-2">
-                                        ${bonusBadges.map((b) => `<span class="px-2.5 py-0.5 rounded-full bg-slate-950/60 border border-amber-300/40 text-amber-200 text-xs font-black">${b}</span>`).join('')}
+                            return `
+                                <div class="giant-podium-card giant-podium-card-${idx + 1} ${isFirst ? 'gold-sheen' : ''}" style="animation-delay:${idx * 75}ms">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <span class="${isFirst ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'}">${medal}</span>
+                                        <span class="${isFirst ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'}">${w.houseIcon}</span>
                                     </div>
-                                ` : ''}
-                            </div>
-                        </div>
+                                    <div class="font-display font-black ${isFirst ? 'text-xl sm:text-2xl text-yellow-200' : 'text-base sm:text-lg text-white'} leading-tight">
+                                        ${escapeHtml(w.houseShortName || w.houseName)}
+                                    </div>
+                                    <div class="flex flex-wrap items-center justify-center gap-1.5">
+                                        <span class="px-3 py-0.5 rounded-xl ${isFirst ? 'bg-emerald-400 text-slate-950 text-base sm:text-lg' : 'bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-sm'} font-display font-black">
+                                            +${w.earnedPoints} נק׳
+                                        </span>
+                                        <span class="px-2.5 py-0.5 rounded-xl bg-slate-950/80 border border-amber-300/60 text-yellow-200 font-display font-black text-xs sm:text-sm">
+                                            סה״כ ${w.newTotalScore}
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-300">
+                                        <span>⏱️ ${escapeHtml(w.elapsedSec)} שנ׳</span>
+                                        ${extraTag}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
                     </div>
                 `;
             }
 
             if (otherGridEl) {
-                otherGridEl.innerHTML = others.map((w, idx) => {
-                    const rankMedal = w.rank === 2 ? '🥈' : w.rank === 3 ? '🥉' : `#${w.rank}`;
-                    return `
-                        <div class="giant-other-card rounded-2xl p-3 text-right flex items-center justify-between gap-2.5" style="animation-delay:${(idx + 1) * 65}ms">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="text-xl shrink-0">${rankMedal}</span>
-                                <span class="text-2xl shrink-0">${w.houseIcon}</span>
-                                <div class="min-w-0">
-                                    <div class="font-display font-black text-sm sm:text-base text-white truncate">
-                                        ${escapeHtml(w.houseName)} ${w.source === 'web' ? '✈️' : ''}
-                                    </div>
-                                    <div class="text-xs font-bold text-slate-300">
-                                        ⏱️ ${escapeHtml(w.elapsedSec)} שנ׳ ${w.streak >= 2 ? `• 🔥${w.streak}` : ''}
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="text-left shrink-0 flex flex-col items-end gap-0.5">
-                                <span class="px-2 py-0.5 rounded-xl bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-xs sm:text-sm">
-                                    +${w.earnedPoints} נק׳
+                if (runnersUp.length > 0) {
+                    otherGridEl.className = 'relative z-10 mb-3 max-w-4xl mx-auto';
+                    otherGridEl.innerHTML = `
+                        <div class="giant-runners-chips">
+                            <span class="text-xs font-black text-emerald-300 ml-1">✅ גם צדקו:</span>
+                            ${runnersUp.map((w) => `
+                                <span class="giant-runner-chip">
+                                    <span>${w.houseIcon}</span>
+                                    <span>${escapeHtml(w.houseShortName || w.houseName)}</span>
+                                    <span class="text-emerald-300">+${w.earnedPoints}</span>
+                                    <span class="text-slate-400 text-[11px]">(${escapeHtml(w.elapsedSec)}s)</span>
                                 </span>
-                                <span class="px-2 py-0.5 rounded-xl bg-amber-400/20 border border-amber-300/60 text-yellow-200 font-black text-xs">
-                                    סה״כ: ${w.newTotalScore}
-                                </span>
-                            </div>
+                            `).join('')}
                         </div>
                     `;
-                }).join('');
+                } else {
+                    otherGridEl.innerHTML = '';
+                }
             }
         }
 
+        // קומה 3: פס שלישיית הצמרת המעודכן בטורניר
         updateTop3Bars(viewState.leaderChangedOnLastReveal);
 
         overlay.classList.remove('hidden');
@@ -1288,6 +1396,8 @@
                         </button>
                     </div>
                 </div>
+
+                ${buildSparkleProgressHtml(items, safeIdx, false)}
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 items-center">
                     <div class="lg:col-span-7 question-prompt-box question-zoom-in rounded-2xl p-5 space-y-4">
@@ -1832,7 +1942,7 @@
         const startAngle = viewState.wheelAngle;
         const extraSpins = (6 + Math.random() * 3) * Math.PI * 2;
         const targetAngle = startAngle + extraSpins;
-        const duration = 5600; // הארכה דרמטית מותאמת להקלטת הסיבוב (v3.5)
+        const duration = 5600;
         const startTime = performance.now();
         const arc = (Math.PI * 2) / members.length;
         let lastSliceIndex = -1;
@@ -1841,7 +1951,6 @@
         const data = getData();
         const settings = data ? data.getSettings() : {};
         if (audio) {
-            // גיוון v3.7: שק ערבוב ללא חזרה בין host_wheel_spin ל-host_wheel_spin_hype (עם גיבוי אוטומטי)
             const spinClip = typeof audio.pickNoRepeatClip === 'function'
                 ? audio.pickNoRepeatClip(['host_wheel_spin', 'host_wheel_spin_hype'], ['host_wheel_spin'])
                 : 'host_wheel_spin';
@@ -1881,7 +1990,6 @@
                     audio.playSfx('cardFlip');
                     audio.burstConfetti(90);
 
-                    // Fade-Out חלק לקול הסיבוב לפני הכרזת הזוכה ושם הבית!
                     const playWinQueue = () => {
                         const queue = [{ folder: 'host', key: 'host_wheel_win', gapMs: 180 }];
                         if (winner.houseId && settings.houseVoicesEnabled !== false) {
@@ -2106,7 +2214,6 @@
             clickers.setStudioMood(analytics.leaderChanged ? 'golden' : 'reveal');
             clickers.syncStateToServer({ phase: 'idle', stageId: stage.id, stageTheme: `candle-theme-${stage.id}` });
         }
-        // הפסקת טראנס אוטומטית באמצע המשחק (סיום נר 4) כאשר מתג התזמון פעיל ב-Auto-DJ
         if (Number(stage.id) === 4) {
             triggerAutoDjScene('midgame_break');
         }
@@ -2122,7 +2229,6 @@
                 }
                 audio.playVoiceQueue(queue, { interrupt: true });
             } else {
-                // גיוון v3.7: אמצע משחק בסוף נר 4, קרב צמוד (פער 1–25 נק׳), או שק No-Repeat למורל
                 const gap12 = sorted.length >= 2
                     ? Math.max(0, Number(sorted[0].score || 0) - Number(sorted[1].score || 0))
                     : 0;
@@ -2298,7 +2404,6 @@
         const skipBtn = document.getElementById('podiumSkipBtn');
         if (skipBtn) skipBtn.classList.remove('hidden');
 
-        // מעבר אוטומטי לפסקול הדרמה של הפודיום (Crossfade חלק של 1.4 שנ׳)
         triggerAutoDjScene('podium', { fadeMs: 1400 });
 
         const data = getData();
@@ -2376,7 +2481,6 @@
             }
         };
 
-        // פתיח דרמטי v3.6 לפני חשיפת מקום 3 (כולל אפשרות דילוג מיידי ב-"חשוף הכול מיד")
         const runIntroDrumThenThird = () => {
             if (myToken !== viewState.podiumCeremonyToken) return;
             if (hostOn && audio) {
@@ -2435,7 +2539,6 @@
         const app = getApp();
         viewState.finaleCeremonyActive = true;
 
-        // דעיכה שקטה או מעבר לנעימה עדינה לקראת טקס ההוקרה לאבא ולאמא
         triggerAutoDjScene('thanks_ceremony', { fadeMs: 2200 });
 
         const steps = [
