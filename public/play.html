@@ -93,6 +93,126 @@
             border: 1.5px solid rgba(251, 191, 36, 0.34);
             box-shadow: 0 18px 45px rgba(0, 0, 0, 0.72);
             backdrop-filter: blur(16px);
+            transition: border-color 0.35s ease, box-shadow 0.35s ease;
+        }
+
+        /* v3.9: מסגרת מדברת בצבע לפי שלב השאלה */
+        .phase-glow-read {
+            border-color: rgba(56, 189, 248, 0.72) !important;
+            box-shadow: 0 0 28px rgba(56, 189, 248, 0.22), 0 18px 45px rgba(0, 0, 0, 0.76) !important;
+        }
+
+        .phase-glow-answer {
+            border-color: rgba(52, 211, 153, 0.82) !important;
+            box-shadow: 0 0 32px rgba(16, 185, 129, 0.28), 0 18px 45px rgba(0, 0, 0, 0.76) !important;
+        }
+
+        .phase-glow-urgent {
+            border-color: rgba(251, 113, 133, 0.92) !important;
+            box-shadow: 0 0 38px rgba(244, 63, 94, 0.42), 0 18px 45px rgba(0, 0, 0, 0.82) !important;
+            animation: playUrgentPulse 0.6s ease-in-out infinite alternate;
+        }
+
+        .phase-glow-reveal {
+            border-color: rgba(253, 224, 71, 0.85) !important;
+            box-shadow: 0 0 32px rgba(251, 191, 36, 0.28), 0 18px 45px rgba(0, 0, 0, 0.78) !important;
+        }
+
+        @keyframes playUrgentPulse {
+            0%   { box-shadow: 0 0 22px rgba(244, 63, 94, 0.32), 0 18px 45px rgba(0, 0, 0, 0.78); }
+            100% { box-shadow: 0 0 42px rgba(251, 146, 60, 0.55), 0 18px 45px rgba(0, 0, 0, 0.85); }
+        }
+
+        .play-stage-poll .play-q-box {
+            background: linear-gradient(145deg, rgba(131, 24, 67, 0.45), rgba(15, 23, 42, 0.92));
+            border-color: rgba(244, 114, 182, 0.68);
+        }
+
+        .play-stage-golden .play-q-box {
+            background: linear-gradient(145deg, rgba(120, 53, 15, 0.48), rgba(15, 23, 42, 0.94));
+            border-color: rgba(253, 224, 71, 0.78);
+        }
+
+        /* v3.9: פס התקדמות וטיימר מנצנץ ("פתיל האור" קומפקטי לטלפון) */
+        .play-sparkle-track {
+            position: relative;
+            height: 11px;
+            border-radius: 999px;
+            background: rgba(2, 6, 23, 0.92);
+            border: 1px solid rgba(251, 191, 36, 0.32);
+            overflow: visible;
+        }
+
+        .play-sparkle-fill {
+            position: relative;
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.14s linear, background 0.3s ease;
+            min-width: 10px;
+        }
+
+        .play-sparkle-fill::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 999px;
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+            background-size: 200% 100%;
+            animation: playSparkleShimmer 2s linear infinite;
+        }
+
+        @keyframes playSparkleShimmer {
+            0%   { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .play-sparkle-head {
+            position: absolute;
+            left: -9px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .play-sparkle-star {
+            width: 14px;
+            height: 14px;
+            background: radial-gradient(circle, #ffffff 0%, #fef08a 50%, #f59e0b 100%);
+            clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+            filter: drop-shadow(0 0 6px #fef08a) drop-shadow(0 0 10px #f59e0b);
+            animation: playStarBeat 1.8s ease-in-out infinite alternate;
+        }
+
+        @keyframes playStarBeat {
+            0%   { transform: scale(0.85) rotate(-12deg); }
+            100% { transform: scale(1.18) rotate(18deg); }
+        }
+
+        .play-sparkle-mote {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 4px;
+            height: 4px;
+            border-radius: 999px;
+            background: #fef08a;
+            box-shadow: 0 0 6px #fde047;
+            animation: playMoteFloat 1.4s ease-out infinite;
+        }
+
+        .play-sparkle-mote-1 { --mx: -10px; --my: -11px; animation-delay: 0s; }
+        .play-sparkle-mote-2 { --mx: -6px;  --my: 11px;  animation-delay: 0.45s; background: #ffffff; }
+        .play-sparkle-mote-3 { --mx: 8px;   --my: -10px; animation-delay: 0.9s; background: #bae6fd; }
+
+        @keyframes playMoteFloat {
+            0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+            25%  { opacity: 1; transform: translate(calc(-50% + var(--mx) * 0.4), calc(-50% + var(--my) * 0.4)) scale(1.1); }
+            100% { opacity: 0; transform: translate(calc(-50% + var(--mx)), calc(-50% + var(--my))) scale(0.1); }
         }
 
         .house-pick-btn {
@@ -342,7 +462,7 @@
             </div>
         </div>
 
-        <!-- פס שלישיית המובילים בטורניר -->
+        <!-- פס שלישיית המובילים בטורניר (מוסתר אוטומטית בזמן קריאה ומענה לפוקוס מלא - v3.9) -->
         <div id="playTop3Bar" class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] font-black shrink-0 overflow-x-auto"></div>
 
         <!-- הבמה הדינמית (המתנה / קריאה / מענה / באזזר / חשיפה) -->
@@ -381,7 +501,7 @@
 
     <script>
         /* ====================================================================
-           מנוע הקליקר והווידאו הדו-כיווני החי (/play – v3.0)
+           מנוע הקליקר והווידאו הדו-כיווני החי (/play – v3.9)
            ==================================================================== */
         (function () {
             'use strict';
@@ -1165,7 +1285,7 @@
             }
 
             // ================================================================
-            // 4. ציור כניסה, כותרת ופס שלישיית המובילים בטורניר
+            // 4. ציור כניסה, כותרת ופס שלישיית המובילים בטורניר (עם פוקוס v3.9)
             // ================================================================
             function renderJoinHouseGrid() {
                 const grid = document.getElementById('joinHouseGrid');
@@ -1241,6 +1361,13 @@
             function renderTop3Bar() {
                 const bar = document.getElementById('playTop3Bar');
                 if (!bar) return;
+
+                // v3.9: הסתרת פס הצמרת בזמן קריאה ומענה כדי למנוע הסחות דעת
+                const phase = (state.screen && state.screen.phase) || 'idle';
+                const hideForFocus = phase === 'reading' || phase === 'answering';
+                bar.classList.toggle('hidden', hideForFocus);
+                if (hideForFocus) return;
+
                 const top3 = state.houses
                     .slice()
                     .sort((a, b) => Number(b.score || 0) - Number(a.score || 0) || a.id - b.id)
@@ -1262,7 +1389,7 @@
             }
 
             // ================================================================
-            // 5. ציור הבמה החיה (שעון מסונכרן שרת, שאלות, באזזר וחשיפה)
+            // 5. ציור הבמה החיה v3.9 (פתיל אור מנצנץ, Phase Glow ותאימות סקרים)
             // ================================================================
             function stopCountdownBar() {
                 if (state.countdownTimer) {
@@ -1271,7 +1398,7 @@
                 }
             }
 
-            function startCountdownBar(totalSec, startedAt) {
+            function startCountdownBar(totalSec, startedAt, isAnsweringPhase) {
                 stopCountdownBar();
                 const safeTotal = Math.max(1, Number(totalSec || 10));
                 const startMs = Number(startedAt || getServerNow());
@@ -1279,6 +1406,7 @@
                 function tick() {
                     const bar = document.getElementById('liveTimerBar');
                     const txt = document.getElementById('liveTimerText');
+                    const card = document.getElementById('playQuestionCard');
                     if (!bar || !txt) return;
                     if (state.showPaused || state.screen.paused) {
                         txt.textContent = '⏸️ מושהה';
@@ -1292,8 +1420,12 @@
                     bar.style.width = `${pct}%`;
                     txt.textContent = `${Math.ceil(rem)} שנ׳`;
 
-                    if (rem <= 3) {
-                        bar.className = 'h-full rounded-full bg-gradient-to-l from-rose-500 to-orange-400 transition-all duration-100';
+                    if (isAnsweringPhase && rem <= 3 && rem > 0) {
+                        bar.className = 'play-sparkle-fill bg-gradient-to-l from-rose-500 via-orange-400 to-yellow-200';
+                        if (card) {
+                            card.classList.remove('phase-glow-read', 'phase-glow-answer');
+                            card.classList.add('phase-glow-urgent');
+                        }
                     }
                     if (rem <= 0) {
                         stopCountdownBar();
@@ -1367,7 +1499,7 @@
                 if (s.phase === 'buzzer_waiting' || s.phase === 'buzzer_locked') {
                     const locked = s.phase === 'buzzer_locked';
                     area.innerHTML = `
-                        <div class="glass-panel rounded-3xl p-5 text-center space-y-4 pop-in">
+                        <div class="glass-panel ${locked ? 'phase-glow-reveal' : 'phase-glow-urgent'} rounded-3xl p-5 text-center space-y-4 pop-in">
                             <span class="inline-block px-4 py-1 rounded-full bg-rose-600 text-white font-black text-xs">
                                 👨‍🏫 נר 3 • אבא המורה נותן ציון
                             </span>
@@ -1398,7 +1530,7 @@
                     return;
                 }
 
-                // 3. מצב חשיפת תשובה ותוצאה אישית
+                // 3. מצב חשיפת תשובה ותוצאה אישית (מאוחד ונקי - v3.9)
                 if (s.phase === 'revealed') {
                     const rev = s.reveal || {};
                     const winners = Array.isArray(rev.winners) ? rev.winners : [];
@@ -1410,7 +1542,7 @@
                     if (myWin) {
                         resultBox = `
                             <div class="rounded-2xl bg-emerald-950/90 border-2 border-emerald-400 p-4 space-y-1.5 pop-in">
-                                <div class="text-4xl">🎉🏆</div>
+                                <div class="text-4xl">${rev.isPoll ? '💖✨' : '🎉🏆'}</div>
                                 <div class="font-display font-black text-2xl text-emerald-300">
                                     ${rev.isPoll ? 'הצבעתך נקלטה בסקר!' : `כל הכבוד! צדקת במקום #${myWin.rank}!`}
                                 </div>
@@ -1438,46 +1570,69 @@
                         `;
                     }
 
+                    const answerTitle = rev.isPoll
+                        ? '💖 תוצאות הסקר המשפחתי'
+                        : `✅ ${correctDigit} (${correctLetter}) — ${rev.correctText || ''}`;
+
                     area.innerHTML = `
-                        <div class="glass-panel rounded-3xl p-4 sm:p-5 text-center space-y-3.5 pop-in">
-                            <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black text-xs">
-                                ${rev.isPoll ? '📊 תוצאות הסקר המשפחתי' : `✅ התשובה הנכונה: ${correctDigit} (${correctLetter})`}
-                            </span>
-                            <h2 class="font-display font-black text-lg sm:text-2xl text-white leading-snug">
-                                ${escapeHtml(rev.explanation || rev.correctText || 'התשובה נחשפה על המקרן!')}
-                            </h2>
+                        <div class="glass-panel phase-glow-reveal rounded-3xl p-4 sm:p-5 text-center space-y-3.5 pop-in">
+                            <div class="rounded-2xl ${rev.isPoll ? 'bg-pink-950/60 border-pink-400/70' : 'bg-emerald-950/70 border-emerald-400/75'} border-2 p-3.5 space-y-1">
+                                <div class="font-display font-black text-lg sm:text-2xl text-white leading-snug">
+                                    ${escapeHtml(answerTitle)}
+                                </div>
+                                ${rev.explanation && rev.explanation !== rev.correctText ? `
+                                    <p class="text-xs sm:text-sm font-bold text-yellow-100/95 leading-snug">
+                                        ${escapeHtml(rev.explanation)}
+                                    </p>
+                                ` : ''}
+                            </div>
                             ${resultBox}
                         </div>
                     `;
                     return;
                 }
 
-                // 4. מצב קריאה או מענה פעיל (Quiz)
+                // 4. מצב קריאה או מענה פעיל (Quiz – v3.9 ממוקד + פתיל אור מנצנץ)
                 const isAnswering = s.phase === 'answering' && state.roundActive && !state.showPaused;
                 const options = Array.isArray(s.options) && s.options.length === 4
                     ? s.options
                     : ['אפשרות א׳', 'אפשרות ב׳', 'אפשרות ג׳', 'אפשרות ד׳'];
 
+                const phaseGlowClass = isAnswering ? 'phase-glow-answer' : 'phase-glow-read';
+                const specialCardClass = s.isGolden ? 'play-stage-golden' : s.isPoll ? 'play-stage-poll' : '';
+                const barGradientClass = isAnswering
+                    ? 'bg-gradient-to-l from-emerald-400 via-amber-300 to-yellow-200'
+                    : 'bg-gradient-to-l from-sky-400 via-cyan-300 to-amber-200';
+
                 area.innerHTML = `
-                    <div class="glass-panel rounded-3xl p-4 space-y-3 pop-in">
+                    <div id="playQuestionCard" class="glass-panel ${phaseGlowClass} ${specialCardClass} rounded-3xl p-4 space-y-3 pop-in">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                ${s.isGolden ? '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-xs">⚡ נר הזהב ×2!</span>' : ''}
+                                ${s.isGolden ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow">⚡ נר הזהב ×2!</span>' : ''}
+                                ${s.isPoll ? '<span class="px-2.5 py-0.5 rounded-full bg-pink-500/25 border border-pink-400 text-pink-200 font-black text-xs">💖 סקר פרגון</span>' : ''}
                                 <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-amber-200 font-black text-xs">
                                     ${escapeHtml(s.questionTag || s.stageTitle || 'שאלת קליקרים')}
                                 </span>
                                 ${s.extraTimeLabel ? `<span class="px-2 py-0.5 rounded-lg bg-sky-950/90 border border-sky-400/60 text-sky-200 font-black text-[11px]">${escapeHtml(s.extraTimeLabel)}</span>` : ''}
                             </div>
-                            <span id="liveTimerText" class="font-display font-black text-sm ${state.showPaused ? 'text-amber-300' : isAnswering ? 'text-emerald-300' : 'text-sky-300'}">
+                            <span id="liveTimerText" class="font-display font-black text-sm shrink-0 ${state.showPaused ? 'text-amber-300' : isAnswering ? 'text-emerald-300' : 'text-sky-300'}">
                                 ${state.showPaused ? '⏸️ מושהה' : isAnswering ? `${s.durationSec || 10} שנ׳` : '⏳ קראו...'}
                             </span>
                         </div>
 
-                        <div class="h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-700">
-                            <div id="liveTimerBar" class="h-full rounded-full ${isAnswering ? 'bg-gradient-to-l from-emerald-400 to-teal-300' : 'bg-gradient-to-l from-sky-400 to-blue-500'} transition-all duration-150" style="width: 100%;"></div>
+                        <!-- פס זמן מנצנץ ("פתיל האור" - v3.9) -->
+                        <div class="play-sparkle-track">
+                            <div id="liveTimerBar" class="play-sparkle-fill ${barGradientClass}" style="width: 100%;">
+                                <div class="play-sparkle-head" aria-hidden="true">
+                                    <span class="play-sparkle-star"></span>
+                                    <span class="play-sparkle-mote play-sparkle-mote-1"></span>
+                                    <span class="play-sparkle-mote play-sparkle-mote-2"></span>
+                                    <span class="play-sparkle-mote play-sparkle-mote-3"></span>
+                                </div>
+                            </div>
                         </div>
 
-                        <div class="rounded-2xl bg-slate-950/75 border border-amber-400/30 p-3 text-right">
+                        <div class="play-q-box rounded-2xl bg-slate-950/75 border border-amber-400/30 p-3.5 text-right">
                             ${s.questionTitle && s.questionTitle !== s.questionText ? `<div class="text-xs font-black text-yellow-300 mb-1">${escapeHtml(s.questionTitle)}</div>` : ''}
                             <h2 class="font-display font-black text-base sm:text-xl text-white leading-snug">
                                 ${escapeHtml(s.questionText || 'הביטו על המסך ובחרו 1–4!')}
@@ -1523,9 +1678,9 @@
                 `;
 
                 if (s.phase === 'answering' && !state.showPaused) {
-                    startCountdownBar(s.durationSec || 10, s.phaseStartedAt);
+                    startCountdownBar(s.durationSec || 10, s.phaseStartedAt, true);
                 } else if (s.phase === 'reading' && !state.showPaused) {
-                    startCountdownBar(s.readDelaySec || 8, s.phaseStartedAt);
+                    startCountdownBar(s.readDelaySec || 8, s.phaseStartedAt, false);
                 }
             }
 
