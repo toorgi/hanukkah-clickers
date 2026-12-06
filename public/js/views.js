@@ -285,9 +285,19 @@
     // =========================================================================
     // 4. מסך הלובי החי הייעודי: "מי כבר מחובר?" (L)
     // =========================================================================
+    function getLobbyConnectedPhonesTotal(lobby) {
+        if (!lobby || !Array.isArray(lobby.housesStatus)) return 0;
+        return lobby.housesStatus.reduce((sum, hs) => {
+            return sum + (Array.isArray(hs.connectedPhones) ? hs.connectedPhones.length : 0);
+        }, 0);
+    }
+
     function buildLobbyHouseCardsHtml(lobby) {
         const data = getData();
         const fallbackHouses = data ? data.getHouses() : [];
+        const norm = (p) => (data && typeof data.normalizePhone === 'function')
+            ? data.normalizePhone(p)
+            : String(p || '').replace(/\D/g, '');
 
         const list = (lobby && Array.isArray(lobby.housesStatus) && lobby.housesStatus.length)
             ? lobby.housesStatus
@@ -300,6 +310,7 @@
                 status: 'waiting',
                 phoneConnected: false,
                 phoneDisconnected: false,
+                mappedPhones: Array.isArray(h.phones) ? h.phones.slice() : [],
                 connectedPhones: [],
                 webConnected: false,
                 videoActive: false,
@@ -307,6 +318,27 @@
             }));
 
         return list.map((item) => {
+            const localHouse = data ? data.getHouseById(item.houseId) : null;
+            const localPhones = localHouse && Array.isArray(localHouse.phones) ? localHouse.phones : [];
+            const serverMapped = Array.isArray(item.mappedPhones) ? item.mappedPhones : [];
+
+            const mappedSet = new Set();
+            const mappedPhones = [];
+            [...serverMapped, ...localPhones].forEach((p) => {
+                const clean = norm(p);
+                if (clean && clean.length >= 7 && !mappedSet.has(clean)) {
+                    mappedSet.add(clean);
+                    mappedPhones.push(clean);
+                }
+            });
+
+            const connectedPhones = Array.isArray(item.connectedPhones) ? item.connectedPhones : [];
+            const connectedSet = new Set(connectedPhones.map(norm));
+            const missingPhones = mappedPhones.filter((p) => !connectedSet.has(p));
+
+            const connectedCount = connectedPhones.length;
+            const mappedCount = mappedPhones.length;
+
             const statusClass = item.status === 'connected'
                 ? 'lobby-status-connected'
                 : item.status === 'disconnected'
@@ -320,8 +352,15 @@
                     : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-black text-[10px] sm:text-xs">⏳ עדיין לא מחובר</span>';
 
             const channels = [];
-            if (item.phoneConnected) {
-                channels.push(`<span class="px-1.5 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-[10px] font-black">☎️ על הקו (${item.connectedPhones.length})</span>`);
+            if (mappedCount > 0) {
+                const phonePillClass = connectedCount >= mappedCount
+                    ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-200'
+                    : connectedCount > 0
+                        ? 'bg-amber-950/85 border-amber-400/70 text-amber-200'
+                        : 'bg-slate-900/90 border-slate-600 text-slate-400';
+                channels.push(`<span class="px-1.5 py-0.5 rounded-md border text-[10px] font-black ${phonePillClass}">☎️ ${connectedCount}/${mappedCount} על הקו</span>`);
+            } else if (item.phoneConnected) {
+                channels.push(`<span class="px-1.5 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-[10px] font-black">☎️ על הקו (${connectedCount})</span>`);
             }
             if (item.webConnected) {
                 channels.push('<span class="px-1.5 py-0.5 rounded-md bg-cyan-950/90 border border-cyan-400/60 text-cyan-200 text-[10px] font-black">✈️ חו״ל /play</span>');
@@ -332,6 +371,16 @@
             if (channels.length === 0) {
                 channels.push('<span class="text-[10px] font-bold text-slate-500">ממתינים לחיוג או כניסה ל-/play...</span>');
             }
+
+            const missingPhonesHtml = missingPhones.length > 0
+                ? `
+                    <div class="text-[10px] font-bold text-amber-200/80 leading-tight truncate" title="מספרים ממופים שטרם עלו לקו: ${escapeHtml(missingPhones.join(', '))}">
+                        ⏳ טרם עלו: <span dir="ltr" class="font-mono text-slate-300">${escapeHtml(missingPhones.join(' • '))}</span>
+                    </div>
+                `
+                : (mappedCount >= 2 && connectedCount >= mappedCount)
+                    ? '<div class="text-[10px] font-black text-emerald-300/90 leading-tight">✨ כל הטלפונים של הבית על הקו!</div>'
+                    : '';
 
             return `
                 <div class="lobby-house-card ${statusClass} flex flex-col justify-between gap-2">
@@ -344,6 +393,8 @@
                             </div>
                         </div>
                     </div>
+
+                    ${missingPhonesHtml}
 
                     <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-white/10">
                         <div class="flex flex-wrap items-center gap-1">${channels.join('')}</div>
@@ -403,6 +454,7 @@
         const lobby = clickers ? clickers.getLobbyData() : null;
         const connectedCount = lobby ? lobby.connectedCount : 0;
         const totalHouses = lobby ? lobby.totalHouses : 10;
+        const totalPhonesOnline = getLobbyConnectedPhonesTotal(lobby);
         const info = getPhoneDisplayParts();
         const shareUrl = clickers ? clickers.buildOverseasShareUrl() : 'https://hanukkah-clickers.onrender.com/play';
         const qrSrc = clickers ? clickers.buildQrImageUrl(shareUrl) : '';
@@ -420,7 +472,7 @@
                                 🏠 לובי התארגנות חי
                             </span>
                             <span id="lobbyConnectedCounter" class="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-display font-black text-xs sm:text-sm">
-                                מחוברים כעת: ${connectedCount} / ${totalHouses} בתים
+                                מחוברים כעת: ${connectedCount} / ${totalHouses} בתים • ☎️ ${totalPhonesOnline} טלפונים על הקו
                             </span>
                         </div>
 
@@ -493,7 +545,8 @@
 
         const counter = document.getElementById('lobbyConnectedCounter');
         if (counter) {
-            counter.textContent = `מחוברים כעת: ${lobby.connectedCount} / ${lobby.totalHouses} בתים`;
+            const totalPhonesOnline = getLobbyConnectedPhonesTotal(lobby);
+            counter.textContent = `מחוברים כעת: ${lobby.connectedCount} / ${lobby.totalHouses} בתים • ☎️ ${totalPhonesOnline} טלפונים על הקו`;
         }
 
         const unmappedWrap = document.getElementById('lobbyUnmappedContainer');

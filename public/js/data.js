@@ -4,7 +4,8 @@
    חושף את האובייקט הגלובלי: window.GameData
 
    כולל:
-   1. 10 הבתים המלאים, מספרי הטלפון, הניקוד ורצפי ההצלחות + addPhoneToHouse מהלובי
+   1. 10 הבתים המלאים, מספרי הטלפון, הניקוד ורצפי ההצלחות + addPhoneToHouse ו-removePhoneFromHouse
+      (תמיכה מלאה ב-20+ טלפונים לזוגות, פיצול בטוח ללא מחיקת רווחים ומניעת כפילויות בין בתים)
    2. מפת שיוך אוטומטית של שמות גלגלי הגברים והנשים לבית הנכון (MEMBER_TO_HOUSE_ID)
    3. כל 8 הנרות המורחבים (84 פריטים: 54 מקוריים + 30 שאלות, סקרי פרגון ואתגרים חדשים)
       + 8 עולמות צבע יוקרתיים (CANDLE_THEMES)
@@ -1688,6 +1689,17 @@
         return house;
     }
 
+    function persistPhoneMapFromHouses() {
+        const cleanMap = {};
+        state.houses.forEach((h) => {
+            if (!Array.isArray(h.phones)) h.phones = [];
+            cleanMap[h.id] = h.phones.slice();
+        });
+        safeSet(STORAGE_KEYS.PHONES, cleanMap);
+        saveHouses();
+        return cleanMap;
+    }
+
     function getPhoneMappings() {
         const map = {};
         state.houses.forEach((h) => {
@@ -1696,23 +1708,32 @@
         return map;
     }
 
+    /**
+     * שמירת מיפוי טלפונים בטוחה ל-20+ טלפונים (10 זוגות):
+     * 1. מפצלת רק לפי פסיק, נקודה-פסיק או שורה חדשה (רווחים ומקפים בתוך מספר לא מוחקים אותו!).
+     * 2. מונעת כפילויות גלובלית בין כל 10 הבתים כדי שלא תהיה התנגשות בין הדפדפן לשרת.
+     */
     function savePhoneMappings(map) {
-        const cleanMap = {};
+        const seenGlobal = new Set();
         state.houses.forEach((h) => {
-            const rawList = map[h.id];
+            const rawList = map && map[h.id];
             let arr = [];
             if (Array.isArray(rawList)) {
                 arr = rawList;
             } else if (typeof rawList === 'string') {
-                arr = rawList.split(/[,\s;]+/);
+                arr = rawList.split(/[,;\r\n]+/);
             }
-            const normalized = arr.map(normalizePhone).filter((p) => p.length >= 7);
-            h.phones = Array.from(new Set(normalized));
-            cleanMap[h.id] = h.phones;
+            const uniqueForHouse = [];
+            arr.forEach((item) => {
+                const clean = normalizePhone(item);
+                if (clean.length >= 7 && !seenGlobal.has(clean)) {
+                    seenGlobal.add(clean);
+                    uniqueForHouse.push(clean);
+                }
+            });
+            h.phones = uniqueForHouse;
         });
-        safeSet(STORAGE_KEYS.PHONES, cleanMap);
-        saveHouses();
-        return cleanMap;
+        return persistPhoneMapFromHouses();
     }
 
     function addPhoneToHouse(houseId, rawPhone) {
@@ -1729,12 +1750,26 @@
         if (!house) return false;
         house.phones.push(clean);
 
-        const cleanMap = {};
-        state.houses.forEach((h) => {
-            cleanMap[h.id] = h.phones.slice();
-        });
-        safeSet(STORAGE_KEYS.PHONES, cleanMap);
-        saveHouses();
+        persistPhoneMapFromHouses();
+        return true;
+    }
+
+    /**
+     * הסרת מספר טלפון בודד מבית מסוים (למשל הסרת טלפון של אחד מבני הזוג בלי לגעת בשני)
+     */
+    function removePhoneFromHouse(houseId, rawPhone) {
+        const clean = normalizePhone(rawPhone);
+        const targetId = Number(houseId);
+        if (!clean || !targetId) return false;
+
+        const house = getHouseById(targetId);
+        if (!house || !Array.isArray(house.phones)) return false;
+
+        const beforeLen = house.phones.length;
+        house.phones = house.phones.filter((p) => normalizePhone(p) !== clean);
+        if (house.phones.length === beforeLen) return false;
+
+        persistPhoneMapFromHouses();
         return true;
     }
 
@@ -2040,6 +2075,7 @@
         getPhoneMappings,
         savePhoneMappings,
         addPhoneToHouse,
+        removePhoneFromHouse,
         findHouseByPhone,
 
         getStages,

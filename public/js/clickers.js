@@ -75,6 +75,7 @@
         zoneBusyUntil: new Array(SPLASH_ZONE_COUNT).fill(0),
         lastZoneByHouse: {},
         lastUsedZone: -1,
+        lastDuplicateSfxAt: 0,
 
         stopwatchTimer: null,
         autoAdvanceTimer: null,
@@ -398,10 +399,18 @@
                 <span class="text-lg shrink-0">${houseIcon || '🔒'}</span>
                 <div class="min-w-0 leading-tight">
                     <div class="font-display font-black text-xs text-slate-200 truncate">${escapeHtml(houseName || 'הבית')} כבר ננעל!</div>
-                    <div class="text-[10px] font-bold text-slate-400">ההקשה הראשונה קובעת 🔒</div>
+                    <div class="text-[10px] font-bold text-slate-400">בן/בת הזוג כבר נעלו לבית • ההקשה הראשונה קובעת 🔒</div>
                 </div>
             </div>
         `, 'cheer-bubble-dup', 2400);
+    }
+
+    function playDuplicateSfxThrottled() {
+        const now = Date.now();
+        if (now - state.lastDuplicateSfxAt < 600) return;
+        state.lastDuplicateSfxAt = now;
+        const audio = getAudio();
+        if (audio) audio.playSfx('duplicate');
     }
 
     function spawnOverseasCheerBubble(msg) {
@@ -939,6 +948,18 @@
         if (views && typeof views.updateLobbyUI === 'function') {
             views.updateLobbyUI(lobby);
         }
+
+        // עדכון חיוויי 🟢/⚪ בזמן אמת על תגיות הטלפון אם חלונית הקליקרים פתוחה ואינך מקליד כרגע
+        const modal = document.getElementById('clickerModal');
+        const isModalOpen = Boolean(modal && !modal.classList.contains('hidden'));
+        const isTypingInMap = Boolean(
+            document.activeElement &&
+            document.activeElement.closest &&
+            document.activeElement.closest('#phoneMappingList')
+        );
+        if (isModalOpen && !isTypingInMap) {
+            renderPhoneMappingSection();
+        }
     }
 
     function updateOverseasUI() {
@@ -957,18 +978,15 @@
         const listEl = document.getElementById('overseasPlayersList');
         if (listEl) {
             if (count === 0) {
-                listEl.innerHTML = 'שלחו את הקישור או הברקוד לאחים בחו״ל – הם רואים את הסלון, מדברים איתכם ומשחקים בזמן אמת!';
+                listEl.textContent = 'שלחו את הקישור או הברקוד לאחים בחו״ל – הם רואים את הסלון, מדברים איתכם ומשחקים בזמן אמת!';
             } else {
-                listEl.innerHTML = `
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-cyan-300 font-black">מחוברים בשידור חי:</span>
-                        ${state.onlinePlayers.map((p) => `
-                            <span class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-white text-xs font-black">
-                                ${p.houseIcon || '✈️'} ${escapeHtml(p.houseName)}${p.rtcJoined ? ' 🎥' : ''}
-                            </span>
-                        `).join('')}
-                    </div>
-                `;
+                listEl.innerHTML = `<div class="flex flex-wrap items-center gap-1.5">${state.onlinePlayers.map((p) => `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-950/90 border border-cyan-400/60 text-cyan-100 text-xs font-black">
+                        <span>${p.houseIcon || '✈️'}</span>
+                        <span>${escapeHtml(p.houseShortName || p.houseName)}</span>
+                        ${p.rtcJoined ? '<span title="מחובר לווידאו חי">🎥</span>' : ''}
+                    </span>
+                `).join('')}</div>`;
             }
         }
     }
@@ -980,35 +998,37 @@
         if (status === 'connected') {
             if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
             if (modalStatus) {
-                modalStatus.textContent = 'מחובר בשידור חי ✅';
-                modalStatus.className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-xs font-black text-emerald-300';
+                modalStatus.textContent = 'מחובר לשרת הענן ✅';
+                modalStatus.className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-xs font-black text-emerald-200';
             }
         } else if (status === 'connecting') {
             if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
             if (modalStatus) {
                 modalStatus.textContent = 'מתחבר לשרת... ⏳';
-                modalStatus.className = 'px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-xs font-black text-amber-300';
+                modalStatus.className = 'px-3 py-1 rounded-full bg-slate-800 text-xs font-black text-amber-300';
             }
         } else {
             if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
             if (modalStatus) {
-                modalStatus.textContent = 'לא מחובר (ניתן לבדוק בסימולטור)';
-                modalStatus.className = 'px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-xs font-black text-rose-300';
+                modalStatus.textContent = 'לא מחובר (מנסה להתחבר מחדש) ⚠️';
+                modalStatus.className = 'px-3 py-1 rounded-full bg-rose-950/80 border border-rose-500/60 text-xs font-black text-rose-200';
             }
         }
     }
 
     function sendWs(payload) {
-        try {
-            if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+            try {
                 state.ws.send(JSON.stringify(payload));
                 return true;
+            } catch (err) {
+                return false;
             }
-        } catch (err) {}
+        }
         return false;
     }
 
-    function syncStateToServer(screenOverride = null) {
+    function syncStateToServer(screenOverride = null, extraOptions = null) {
         const data = getData();
         if (!data) return;
         const settings = data.getSettings();
@@ -1022,6 +1042,9 @@
         };
         if (screenOverride && typeof screenOverride === 'object') {
             payload.screen = screenOverride;
+        }
+        if (extraOptions && extraOptions.forceClearPhones === true) {
+            payload.forceClearPhones = true;
         }
         sendWs(payload);
     }
@@ -1040,8 +1063,62 @@
             syncStateToServer();
             const house = data.getHouseById(hId);
             showToast(`✅ המספר ${phone} שויך לבית ${house ? house.shortName : hId}!`);
-            renderModalContents();
+            renderPhoneMappingSection();
+            requestLobbyRefresh();
         }
+    }
+
+    function addPhoneFromInput(houseId) {
+        const data = getData();
+        const hId = Number(houseId);
+        const inp = document.getElementById(`phoneQuickAdd_${hId}`);
+        if (!data || !hId || !inp) return;
+
+        const rawVal = String(inp.value || '').trim();
+        if (!rawVal) {
+            inp.focus();
+            return;
+        }
+
+        // מאפשר הדבקת מספר אחד או כמה מספרים מופרדים בפסיק/שורה (רווחים ומקפים בתוך מספר נשמרים!)
+        const parts = rawVal.split(/[,;\r\n]+/).map((s) => s.trim()).filter(Boolean);
+        let addedCount = 0;
+        parts.forEach((part) => {
+            const clean = data.normalizePhone(part);
+            if (clean && clean.length >= 7 && data.addPhoneToHouse(hId, clean)) {
+                sendWs({ type: 'MAP_PHONE_QUICK', phone: clean, houseId: hId });
+                addedCount += 1;
+            }
+        });
+
+        if (addedCount === 0) {
+            showToast('⚠️ נא להזין מספר טלפון תקין (לפחות 7 ספרות)');
+            inp.focus();
+            return;
+        }
+
+        inp.value = '';
+        syncStateToServer();
+        const house = data.getHouseById(hId);
+        showToast(`✅ נוספו ${addedCount} טלפונים לבית ${house ? house.shortName : hId} וסונכרנו לשרת!`);
+        renderPhoneMappingSection();
+        requestLobbyRefresh();
+    }
+
+    function removePhoneFromHouseQuick(houseId, rawPhone) {
+        const data = getData();
+        const hId = Number(houseId);
+        if (!data || !hId || !rawPhone) return;
+
+        const clean = data.normalizePhone(rawPhone);
+        if (!data.removePhoneFromHouse(hId, clean)) return;
+
+        sendWs({ type: 'UNMAP_PHONE_QUICK', phone: clean });
+        const totalLeft = data.getHouses().reduce((sum, h) => sum + (Array.isArray(h.phones) ? h.phones.length : 0), 0);
+        syncStateToServer(null, { forceClearPhones: totalLeft === 0 });
+        showToast(`🗑️ המספר ${clean} הוסר בהצלחה`);
+        renderPhoneMappingSection();
+        requestLobbyRefresh();
     }
 
     function stopHeartbeat() {
@@ -1185,8 +1262,7 @@
 
         if (msg.type === 'DUPLICATE_VOTE') {
             const house = resolveHouse(msg.phone, msg.houseId);
-            const audio = getAudio();
-            if (audio) audio.playSfx('duplicate');
+            playDuplicateSfxThrottled();
             spawnDuplicateBubble(
                 (house && house.shortName) || msg.houseName || 'הבית',
                 house ? house.icon : '🔒'
@@ -1303,8 +1379,7 @@
         if (state.phase !== 'answering' || state.allLockedPending) return;
 
         if (state.votes.has(house.id)) {
-            const audio = getAudio();
-            if (audio) audio.playSfx('duplicate');
+            playDuplicateSfxThrottled();
             spawnDuplicateBubble(house.shortName, house.icon);
             return;
         }
@@ -2396,29 +2471,22 @@
         state.votes.clear();
         state.buzzerWinner = null;
         state.phase = 'buzzer_waiting';
-        state.paused = false;
-        state.answerStartTime = Date.now();
         state.roundId = `buzz_${Date.now()}`;
-        state.callbacks = {
-            onPhaseChange: null,
-            onVotesChanged: null,
-            onReveal: null,
-            onAutoAdvance: null,
-            onBuzzerWin: onBuzzerWin || null
-        };
+        state.answerStartTime = Date.now();
+        state.callbacks.onBuzzerWin = typeof onBuzzerWin === 'function' ? onBuzzerWin : null;
 
         setStudioMood('urgent');
+        notifyPhaseChange();
 
         sendWs({
             type: 'START_ROUND',
             mode: 'buzzer',
             roundId: state.roundId,
             stageId: 3,
+            stageTitle: 'אבא המורה נותן ציון',
             stageTheme: 'candle-theme-3',
-            stageTitle: 'נר 3 • אבא המורה נותן ציון',
-            questionTitle: (challengeObj && challengeObj.title) || 'באזזר אבא המורה',
-            questionText: (challengeObj && challengeObj.prompt) || 'לחץ ראשון לתפוס!',
-            correctAnswer: null
+            questionTitle: (challengeObj && challengeObj.title) || 'אתגר באזזר חי!',
+            questionText: (challengeObj && (challengeObj.prompt || challengeObj.title)) || 'לחצו ראשון לתפוס!'
         });
 
         const audio = getAudio();
@@ -2428,26 +2496,22 @@
                 audio.playHost('host_buzzer_open', { interrupt: true });
             }
         }
-
-        notifyPhaseChange();
     }
 
-    function stopRound(nextPhase = 'idle') {
-        const wasActive = state.phase !== 'idle' && state.phase !== 'revealed';
+    function stopRound(nextPhase = null) {
         stopAllTimers();
         clearVoteBubbles();
         state.phase = 'idle';
         state.roundId = null;
-        if (wasActive) {
-            const audio = getAudio();
-            if (audio) audio.stopHostVoice(false);
-        }
-        sendWs({ type: 'STOP_ROUND', nextPhase });
+        sendWs({
+            type: 'STOP_ROUND',
+            nextPhase: nextPhase || undefined
+        });
         notifyPhaseChange();
     }
 
     // =========================================================================
-    // 10. חלונית ניהול הקליקרים, QR, חיבור חו"ל, מיפוי וסימולטור
+    // 10. חלונית מרכז הקליקרים, קישור ו-QR לחו"ל וניהול תגיות טלפון (2+ לזוג)
     // =========================================================================
     function buildOverseasShareUrl() {
         const base = getServerUrl().replace(/\/+$/, '');
@@ -2457,38 +2521,154 @@
     }
 
     function buildQrImageUrl(url) {
-        return `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&data=${encodeURIComponent(url)}`;
+        const target = url || buildOverseasShareUrl();
+        return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(target)}`;
     }
 
     function copyOverseasLink() {
-        const data = getData();
-        const pinInput = document.getElementById('overseasPinInput');
-        if (pinInput && data && pinInput.value.trim()) {
-            data.saveSettings({ familyPin: pinInput.value.trim() });
-            syncStateToServer();
-        }
+        const url = buildOverseasShareUrl();
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => {
+                    showToast('📋 הקישור לחו״ל (/play) הועתק ללוח!');
+                }).catch(() => {
+                    fallbackCopyUrl(url);
+                });
+                return;
+            }
+        } catch (err) {}
+        fallbackCopyUrl(url);
+    }
 
-        const freshUrl = buildOverseasShareUrl();
-        const urlInput = document.getElementById('overseasPlayUrlInput');
-        if (urlInput) urlInput.value = freshUrl;
-
+    function fallbackCopyUrl(text) {
         try {
             const ta = document.createElement('textarea');
-            ta.value = freshUrl;
+            ta.value = text;
             ta.style.position = 'fixed';
             ta.style.opacity = '0';
             document.body.appendChild(ta);
             ta.focus();
             ta.select();
-            const ok = document.execCommand('copy');
+            document.execCommand('copy');
             document.body.removeChild(ta);
-            if (ok) {
-                showToast('📋 הקישור לאחים בחו״ל (/play) הועתק בהצלחה!');
-                return;
-            }
-        } catch (err) {}
+            showToast('📋 הקישור לחו״ל (/play) הועתק ללוח!');
+        } catch (err) {
+            showToast('🔗 העתק ידנית את הקישור משדה הכתובת');
+        }
+    }
 
-        showToast('💡 סמנו והעתיקו את הקישור מהתיבה למעלה');
+    function renderPhoneMappingSection() {
+        const mapList = document.getElementById('phoneMappingList');
+        const data = getData();
+        if (!mapList || !data) return;
+
+        // שימור הקלדות שטרם נשמרו בתוך שדות ההוספה המהירה
+        const drafts = {};
+        mapList.querySelectorAll('input[data-quick-house-id]').forEach((inp) => {
+            if (inp.value) drafts[inp.getAttribute('data-quick-house-id')] = inp.value;
+        });
+
+        const houses = data.getHouses();
+        const connectedPhonesSet = new Set();
+        if (state.lobby && Array.isArray(state.lobby.housesStatus)) {
+            state.lobby.housesStatus.forEach((hs) => {
+                (hs.connectedPhones || []).forEach((p) => connectedPhonesSet.add(data.normalizePhone(p)));
+            });
+        }
+
+        let totalMappedPhones = 0;
+        let housesWithTwoPlus = 0;
+        houses.forEach((h) => {
+            const count = Array.isArray(h.phones) ? h.phones.length : 0;
+            totalMappedPhones += count;
+            if (count >= 2) housesWithTwoPlus += 1;
+        });
+
+        const pauseNoticeHtml = (state.modalAutoPaused || state.paused || state.globalFrozen) &&
+            (state.phase === 'reading' || state.phase === 'answering')
+            ? `
+                <div class="col-span-full rounded-xl bg-amber-950/75 border-2 border-amber-400/75 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-black text-amber-200">
+                    <span>⏸️ שים לב: שעון השאלה מושהה כרגע כל עוד חלונית הקליקרים פתוחה — סגור את החלונית (✕) כדי לקלוט הקשות!</span>
+                    <button type="button" onclick="ClickerHub.closeModal()"
+                            class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shrink-0 transition">
+                        סגור והמשך ▶️
+                    </button>
+                </div>
+            `
+            : '';
+
+        const summaryBarHtml = `
+            <div class="col-span-full rounded-xl bg-slate-950/90 border border-amber-400/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+                <span class="text-amber-200">📱 סה״כ ממופים כעת: <strong class="text-yellow-300">${totalMappedPhones}</strong> טלפונים</span>
+                <span class="${housesWithTwoPlus >= 8 ? 'text-emerald-300' : 'text-sky-300'}">
+                    👥 ${housesWithTwoPlus} / ${houses.length} בתים עם 2+ טלפונים (זוגות מוכנים)
+                </span>
+            </div>
+        `;
+
+        const cardsHtml = houses.map((h) => {
+            const phones = Array.isArray(h.phones) ? h.phones : [];
+            const badgeClass = phones.length >= 2
+                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                : phones.length === 1
+                    ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                    : 'bg-slate-800 border-slate-600 text-slate-400';
+
+            const chipsHtml = phones.length > 0
+                ? phones.map((p) => {
+                    const clean = data.normalizePhone(p);
+                    const isOnline = connectedPhonesSet.has(clean);
+                    return `
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-black ${
+                            isOnline
+                                ? 'bg-emerald-950/80 border-emerald-400/75 text-emerald-100'
+                                : 'bg-slate-950/90 border-slate-600 text-slate-200'
+                        }">
+                            <span title="${isOnline ? 'מחובר על הקו כעת' : 'לא על הקו כרגע'}">${isOnline ? '🟢' : '⚪'}</span>
+                            <span dir="ltr" class="font-display tracking-wide">${escapeHtml(clean)}</span>
+                            <button type="button"
+                                    onclick="ClickerHub.removePhoneFromHouseQuick(${h.id}, '${escapeHtml(clean)}')"
+                                    class="w-4 h-4 rounded-full bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center text-[10px] leading-none transition"
+                                    title="הסר מספר זה בלבד">
+                                ✕
+                            </button>
+                        </span>
+                    `;
+                }).join('')
+                : '<span class="text-[11px] font-bold text-slate-500">טרם שויכו טלפונים לבית זה</span>';
+
+            return `
+                <div class="rounded-xl bg-slate-900/90 border border-slate-700 p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-black text-amber-200 flex items-center gap-1.5 truncate">
+                            <span>${h.icon}</span>
+                            <span class="truncate">${escapeHtml(h.name)}</span>
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full border text-[10px] font-black shrink-0 ${badgeClass}">
+                            ${phones.length} טל׳
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 min-h-[28px]">
+                        ${chipsHtml}
+                    </div>
+
+                    <div class="flex items-center gap-1.5 pt-1 border-t border-slate-800">
+                        <input id="phoneQuickAdd_${h.id}" data-quick-house-id="${h.id}" type="text" dir="ltr"
+                               value="${escapeHtml(drafts[h.id] || '')}"
+                               onkeydown="if(event.key==='Enter'){event.preventDefault(); ClickerHub.addPhoneFromInput(${h.id});}"
+                               placeholder="הוסף מספר (Enter)..."
+                               class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/75 border border-slate-600 text-xs font-bold text-slate-100 focus:border-amber-400 focus:outline-none">
+                        <button type="button" onclick="ClickerHub.addPhoneFromInput(${h.id})"
+                                class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shrink-0 transition">
+                            ➕ הוסף
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        mapList.innerHTML = pauseNoticeHtml + summaryBarHtml + cardsHtml;
     }
 
     function renderModalContents() {
@@ -2521,25 +2701,7 @@
             if (prev) simSelect.value = prev;
         }
 
-        const mapList = document.getElementById('phoneMappingList');
-        if (mapList) {
-            mapList.innerHTML = houses.map((h) => {
-                const phonesStr = Array.isArray(h.phones) ? h.phones.join(', ') : '';
-                return `
-                    <div class="rounded-xl bg-slate-900/90 border border-slate-700 p-3 flex flex-col gap-1.5">
-                        <label for="phoneMapHouse_${h.id}" class="text-xs font-black text-amber-200 flex items-center gap-1.5">
-                            <span>${h.icon}</span>
-                            <span>${h.name}</span>
-                        </label>
-                        <input id="phoneMapHouse_${h.id}" data-house-id="${h.id}" type="text" dir="ltr"
-                               value="${phonesStr}"
-                               placeholder="למשל: 0501234567, 0529876543"
-                               class="w-full px-3 py-1.5 rounded-lg bg-black/75 border border-slate-600 text-xs font-bold text-slate-100 focus:border-amber-400 focus:outline-none">
-                    </div>
-                `;
-            }).join('');
-        }
-
+        renderPhoneMappingSection();
         updateOverseasUI();
         updateLobbyHeaderAndModalUI();
         updateConnectionUI(state.wsConnected ? 'connected' : 'offline');
@@ -2580,20 +2742,38 @@
         const data = getData();
         if (!data) return;
 
-        const map = {};
-        document.querySelectorAll('#phoneMappingList input[data-house-id]').forEach((inp) => {
-            map[inp.getAttribute('data-house-id')] = inp.value;
+        // איסוף מספרים שהוקלדו בתיבות ההוספה המהירה גם אם המשתמש לא לחץ על ➕ לפני "שמור"
+        document.querySelectorAll('#phoneMappingList input[data-quick-house-id]').forEach((inp) => {
+            const hId = Number(inp.getAttribute('data-quick-house-id'));
+            const rawVal = String(inp.value || '').trim();
+            if (!hId || !rawVal) return;
+            rawVal.split(/[,;\r\n]+/).forEach((part) => {
+                const clean = data.normalizePhone(part);
+                if (clean && clean.length >= 7) {
+                    data.addPhoneToHouse(hId, clean);
+                }
+            });
+            inp.value = '';
         });
 
-        data.savePhoneMappings(map);
+        // תמיכה לאחור אם קיימים שדות טקסט מלאים
+        const legacyInputs = document.querySelectorAll('#phoneMappingList input[data-house-id]');
+        if (legacyInputs.length > 0) {
+            const map = {};
+            legacyInputs.forEach((inp) => {
+                map[inp.getAttribute('data-house-id')] = inp.value;
+            });
+            data.savePhoneMappings(map);
+        }
 
         const pinInput = document.getElementById('overseasPinInput');
         if (pinInput && pinInput.value.trim()) {
             data.saveSettings({ familyPin: pinInput.value.trim() });
         }
 
-        syncStateToServer();
-        showToast('💾 מיפוי הטלפונים וקוד ה-PIN נשמרו וסונכרנו לשרת!');
+        const totalMapped = data.getHouses().reduce((sum, h) => sum + (Array.isArray(h.phones) ? h.phones.length : 0), 0);
+        syncStateToServer(null, { forceClearPhones: totalMapped === 0 });
+        showToast(`💾 מיפוי ${totalMapped} הטלפונים וקוד ה-PIN נשמרו וסונכרנו לשרת!`);
         closeModal();
     }
 
@@ -2651,6 +2831,8 @@
         syncStateToServer,
         requestLobbyRefresh,
         quickMapUnmappedPhone,
+        addPhoneFromInput,
+        removePhoneFromHouseQuick,
         clearVoteBubbles,
         spawnVoteBubble,
         spawnOverseasCheerBubble,

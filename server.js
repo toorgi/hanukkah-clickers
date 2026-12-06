@@ -1,16 +1,21 @@
 /**
  * ============================================================================
- * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאתר – "המרוץ לאור" (v3.0)
+ * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאתר – "המרוץ לאור" (v3.9)
  * קובץ: server.js (משפחת תורג'מן)
  *
  * כולל:
  * 1. הגשת אתר המשחק הראשי מתיקיית public/ ודף הקליקר+וידאו לחו"ל בנתיב /play
  * 2. נקודת קצה נקייה ושקטה לימות המשיח (/yemot) בעלות 0 יחידות, זיהוי maxK
  *    דינמי לערבים ארוכים, באזזר פתוח לכל ספרה (0-9) ומעקב חי מי על הקו ללובי
- * 3. מנגנון עצור/המשך תוכנית גלובלי (SHOW_PAUSED / PAUSE_ROUND) המקפיא הצבעות
+ * 3. תמיכה מלאה ב-20+ טלפונים במקביל (10 זוגות):
+ *    - הגנת SYNC_GAME_STATE מפני מחיקת מיפוי ע"י לשונית ריקה
+ *    - תמיכה ב-UNMAP_PHONE_QUICK להסרת טלפון בודד בזמן אמת
+ *    - Debounce של 150ms לעדכוני לובי צפופים
+ *    - יומן אבחון חי (8 אירועים אחרונים מימות המשיח) בעמוד /status
+ * 4. מנגנון עצור/המשך תוכנית גלובלי (SHOW_PAUSED / PAUSE_ROUND) המקפיא הצבעות
  *    ומקזז אוטומטית את זמן ההפסקה משעון השאלה ומשעון /play
- * 4. מנוע WebRTC Signaling מובנה לשיחת וידאו ושמע דו-כיוונית חיה בין הסלון לחו"ל
- * 5. סריקת קבצי מוזיקה ומנחה בענן (/api/audio-list), Heartbeat כל 20 שנ׳ וד״שים
+ * 5. מנוע WebRTC Signaling מובנה לשיחת וידאו ושמע דו-כיוונית חיה בין הסלון לחו"ל
+ * 6. סריקת קבצי מוזיקה ומנחה בענן (/api/audio-list), Heartbeat כל 20 שנ׳ וד״שים
  * ============================================================================
  */
 
@@ -66,7 +71,7 @@ const gameState = {
     phoneNumber: process.env.GAME_PHONE || '077-532-9536',
     phoneExt: process.env.GAME_EXT || '7',
     meetFallbackUrl: process.env.MEET_FALLBACK_URL || '',
-    houses: DEFAULT_HOUSES.map((h) => ({ ...h })),
+    houses: DEFAULT_HOUSES.map((h) => ({ ...h, phones: [] })),
     phoneToHouseId: new Map(), // normalizedPhone -> houseId
 
     // הקפאת תוכנית גלובלית (כפתור ⏸️ עצור תוכנית / מקש P)
@@ -118,6 +123,12 @@ const activeYemotCalls = new Map();
 // מעקב סטטוס לפי מספר טלפון (עבור מסך הלובי החי)
 // normalizedPhone -> { phone, status: 'connected' | 'disconnected', lastSeenAt, disconnectedAt, callIds: Set }
 const phonePresenceMap = new Map();
+
+// יומן אבחון חי ל-8 האירועים האחרונים שהגיעו מימות המשיח (מוצג בעמוד /status)
+const recentYemotEvents = [];
+
+// טיימר Debounce (150ms) לאיחוד שידורי לובי צפופים כש-20 טלפונים מחייגים במקביל
+let lobbyBroadcastTimer = null;
 
 // הגבלת קצב לד"שים מחו"ל (למניעת הצפה בטעות)
 const lastCheerByClient = new WeakMap();
@@ -272,8 +283,50 @@ function getConnectionCounts() {
     return { projectors, players, activePhones };
 }
 
+function recordYemotDiagEvent(entry) {
+    recentYemotEvents.unshift({
+        time: new Date().toLocaleTimeString('he-IL', { hour12: false }),
+        phone: entry.phone || 'unknown',
+        houseName: entry.houseName || 'לא ממופה',
+        action: entry.action || '',
+        result: entry.result || ''
+    });
+    if (recentYemotEvents.length > 8) {
+        recentYemotEvents.length = 8;
+    }
+}
+
+function mapSinglePhoneInState(rawPhone, houseId) {
+    const clean = normalizePhone(rawPhone);
+    const hId = Number(houseId);
+    if (clean === 'unknown' || clean.length < 7 || hId < 1 || hId > 10) return false;
+
+    gameState.phoneToHouseId.set(clean, hId);
+    gameState.houses.forEach((h) => {
+        if (!Array.isArray(h.phones)) h.phones = [];
+        h.phones = h.phones.filter((p) => normalizePhone(p) !== clean);
+        if (Number(h.id) === hId) {
+            h.phones.push(clean);
+        }
+    });
+    return true;
+}
+
+function unmapSinglePhoneInState(rawPhone) {
+    const clean = normalizePhone(rawPhone);
+    if (clean === 'unknown') return false;
+
+    const existed = gameState.phoneToHouseId.delete(clean);
+    gameState.houses.forEach((h) => {
+        if (Array.isArray(h.phones)) {
+            h.phones = h.phones.filter((p) => normalizePhone(p) !== clean);
+        }
+    });
+    return existed;
+}
+
 /**
- * בונה תמונת מצב מלאה למסך הלובי החי ("מי כבר מחובר?")
+ * בונה תמונת מצב מלאה למסך הלובי החי ("מי כבר מחובר?") כולל מיפוי זוגות (2+ טלפונים)
  */
 function buildLobbySnapshot() {
     const onlinePlayers = getOnlinePlayersSummary();
@@ -282,9 +335,17 @@ function buildLobbySnapshot() {
     const housePhonesMap = new Map();
     gameState.houses.forEach((h) => {
         housePhonesMap.set(h.id, {
+            mappedPhones: [],
             connectedPhones: [],
             disconnectedPhones: []
         });
+    });
+
+    // איסוף כל הטלפונים הממופים לכל בית
+    gameState.phoneToHouseId.forEach((houseId, phone) => {
+        if (housePhonesMap.has(houseId)) {
+            housePhonesMap.get(houseId).mappedPhones.push(phone);
+        }
     });
 
     phonePresenceMap.forEach((entry) => {
@@ -312,7 +373,11 @@ function buildLobbySnapshot() {
 
     let connectedHousesCount = 0;
     const housesStatus = gameState.houses.map((h) => {
-        const phoneBucket = housePhonesMap.get(h.id) || { connectedPhones: [], disconnectedPhones: [] };
+        const phoneBucket = housePhonesMap.get(h.id) || {
+            mappedPhones: [],
+            connectedPhones: [],
+            disconnectedPhones: []
+        };
         const webPlayers = onlinePlayers.filter((p) => Number(p.houseId) === Number(h.id));
         const phoneConnected = phoneBucket.connectedPhones.length > 0;
         const phoneDisconnected = !phoneConnected && phoneBucket.disconnectedPhones.length > 0;
@@ -336,7 +401,9 @@ function buildLobbySnapshot() {
             status,
             phoneConnected,
             phoneDisconnected,
+            mappedPhones: phoneBucket.mappedPhones,
             connectedPhones: phoneBucket.connectedPhones,
+            disconnectedPhones: phoneBucket.disconnectedPhones,
             webConnected,
             videoActive,
             webPlayers
@@ -350,16 +417,24 @@ function buildLobbySnapshot() {
         pin: gameState.pin,
         connectedCount: connectedHousesCount,
         totalHouses: gameState.houses.length,
+        totalMappedPhones: gameState.phoneToHouseId.size,
         housesStatus,
         unmappedCallers: unmappedCallers.slice(0, 15)
     };
 }
 
+/**
+ * שידור עדכון לובי עם Debounce (150ms) למניעת עומס כש-20 טלפונים מחייגים במקביל
+ */
 function broadcastLobbyUpdate() {
-    broadcastToRole('projector', {
-        type: 'LOBBY_UPDATED',
-        lobby: buildLobbySnapshot()
-    });
+    if (lobbyBroadcastTimer) return;
+    lobbyBroadcastTimer = setTimeout(() => {
+        lobbyBroadcastTimer = null;
+        broadcastToRole('projector', {
+            type: 'LOBBY_UPDATED',
+            lobby: buildLobbySnapshot()
+        });
+    }, 150);
 }
 
 function buildPlayerSyncPayload(targetHouseId) {
@@ -635,16 +710,29 @@ app.get('/status', (req, res) => {
     const hostCount = listMp3Files(AUDIO_HOST_DIR, '/audio/host').length;
     const housesCount = listMp3Files(AUDIO_HOUSES_DIR, '/audio/houses').length;
     const lobby = buildLobbySnapshot();
+    const mappedCount = gameState.phoneToHouseId.size;
+
+    const diagRows = recentYemotEvents.length > 0
+        ? recentYemotEvents.map((ev) => `
+            <tr style="border-bottom: 1px solid #1e293b;">
+                <td style="padding: 6px 8px;">${ev.time}</td>
+                <td style="padding: 6px 8px; direction: ltr;">${ev.phone}</td>
+                <td style="padding: 6px 8px;">${ev.houseName}</td>
+                <td style="padding: 6px 8px;">${ev.action}</td>
+                <td style="padding: 6px 8px; color: #34d399; font-weight: bold;">${ev.result}</td>
+            </tr>
+        `).join('')
+        : '<tr><td colspan="5" style="padding: 10px; color: #94a3b8;">טרם נקלטו אירועים מימות המשיח מאז הפעלת השרת</td></tr>';
 
     res.send(`
         <html dir="rtl" lang="he">
-        <head><meta charset="utf-8"><title>סטטוס שרת v3.5 - המרוץ לאור</title></head>
+        <head><meta charset="utf-8"><title>סטטוס שרת v3.9 - המרוץ לאור</title></head>
         <body style="font-family: sans-serif; text-align: center; padding: 36px; background: #030611; color: #fef08a; line-height: 1.8;">
-            <h1>🕎 שרת "המרוץ לאור" (מהדורת אולפן v3.5) פעיל בענן!</h1>
-            <div style="max-width: 620px; margin: 20px auto; padding: 22px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
+            <h1>🕎 שרת "המרוץ לאור" (מהדורת אולפן v3.9) פעיל בענן!</h1>
+            <div style="max-width: 720px; margin: 20px auto; padding: 22px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
                 <p style="font-size: 17px; margin: 6px 0;">
                     ☎️ מספר המשחק (ימות המשיח): <strong>${gameState.phoneNumber} (שלוחה ${gameState.phoneExt})</strong><br>
-                    🏠 בתים מחוברים בלובי כעת: <strong>${lobby.connectedCount} / ${lobby.totalHouses}</strong> (טלפונים על הקו: ${counts.activePhones})<br>
+                    🏠 בתים מחוברים בלובי כעת: <strong>${lobby.connectedCount} / ${lobby.totalHouses}</strong> (טלפונים על הקו: ${counts.activePhones} | ממופים: ${mappedCount})<br>
                     🖥️ מסכי מקרן מחוברים: <strong>${counts.projectors}</strong><br>
                     ✈️ אחים מחו״ל מחוברים ב-/play: <strong>${counts.players}</strong>
                     ${onlinePlayers.length ? `(${onlinePlayers.map((p) => p.houseName).join(', ')})` : ''}<br>
@@ -653,6 +741,23 @@ app.get('/status', (req, res) => {
                     🔑 קוד כניסה לחו״ל (PIN): <strong>${gameState.pin}</strong>
                 </p>
             </div>
+
+            <div style="max-width: 720px; margin: 18px auto; padding: 18px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
+                <h3 style="margin: 0 0 10px 0; color: #38bdf8;">📡 יומן אבחון חי – 8 אירועים אחרונים מימות המשיח</h3>
+                <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #334155; color: #fde047;">
+                            <th style="padding: 6px 8px; text-align: right;">שעה</th>
+                            <th style="padding: 6px 8px; text-align: right;">טלפון</th>
+                            <th style="padding: 6px 8px; text-align: right;">בית</th>
+                            <th style="padding: 6px 8px; text-align: right;">פעולה</th>
+                            <th style="padding: 6px 8px; text-align: right;">תוצאה</th>
+                        </tr>
+                    </thead>
+                    <tbody>${diagRows}</tbody>
+                </table>
+            </div>
+
             <p style="color: #cbd5e1; font-size: 15px;">
                 <a href="/" style="color:#fde047; font-weight:bold;">📺 למסך המקרן הראשי</a> &nbsp;•&nbsp;
                 <a href="/play" style="color:#34d399; font-weight:bold;">✈️ למסך הקליקר והווידאו לחו״ל (/play)</a> &nbsp;•&nbsp;
@@ -677,10 +782,18 @@ app.all('/yemot', (req, res) => {
         if (String(params.hangup || '').toLowerCase() === 'yes') {
             const existing = activeYemotCalls.get(callId);
             const targetPhone = (existing && existing.phone) || phone;
+            const hIdHangup = resolveHouseIdFromPhone(targetPhone);
+            const houseHangup = hIdHangup ? getHouseById(hIdHangup) : null;
             activeYemotCalls.delete(callId);
             if (markPhoneCallEnded(targetPhone, callId)) {
                 broadcastLobbyUpdate();
             }
+            recordYemotDiagEvent({
+                phone: targetPhone,
+                houseName: houseHangup ? houseHangup.shortName : 'לא ממופה',
+                action: 'ניתוק שיחה',
+                result: 'התנתק מהקו'
+            });
             res.type('text/plain; charset=utf-8');
             return res.send('ok');
         }
@@ -697,6 +810,7 @@ app.all('/yemot', (req, res) => {
         }
 
         let callInfo = activeYemotCalls.get(callId);
+        const isFirstHit = !callInfo;
         if (!callInfo) {
             callInfo = {
                 phone,
@@ -709,6 +823,10 @@ app.all('/yemot', (req, res) => {
             callInfo.lastSeenAt = now;
             if (phone !== 'unknown') callInfo.phone = phone;
         }
+
+        const resolvedHouseId = resolveHouseIdFromPhone(callInfo.phone);
+        const resolvedHouse = resolvedHouseId ? getHouseById(resolvedHouseId) : null;
+        const houseName = resolvedHouse ? resolvedHouse.shortName : 'לא ממופה';
 
         // עדכון נוכחות הטלפון במסך הלובי החי (נדלק ירוק ברגע החיוג לשלוחה 7!)
         const presenceChanged = markPhoneConnected(callInfo.phone, callId);
@@ -724,16 +842,41 @@ app.all('/yemot', (req, res) => {
 
             // "none" מגיע רק מרענון שקט אחרי 45 שניות של המתנה (שומר על הקו ער!)
             if (rawVal && rawVal.toLowerCase() !== 'none') {
-                registerIncomingVote({
+                const voteResult = registerIncomingVote({
                     phone: callInfo.phone,
                     houseId: null,
                     answer: rawVal,
                     source: 'yemot'
                 });
+                const resultLabel = voteResult.accepted
+                    ? 'נקלט ✅'
+                    : voteResult.reason === 'duplicate'
+                        ? 'כפול (הבית ננעל) 🔒'
+                        : voteResult.reason === 'round_closed'
+                            ? 'סיבוב סגור ⏳'
+                            : voteResult.reason === 'paused'
+                                ? 'מושהה ⏸️'
+                                : 'ספרה לא תקינה';
+
+                recordYemotDiagEvent({
+                    phone: callInfo.phone,
+                    houseName,
+                    action: `הקשה ${rawVal} (k${maxPresentK})`,
+                    result: resultLabel
+                });
             }
 
             res.type('text/plain; charset=utf-8');
             return res.send(`read=m-1006=k${nextK},no,1,1,45,No,,,,,1,Ok,none`);
+        }
+
+        if (isFirstHit) {
+            recordYemotDiagEvent({
+                phone: callInfo.phone,
+                houseName,
+                action: 'התחבר לשלוחה',
+                result: resolvedHouse ? 'מזוהה על הקו ✅' : 'ממתין לשיוך לבית ⚠️'
+            });
         }
 
         // כניסה ראשונית לשלוחה 7 – המתנה שקטה ל-k1 (או לשלב הבא)
@@ -822,18 +965,23 @@ wss.on('connection', (ws) => {
                 return;
             }
 
-            // שיוך מהיר של מספר טלפון חדש מהלובי לבית
+            // שיוך והסרה מהירה של מספר טלפון בודד (זוגות 2+ טלפונים)
             if (data.type === 'MAP_PHONE_QUICK') {
-                const clean = normalizePhone(data.phone);
-                const hId = Number(data.houseId);
-                if (clean !== 'unknown' && hId >= 1 && hId <= 10) {
-                    gameState.phoneToHouseId.set(clean, hId);
+                if (mapSinglePhoneInState(data.phone, data.houseId)) {
+                    broadcastLobbyUpdate();
+                }
+                return;
+            }
+
+            if (data.type === 'UNMAP_PHONE_QUICK') {
+                if (unmapSinglePhoneInState(data.phone)) {
                     broadcastLobbyUpdate();
                 }
                 return;
             }
 
             // סנכרון בתים, ניקוד, מיפוי טלפונים, מספר טלפון וקוד PIN מהמקרן
+            // כולל הגנה מפני מחיקת 20 טלפונים כאשר מתחברת לשונית דפדפן ריקה!
             if (data.type === 'SYNC_GAME_STATE') {
                 ws.role = 'projector';
                 if (typeof data.pin === 'string' && data.pin.trim().length >= 2) {
@@ -850,25 +998,55 @@ wss.on('connection', (ws) => {
                 }
 
                 if (Array.isArray(data.houses) && data.houses.length > 0) {
-                    gameState.houses = data.houses.map((h) => ({
-                        id: Number(h.id),
-                        name: h.name || '',
-                        shortName: h.shortName || h.name || '',
-                        icon: h.icon || '🏠',
-                        color: h.color || '#fbbf24',
-                        score: Number(h.score || 0)
-                    }));
-
-                    gameState.phoneToHouseId.clear();
+                    let incomingPhonesCount = 0;
                     data.houses.forEach((h) => {
                         if (Array.isArray(h.phones)) {
                             h.phones.forEach((p) => {
                                 const clean = normalizePhone(p);
-                                if (clean !== 'unknown') {
-                                    gameState.phoneToHouseId.set(clean, Number(h.id));
+                                if (clean !== 'unknown' && clean.length >= 7) {
+                                    incomingPhonesCount += 1;
                                 }
                             });
                         }
+                    });
+
+                    const shouldReplacePhones = incomingPhonesCount > 0 || data.forceClearPhones === true;
+
+                    // שמירת טלפונים קיימים לפי בית במקרה שלשונית ריקה התחברה
+                    const existingPhonesByHouse = new Map();
+                    gameState.houses.forEach((h) => {
+                        existingPhonesByHouse.set(Number(h.id), Array.isArray(h.phones) ? h.phones.slice() : []);
+                    });
+
+                    if (shouldReplacePhones) {
+                        gameState.phoneToHouseId.clear();
+                    }
+
+                    gameState.houses = data.houses.map((h) => {
+                        const id = Number(h.id);
+                        let phones = [];
+                        if (shouldReplacePhones) {
+                            const seen = new Set();
+                            (Array.isArray(h.phones) ? h.phones : []).forEach((p) => {
+                                const clean = normalizePhone(p);
+                                if (clean !== 'unknown' && clean.length >= 7 && !seen.has(clean)) {
+                                    seen.add(clean);
+                                    phones.push(clean);
+                                    gameState.phoneToHouseId.set(clean, id);
+                                }
+                            });
+                        } else {
+                            phones = existingPhonesByHouse.get(id) || [];
+                        }
+                        return {
+                            id,
+                            name: h.name || '',
+                            shortName: h.shortName || h.name || '',
+                            icon: h.icon || '🏠',
+                            color: h.color || '#fbbf24',
+                            score: Number(h.score || 0),
+                            phones
+                        };
                     });
                 }
 
@@ -996,19 +1174,29 @@ wss.on('connection', (ws) => {
                 return;
             }
 
-            // שידור תוצאות חשיפה מפורטות לאחים בחו"ל
+            // שידור תוצאות חשיפה מפורטות לאחים בחו"ל (תוך שמירת מערך הטלפונים לכל בית)
             if (data.type === 'REVEAL_RESULT') {
                 currentRound.active = false;
                 currentRound.paused = false;
                 if (Array.isArray(data.houses)) {
-                    gameState.houses = data.houses.map((h) => ({
-                        id: Number(h.id),
-                        name: h.name || '',
-                        shortName: h.shortName || h.name || '',
-                        icon: h.icon || '🏠',
-                        color: h.color || '#fbbf24',
-                        score: Number(h.score || 0)
-                    }));
+                    const existingPhonesByHouse = new Map();
+                    gameState.houses.forEach((h) => {
+                        existingPhonesByHouse.set(Number(h.id), Array.isArray(h.phones) ? h.phones.slice() : []);
+                    });
+                    gameState.houses = data.houses.map((h) => {
+                        const id = Number(h.id);
+                        return {
+                            id,
+                            name: h.name || '',
+                            shortName: h.shortName || h.name || '',
+                            icon: h.icon || '🏠',
+                            color: h.color || '#fbbf24',
+                            score: Number(h.score || 0),
+                            phones: Array.isArray(h.phones) && h.phones.length > 0
+                                ? h.phones.map(normalizePhone).filter((p) => p !== 'unknown')
+                                : (existingPhonesByHouse.get(id) || [])
+                        };
+                    });
                 }
                 gameState.screen.phase = 'revealed';
                 gameState.screen.reveal = data.reveal || null;
@@ -1361,9 +1549,13 @@ const yemotPresenceCleanupInterval = setInterval(() => {
 wss.on('close', () => {
     clearInterval(heartbeatInterval);
     clearInterval(yemotPresenceCleanupInterval);
+    if (lobbyBroadcastTimer) {
+        clearTimeout(lobbyBroadcastTimer);
+        lobbyBroadcastTimer = null;
+    }
 });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-    console.log(`Hanukkah Studio Server v3.5 listening on port ${PORT}`);
+    console.log(`Hanukkah Studio Server v3.9 listening on port ${PORT}`);
 });
