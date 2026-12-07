@@ -302,6 +302,9 @@
                 <span class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 font-black text-xs">
                     קליקר + וידאו ושמע דו-כיווני חי • משפחת תורג׳מן
                 </span>
+                <div class="flex justify-center">
+                    <span id="joinRoomBadge" class="hidden inline-block px-3 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-display font-black text-xs"></span>
+                </div>
                 <h1 class="font-display font-black text-3xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
                     המרוץ לאור – שידור חי!
                 </h1>
@@ -360,6 +363,7 @@
                     <div class="flex items-center gap-1.5 text-[11px] font-bold">
                         <span id="liveConnDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
                         <span id="liveConnLabel" class="text-emerald-300">מחובר בשידור חי</span>
+                        <span id="hdrRoomBadge" class="hidden px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px] font-black"></span>
                     </div>
                 </div>
             </div>
@@ -532,6 +536,7 @@
             const state = {
                 ws: null,
                 clientId: null,
+                roomCode: '',
                 connected: false,
                 joined: false,
                 selectedHouseId: 6, // ברירת מחדל נוחה: יוסף חיים (חו"ל)
@@ -641,8 +646,45 @@
                 } catch (e) {}
             }
 
+            function detectRoomCodeFromUrl() {
+                try {
+                    const pathMatch = /^\/play\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
+                    if (pathMatch && pathMatch[1]) {
+                        return pathMatch[1].trim();
+                    }
+                    const params = new URLSearchParams(window.location.search);
+                    const qRoom = (params.get('room') || params.get('roomCode') || '').replace(/[^0-9A-Za-z_-]/g, '').trim();
+                    return qRoom.slice(0, 12);
+                } catch (e) {
+                    return '';
+                }
+            }
+
+            function updateRoomBadges() {
+                const code = String(state.roomCode || '').trim();
+                const joinBadge = document.getElementById('joinRoomBadge');
+                const hdrBadge = document.getElementById('hdrRoomBadge');
+                if (joinBadge) {
+                    if (code) {
+                        joinBadge.textContent = `🏷️ חדר משחק #${code}`;
+                        joinBadge.classList.remove('hidden');
+                    } else {
+                        joinBadge.classList.add('hidden');
+                    }
+                }
+                if (hdrBadge) {
+                    if (code) {
+                        hdrBadge.textContent = `#${code}`;
+                        hdrBadge.classList.remove('hidden');
+                    } else {
+                        hdrBadge.classList.add('hidden');
+                    }
+                }
+            }
+
             function loadProfile() {
                 try {
+                    state.roomCode = detectRoomCodeFromUrl();
                     const params = new URLSearchParams(window.location.search);
                     const urlPin = params.get('pin');
                     const urlHouse = Number(params.get('house'));
@@ -662,17 +704,20 @@
                 const pinInp = document.getElementById('pinInput');
                 if (nameInp && state.playerName) nameInp.value = state.playerName;
                 if (pinInp && state.pin) pinInp.value = state.pin;
+                updateRoomBadges();
             }
 
             // ================================================================
-            // 1. חיבור WebSocket אוטומטי + Heartbeat וסנכרון שעון
+            // 1. חיבור WebSocket אוטומטי + Heartbeat וסנכרון שעון (תמיכה ב-Multi-Room)
             // ================================================================
             function getWsUrl() {
                 const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-                if (window.location.host) {
-                    return `${proto}//${window.location.host}`;
-                }
-                return 'wss://hanukkah-clickers.onrender.com';
+                const base = window.location.host
+                    ? `${proto}//${window.location.host}`
+                    : 'wss://hanukkah-clickers.onrender.com';
+                return state.roomCode
+                    ? `${base}/?room=${encodeURIComponent(state.roomCode)}`
+                    : base;
             }
 
             function setConnStatus(status) {
@@ -738,6 +783,7 @@
                         if (state.joined) {
                             sendWs({
                                 type: 'JOIN_PLAYER',
+                                roomCode: state.roomCode || undefined,
                                 houseId: state.selectedHouseId,
                                 playerName: state.playerName,
                                 pin: state.pin
@@ -1122,6 +1168,10 @@
 
                 if (msg.type === 'SYNC_STATE') {
                     if (msg.clientId) state.clientId = msg.clientId;
+                    if (msg.roomCode) {
+                        state.roomCode = String(msg.roomCode);
+                        updateRoomBadges();
+                    }
                     if (msg.serverTime) updateClockOffset(msg.serverTime);
                     if (msg.phoneNumber) state.phoneNumber = msg.phoneNumber;
                     if (msg.phoneExt) state.phoneExt = msg.phoneExt;
@@ -1151,6 +1201,10 @@
                 if (msg.type === 'JOIN_OK') {
                     state.joined = true;
                     if (msg.clientId) state.clientId = msg.clientId;
+                    if (msg.roomCode) {
+                        state.roomCode = String(msg.roomCode);
+                        updateRoomBadges();
+                    }
                     saveProfile();
                     document.getElementById('joinErrorMsg')?.classList.add('hidden');
                     document.getElementById('joinView')?.classList.add('hidden');
@@ -1326,6 +1380,7 @@
 
                 sendWs({
                     type: 'JOIN_PLAYER',
+                    roomCode: state.roomCode || undefined,
                     houseId: state.selectedHouseId,
                     playerName: state.playerName,
                     pin: state.pin

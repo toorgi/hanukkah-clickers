@@ -31,13 +31,31 @@
     const SPLASH_PARTICLE_COUNT = 14;
     const SPLASH_ZONE_COUNT = 16;
 
+    // סוגי הודעות קריטיות שנשמרות ב-Outbox Queue בעת קפיצת Wi-Fi ונשלחות מיד עם החזרה
+    const QUEUEABLE_WS_TYPES = new Set([
+        'SYNC_GAME_STATE',
+        'START_READING',
+        'START_ROUND',
+        'STOP_ROUND',
+        'REVEAL_RESULT',
+        'SHOW_PAUSED',
+        'PAUSE_ROUND',
+        'MAP_PHONE_QUICK',
+        'UNMAP_PHONE_QUICK'
+    ]);
+    const DEDUPE_OUTBOX_TYPES = new Set(['SYNC_GAME_STATE', 'SHOW_PAUSED', 'PAUSE_ROUND']);
+    const MAX_OUTBOX_SIZE = 25;
+
     // =========================================================================
-    // 1. מצב פנימי של הקליקרים, הלובי, הבועות והווידאו
+    // 1. מצב פנימי של הקליקרים, הלובי, הבועות, הווידאו וה-Outbox (v4.0)
     // =========================================================================
     const state = {
         ws: null,
         wsConnected: false,
+        roomCode: '',
         reconnectTimer: null,
+        reconnectAttempts: 0,
+        outboxQueue: [],
         heartbeatTimer: null,
         isInitialized: false,
 
@@ -165,13 +183,31 @@
         return 'https://hanukkah-clickers.onrender.com';
     }
 
+    function detectRoomCodeFromUrl() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const raw = (params.get('room') || params.get('roomCode') || '').replace(/[^0-9A-Za-z_-]/g, '').trim();
+            return raw.slice(0, 12);
+        } catch (err) {
+            return '';
+        }
+    }
+
+    function getRoomCode() {
+        return state.roomCode || '2026';
+    }
+
     function buildWsUrl(httpUrl) {
         let clean = String(httpUrl || '').trim().replace(/\/+$/, '');
         if (!clean) clean = 'https://hanukkah-clickers.onrender.com';
-        if (clean.startsWith('https://')) return clean.replace('https://', 'wss://');
-        if (clean.startsWith('http://')) return clean.replace('http://', 'ws://');
-        if (clean.startsWith('ws://') || clean.startsWith('wss://')) return clean;
-        return 'wss://' + clean;
+        let wsBase = clean;
+        if (clean.startsWith('https://')) wsBase = clean.replace('https://', 'wss://');
+        else if (clean.startsWith('http://')) wsBase = clean.replace('http://', 'ws://');
+        else if (!clean.startsWith('ws://') && !clean.startsWith('wss://')) wsBase = 'wss://' + clean;
+
+        return state.roomCode
+            ? `${wsBase}/?room=${encodeURIComponent(state.roomCode)}`
+            : wsBase;
     }
 
     function makeSimPhoneForHouse(houseId) {
@@ -1010,20 +1046,65 @@
         } else {
             if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
             if (modalStatus) {
-                modalStatus.textContent = 'לא מחובר (מנסה להתחבר מחדש) ⚠️';
+                const pendingCount = state.outboxQueue.length;
+                modalStatus.textContent = pendingCount > 0
+                    ? `לא מחובר (ממתינות ${pendingCount} פעולות בתור) ⚠️`
+                    : 'לא מחובר (מנסה להתחבר מחדש) ⚠️';
                 modalStatus.className = 'px-3 py-1 rounded-full bg-rose-950/80 border border-rose-500/60 text-xs font-black text-rose-200';
             }
         }
     }
 
-    function sendWs(payload) {
+    function enqueueOutbox(payload) {
+        if (!payload || !payload.type || !QUEUEABLE_WS_TYPES.has(payload.type)) return;
+        if (DEDUPE_OUTBOX_TYPES.has(payload.type)) {
+            state.outboxQueue = state.outboxQueue.filter((item) => item.type !== payload.type);
+        }
+        state.outboxQueue.push({
+            ...payload,
+            _queuedAt: Date.now()
+        });
+        if (state.outboxQueue.length > MAX_OUTBOX_SIZE) {
+            state.outboxQueue.shift();
+        }
+        if (!state.wsConnected) {
+            updateConnectionUI('offline');
+        }
+    }
+
+    function flushOutboxQueue() {
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN || state.outboxQueue.length === 0) {
+            return;
+        }
+        const pending = state.outboxQueue.splice(0, state.outboxQueue.length);
+        let sentCount = 0;
+        pending.forEach((item) => {
+            const cleanItem = { ...item };
+            delete cleanItem._queuedAt;
+            try {
+                state.ws.send(JSON.stringify(cleanItem));
+                sentCount += 1;
+            } catch (err) {
+                enqueueOutbox(cleanItem);
+            }
+        });
+        if (sentCount > 0) {
+            showToast(`✅ החיבור חזר — ${sentCount} עדכונים סונכרנו אוטומטית!`);
+        }
+    }
+
+    function sendWs(payload, options = {}) {
         if (state.ws && state.ws.readyState === WebSocket.OPEN) {
             try {
                 state.ws.send(JSON.stringify(payload));
                 return true;
             } catch (err) {
+                if (options.skipQueue !== true) enqueueOutbox(payload);
                 return false;
             }
+        }
+        if (options.skipQueue !== true) {
+            enqueueOutbox(payload);
         }
         return false;
     }
@@ -1034,6 +1115,7 @@
         const settings = data.getSettings();
         const payload = {
             type: 'SYNC_GAME_STATE',
+            roomCode: state.roomCode || undefined,
             pin: settings.familyPin || '2026',
             phoneNumber: settings.phoneNumber || '077-532-9536',
             phoneExt: settings.phoneExt || '7',
@@ -1047,6 +1129,13 @@
             payload.forceClearPhones = true;
         }
         sendWs(payload);
+    }
+
+    function createNewRoom(hostTitle = '') {
+        sendWs({
+            type: 'CREATE_ROOM',
+            hostTitle: String(hostTitle || '').trim() || undefined
+        }, { skipQueue: true });
     }
 
     function requestLobbyRefresh() {
@@ -1137,10 +1226,12 @@
 
     function scheduleReconnect() {
         if (state.reconnectTimer) return;
+        state.reconnectAttempts = Math.min(state.reconnectAttempts + 1, 6);
+        const delayMs = Math.min(6000, 1500 + (state.reconnectAttempts - 1) * 900);
         state.reconnectTimer = setTimeout(() => {
             state.reconnectTimer = null;
             connect();
-        }, 4000);
+        }, delayMs);
     }
 
     function connect() {
@@ -1169,15 +1260,20 @@
 
             ws.onopen = () => {
                 state.wsConnected = true;
+                state.reconnectAttempts = 0;
                 updateConnectionUI('connected');
-                sendWs({ type: 'REGISTER_PROJECTOR' });
+                sendWs({
+                    type: 'REGISTER_PROJECTOR',
+                    roomCode: state.roomCode || undefined
+                }, { skipQueue: true });
+                flushOutboxQueue();
                 syncStateToServer();
                 if (state.video.broadcasting) {
                     sendWs({
                         type: 'RTC_JOIN',
                         videoActive: state.video.camEnabled,
                         micActive: state.video.micEnabled
-                    });
+                    }, { skipQueue: true });
                 }
                 startHeartbeat();
             };
@@ -1210,7 +1306,27 @@
     function handleServerMessage(msg) {
         if (!msg || !msg.type) return;
 
+        if (msg.type === 'ROOM_CREATED' && msg.roomCode) {
+            state.roomCode = String(msg.roomCode);
+            if (msg.sync) {
+                if (Array.isArray(msg.sync.onlinePlayers)) {
+                    state.onlinePlayers = msg.sync.onlinePlayers;
+                    updateOverseasUI();
+                }
+                if (msg.sync.lobby) {
+                    state.lobby = msg.sync.lobby;
+                    updateLobbyHeaderAndModalUI();
+                }
+            }
+            showToast(`🏢 נפתח חדר משחק מבודד חדש #${state.roomCode}!`);
+            renderModalContents();
+            return;
+        }
+
         if (msg.type === 'SYNC_STATE') {
+            if (msg.roomCode) {
+                state.roomCode = String(msg.roomCode);
+            }
             if (Array.isArray(msg.onlinePlayers)) {
                 state.onlinePlayers = msg.onlinePlayers;
                 updateOverseasUI();
@@ -2517,6 +2633,9 @@
         const base = getServerUrl().replace(/\/+$/, '');
         const data = getData();
         const pin = (data && data.getSettings().familyPin) || '2026';
+        if (state.roomCode) {
+            return `${base}/play/${encodeURIComponent(state.roomCode)}?pin=${encodeURIComponent(pin)}`;
+        }
         return `${base}/play?pin=${encodeURIComponent(pin)}`;
     }
 
@@ -2808,7 +2927,14 @@
     function init() {
         if (state.isInitialized) return;
         state.isInitialized = true;
+        state.roomCode = detectRoomCodeFromUrl();
         updateVideoControlsUI();
+        window.addEventListener('online', () => {
+            if (!state.wsConnected) {
+                state.reconnectAttempts = 0;
+                connect();
+            }
+        });
         connect();
     }
 
@@ -2816,6 +2942,9 @@
         init,
         connect,
         isConnected: () => state.wsConnected,
+        getRoomCode,
+        createNewRoom,
+        getOutboxLength: () => state.outboxQueue.length,
         getPhase: () => state.phase,
         isPaused: isTimerPaused,
         getVotes: getVotesArray,

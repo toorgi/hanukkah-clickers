@@ -1,27 +1,27 @@
 /**
  * ============================================================================
- * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאתר – "המרוץ לאור" (v3.9)
- * קובץ: server.js (משפחת תורג'מן)
+ * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאתר – "המרוץ לאור" (v4.0 Multi-Room)
+ * קובץ: server.js (תשתית SaaS רבת-חדרים עם תאימות מלאה 100% למשחק הקיים)
  *
  * כולל:
- * 1. הגשת אתר המשחק הראשי מתיקיית public/ ודף הקליקר+וידאו לחו"ל בנתיב /play
- * 2. נקודת קצה נקייה ושקטה לימות המשיח (/yemot) בעלות 0 יחידות, זיהוי maxK
- *    דינמי לערבים ארוכים, באזזר פתוח לכל ספרה (0-9) ומעקב חי מי על הקו ללובי
- * 3. תמיכה מלאה ב-20+ טלפונים במקביל (10 זוגות):
- *    - הגנת SYNC_GAME_STATE מפני מחיקת מיפוי ע"י לשונית ריקה
- *    - תמיכה ב-UNMAP_PHONE_QUICK להסרת טלפון בודד בזמן אמת
- *    - Debounce של 150ms לעדכוני לובי צפופים
- *    - יומן אבחון חי (8 אירועים אחרונים מימות המשיח) בעמוד /status
- * 4. מנגנון עצור/המשך תוכנית גלובלי (SHOW_PAUSED / PAUSE_ROUND) המקפיא הצבעות
- *    ומקזז אוטומטית את זמן ההפסקה משעון השאלה ומשעון /play
- * 5. מנוע WebRTC Signaling מובנה לשיחת וידאו ושמע דו-כיוונית חיה בין הסלון לחו"ל
- * 6. סריקת קבצי מוזיקה ומנחה בענן (/api/audio-list), Heartbeat כל 20 שנ׳ וד״שים
+ * 1. מנוע חדרים מבודדים הרמטית (activeRooms: Map<roomCode, RoomSession>):
+ *    מאות משפחות/אירועים יכולים לשחק במקביל ללא שום התנגשות בניקוד, בשמע או ב-WebRTC
+ * 2. תאימות מלאה לאחור: חיבור רגיל ללא roomCode מנותב אוטומטית לחדר ברירת המחדל (2026)
+ * 3. נקודת קצה חכמה לימות המשיח (/yemot) ב-0 יחידות התומכת ב-3 מצבים:
+ *    - קו ייעודי לחדר (?room=4821)
+ *    - קו מסחרי משותף ללא פרסומות (?multi=1 או YEMOT_MULTI_ROOM=1) עם קליטת קוד משחק
+ *      בן 4 ספרות וזיכרון אוטומטי של הטלפון ל-12 שעות במקרה של ניתוק וחיוג מחדש!
+ *    - מצב ברירת מחדל התואם 100% לשלוחה 7 הקיימת
+ * 4. נתיבי /play/:roomCode, API ליצירת חדרים (POST /api/rooms) ולוח סטטוס רב-חדרים (/status)
+ * 5. הגנת SYNC_GAME_STATE, UNMAP_PHONE_QUICK, Debounce ללובי (150ms), הקפאה גלובלית,
+ *    מנוע WebRTC Glare-Free מבודד לחדר ו-Heartbeat כל 20 שנ׳ + ניקוי חדרים ישנים
  * ============================================================================
  */
 
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const url = require('url');
 const express = require('express');
 const WebSocket = require('ws');
 const cors = require('cors');
@@ -43,8 +43,20 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
 // ============================================================================
-// 1. ברירת מחדל של 10 הבתים (מתעדכן אוטומטית מהמקרן הראשי בכל סנכרון)
+// 1. קבועים וברירת מחדל של 10 הבתים
 // ============================================================================
+const DEFAULT_ROOM_CODE = String(process.env.DEFAULT_ROOM_CODE || '2026').trim();
+const YEMOT_MULTI_ROOM_ENV = String(process.env.YEMOT_MULTI_ROOM || '0') === '1';
+const YEMOT_ROOM_PROMPT = String(
+    process.env.YEMOT_ROOM_PROMPT || 't-נא להקיש קוד משחק בן ארבע ספרות'
+).trim();
+const YEMOT_INVALID_ROOM_PROMPT = String(
+    process.env.YEMOT_INVALID_ROOM_PROMPT || 't-קוד המשחק לא נמצא, נא לנסות שוב'
+).trim();
+
+const PHONE_ROOM_MEMORY_TTL_MS = 12 * 60 * 60 * 1000; // 12 שעות זיכרון לשיחה שהתנתקה
+const IDLE_ROOM_TTL_MS = 24 * 60 * 60 * 1000;         // ניקוי חדרים זמניים אחרי 24 שעות חוסר פעילות
+
 const DEFAULT_HOUSES = [
     { id: 1, name: 'אבא, אמא ונועה', shortName: 'אבא ואמא', icon: '👑', color: '#f59e0b', score: 0 },
     { id: 2, name: 'הדסה ואליאב', shortName: 'הדסה ואליאב', icon: '🎶', color: '#3b82f6', score: 0 },
@@ -62,79 +74,167 @@ const DEFAULT_HOUSES = [
 const WEB_VIRTUAL_PHONE_PREFIX = '05999900';
 
 // ============================================================================
-// 2. מצב המשחק החי בזיכרון השרת
+// 2. מנוע החדרים המבודדים (Multi-Room Store) וזיכרון טלפון -> חדר (12 שעות)
 // ============================================================================
 let clientIdSequence = 1;
 
-const gameState = {
-    pin: process.env.FAMILY_PIN || '2026',
-    phoneNumber: process.env.GAME_PHONE || '077-532-9536',
-    phoneExt: process.env.GAME_EXT || '7',
-    meetFallbackUrl: process.env.MEET_FALLBACK_URL || '',
-    houses: DEFAULT_HOUSES.map((h) => ({ ...h, phones: [] })),
-    phoneToHouseId: new Map(), // normalizedPhone -> houseId
+// roomCode (4 ספרות) -> RoomSession
+const activeRooms = new Map();
 
-    // הקפאת תוכנית גלובלית (כפתור ⏸️ עצור תוכנית / מקש P)
-    showPaused: false,
-    pausedAt: null,
-    pauseReason: '',
-
-    // מצב המסך הפעיל למשתתפים בחו"ל (/play)
-    screen: {
-        phase: 'idle', // idle | reading | answering | revealed | buzzer_waiting | buzzer_locked | podium
-        stageId: null,
-        stageTitle: '',
-        stageTheme: '',
-        questionTag: '',
-        questionTitle: '',
-        questionText: '',
-        options: [],
-        isGolden: false,
-        isPoll: false,
-        durationSec: 10,
-        readDelaySec: 8,
-        extraTimeLabel: '',
-        phaseStartedAt: null,
-        paused: false,
-        pauseReason: '',
-        reveal: null,
-        buzzerWinner: null
-    }
-};
-
-// מצב הסיבוב הפעיל לקליטת הצבעות (ימות המשיח + קליקר רשת /play)
-let currentRound = {
-    active: false,
-    paused: false,
-    pausedAt: null,
-    mode: 'quiz', // 'quiz' | 'buzzer'
-    roundId: null,
-    questionTitle: '',
-    startTime: null,
-    correctAnswer: null,
-    responsesByPhone: new Map(),   // phone -> voteEntry
-    responsesByHouseId: new Map()  // houseId -> voteEntry
-};
-
-// מעקב שיחות חיות בימות המשיח למניעת לולאות ולתצוגת הלובי ("מי כבר מחובר?")
-// callId -> { phone, lastHandledK, connectedAt, lastSeenAt }
-const activeYemotCalls = new Map();
-
-// מעקב סטטוס לפי מספר טלפון (עבור מסך הלובי החי)
-// normalizedPhone -> { phone, status: 'connected' | 'disconnected', lastSeenAt, disconnectedAt, callIds: Set }
-const phonePresenceMap = new Map();
-
-// יומן אבחון חי ל-8 האירועים האחרונים שהגיעו מימות המשיח (מוצג בעמוד /status)
-const recentYemotEvents = [];
-
-// טיימר Debounce (150ms) לאיחוד שידורי לובי צפופים כש-20 טלפונים מחייגים במקביל
-let lobbyBroadcastTimer = null;
+// normalizedPhone -> { roomCode, updatedAt } (לשחזור חדר אוטומטי אם שיחה התנתקה)
+const phoneToRoomMemory = new Map();
 
 // הגבלת קצב לד"שים מחו"ל (למניעת הצפה בטעות)
 const lastCheerByClient = new WeakMap();
 
+function sanitizeRoomCode(raw) {
+    const clean = String(raw || '').replace(/[^0-9A-Za-z_-]/g, '').trim().slice(0, 12);
+    return clean || '';
+}
+
+function generateUniqueRoomCode() {
+    for (let attempt = 0; attempt < 50; attempt++) {
+        const candidate = String(1000 + Math.floor(Math.random() * 9000));
+        if (!activeRooms.has(candidate)) {
+            return candidate;
+        }
+    }
+    return String(100000 + Math.floor(Math.random() * 900000));
+}
+
+/**
+ * יוצר אובייקט חדר מבודד לחלוטין (RoomSession) עבור לקוח/אירוע
+ */
+function createRoomSession(roomCode, options = {}) {
+    const code = sanitizeRoomCode(roomCode) || generateUniqueRoomCode();
+    const now = Date.now();
+
+    const room = {
+        code,
+        hostTitle: String(options.hostTitle || (code === DEFAULT_ROOM_CODE ? 'משפחת תורג׳מן (חדר ראשי)' : `חדר משחק #${code}`)).slice(0, 60),
+        createdAt: now,
+        lastActivityAt: now,
+        lobbyBroadcastTimer: null,
+
+        gameState: {
+            pin: String(options.pin || (code === DEFAULT_ROOM_CODE ? (process.env.FAMILY_PIN || '2026') : code)).trim(),
+            phoneNumber: String(options.phoneNumber || process.env.GAME_PHONE || '077-532-9536').trim(),
+            phoneExt: String(options.phoneExt || process.env.GAME_EXT || '7').trim(),
+            meetFallbackUrl: String(options.meetFallbackUrl || process.env.MEET_FALLBACK_URL || '').trim(),
+            houses: DEFAULT_HOUSES.map((h) => ({ ...h, phones: [] })),
+            phoneToHouseId: new Map(), // normalizedPhone -> houseId
+
+            // הקפאת תוכנית גלובלית (כפתור ⏸️ עצור תוכנית / מקש P)
+            showPaused: false,
+            pausedAt: null,
+            pauseReason: '',
+
+            // מצב המסך הפעיל למשתתפים בחו"ל (/play)
+            screen: {
+                phase: 'idle', // idle | reading | answering | revealed | buzzer_waiting | buzzer_locked | podium
+                stageId: null,
+                stageTitle: '',
+                stageTheme: '',
+                questionTag: '',
+                questionTitle: '',
+                questionText: '',
+                options: [],
+                isGolden: false,
+                isPoll: false,
+                durationSec: 10,
+                readDelaySec: 8,
+                extraTimeLabel: '',
+                phaseStartedAt: null,
+                paused: false,
+                pauseReason: '',
+                reveal: null,
+                buzzerWinner: null
+            }
+        },
+
+        // מצב הסיבוב הפעיל לקליטת הצבעות בחדר זה בלבד
+        currentRound: {
+            active: false,
+            paused: false,
+            pausedAt: null,
+            mode: 'quiz', // 'quiz' | 'buzzer'
+            roundId: null,
+            questionTitle: '',
+            startTime: null,
+            correctAnswer: null,
+            responsesByPhone: new Map(),   // phone -> voteEntry
+            responsesByHouseId: new Map()  // houseId -> voteEntry
+        },
+
+        // מעקב שיחות חיות בימות המשיח בחדר זה בלבד
+        activeYemotCalls: new Map(), // callId -> { phone, lastHandledK, connectedAt, lastSeenAt }
+
+        // מעקב נוכחות טלפונים ללובי של חדר זה בלבד
+        phonePresenceMap: new Map(), // normalizedPhone -> { phone, status, lastSeenAt, disconnectedAt, callIds: Set }
+
+        // יומן אבחון חי (8 אירועים אחרונים מימות המשיח עבור חדר זה)
+        recentYemotEvents: []
+    };
+
+    activeRooms.set(code, room);
+    return room;
+}
+
+function getRoom(roomCode) {
+    const code = sanitizeRoomCode(roomCode);
+    if (!code) return null;
+    const room = activeRooms.get(code) || null;
+    if (room) room.lastActivityAt = Date.now();
+    return room;
+}
+
+function getOrCreateRoom(roomCode, options = {}) {
+    const code = sanitizeRoomCode(roomCode) || DEFAULT_ROOM_CODE;
+    const existing = activeRooms.get(code);
+    if (existing) {
+        existing.lastActivityAt = Date.now();
+        return existing;
+    }
+    return createRoomSession(code, options);
+}
+
+function getClientRoom(ws) {
+    return getOrCreateRoom((ws && ws.roomCode) || DEFAULT_ROOM_CODE);
+}
+
+function rememberPhoneRoom(phone, roomCode) {
+    const clean = normalizePhone(phone);
+    if (!clean || clean === 'unknown' || clean.length < 7) return;
+    phoneToRoomMemory.set(clean, {
+        roomCode: String(roomCode),
+        updatedAt: Date.now()
+    });
+}
+
+function getRememberedRoomForPhone(phone) {
+    const clean = normalizePhone(phone);
+    if (!clean || clean === 'unknown') return null;
+    const rec = phoneToRoomMemory.get(clean);
+    if (!rec) return null;
+    if (Date.now() - rec.updatedAt > PHONE_ROOM_MEMORY_TTL_MS) {
+        phoneToRoomMemory.delete(clean);
+        return null;
+    }
+    const room = getRoom(rec.roomCode);
+    if (!room) {
+        phoneToRoomMemory.delete(clean);
+        return null;
+    }
+    return room;
+}
+
+// יצירת חדר ברירת המחדל מיד עם עליית השרת לתאימות מלאה 100%
+createRoomSession(DEFAULT_ROOM_CODE, {
+    hostTitle: 'משפחת תורג׳מן (חדר ראשי)'
+});
+
 // ============================================================================
-// 3. כלי עזר: ניקוי טלפון, שידור ממוקד, לובי חי, WebRTC וסריקת קבצי שמע
+// 3. כלי עזר מבודדים לחדר (טלפונים, שידור ממוקד, לובי חי, WebRTC וקבצי שמע)
 // ============================================================================
 function normalizePhone(raw) {
     if (!raw) return 'unknown';
@@ -149,26 +249,31 @@ function makeVirtualPhoneForHouse(houseId) {
     return WEB_VIRTUAL_PHONE_PREFIX + String(houseId).padStart(2, '0');
 }
 
-function resolveHouseIdFromPhone(phone) {
+function resolveHouseIdFromPhone(room, phone) {
     const clean = normalizePhone(phone);
     if (clean.startsWith(WEB_VIRTUAL_PHONE_PREFIX) && clean.length === 10) {
         const id = parseInt(clean.slice(-2), 10);
-        if (id >= 1 && id <= 10) return id;
+        if (id >= 1 && id <= 20) return id;
     }
-    if (gameState.phoneToHouseId.has(clean)) {
-        return gameState.phoneToHouseId.get(clean);
+    if (room && room.gameState.phoneToHouseId.has(clean)) {
+        return room.gameState.phoneToHouseId.get(clean);
     }
     return null;
 }
 
-function getHouseById(houseId) {
-    return gameState.houses.find((h) => Number(h.id) === Number(houseId)) || null;
+function getHouseById(room, houseId) {
+    if (!room) return null;
+    return room.gameState.houses.find((h) => Number(h.id) === Number(houseId)) || null;
 }
 
-function findClientById(clientId) {
-    if (!clientId) return null;
+function findClientByIdInRoom(room, clientId) {
+    if (!room || !clientId) return null;
     for (const client of wss.clients) {
-        if (client.readyState === WebSocket.OPEN && client.clientId === clientId) {
+        if (
+            client.readyState === WebSocket.OPEN &&
+            client.roomCode === room.code &&
+            client.clientId === clientId
+        ) {
             return client;
         }
     }
@@ -184,23 +289,16 @@ function safeSend(ws, payload) {
     }
 }
 
-function broadcastAll(payload, excludeWs = null) {
+function broadcastToRoomRole(room, role, payload, excludeWs = null) {
+    if (!room) return;
     const msg = JSON.stringify(payload);
     wss.clients.forEach((client) => {
-        if (client !== excludeWs && client.readyState === WebSocket.OPEN) {
-            try {
-                client.send(msg);
-            } catch (err) {
-                console.error('Broadcast error:', err.message);
-            }
-        }
-    });
-}
-
-function broadcastToRole(role, payload, excludeWs = null) {
-    const msg = JSON.stringify(payload);
-    wss.clients.forEach((client) => {
-        if (client !== excludeWs && client.readyState === WebSocket.OPEN && client.role === role) {
+        if (
+            client !== excludeWs &&
+            client.readyState === WebSocket.OPEN &&
+            client.roomCode === room.code &&
+            client.role === role
+        ) {
             try {
                 client.send(msg);
             } catch (err) {
@@ -210,17 +308,24 @@ function broadcastToRole(role, payload, excludeWs = null) {
     });
 }
 
-function getSortedResponses() {
-    const list = Array.from(currentRound.responsesByPhone.values())
+function getSortedResponses(room) {
+    if (!room) return [];
+    const list = Array.from(room.currentRound.responsesByPhone.values())
         .sort((a, b) => a.elapsedMs - b.elapsedMs);
     return list.map((item, idx) => ({ ...item, rank: idx + 1 }));
 }
 
-function getOnlinePlayersSummary() {
+function getOnlinePlayersSummary(room) {
     const players = [];
+    if (!room) return players;
     wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN && client.role === 'player' && client.houseId) {
-            const house = getHouseById(client.houseId);
+        if (
+            client.readyState === WebSocket.OPEN &&
+            client.roomCode === room.code &&
+            client.role === 'player' &&
+            client.houseId
+        ) {
+            const house = getHouseById(room, client.houseId);
             players.push({
                 clientId: client.clientId,
                 houseId: client.houseId,
@@ -237,11 +342,17 @@ function getOnlinePlayersSummary() {
     return players;
 }
 
-function getActiveRtcPeers(targetRole) {
+function getActiveRtcPeers(room, targetRole) {
     const peers = [];
+    if (!room) return peers;
     wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN && client.rtcJoined && (!targetRole || client.role === targetRole)) {
-            const house = client.houseId ? getHouseById(client.houseId) : null;
+        if (
+            client.readyState === WebSocket.OPEN &&
+            client.roomCode === room.code &&
+            client.rtcJoined &&
+            (!targetRole || client.role === targetRole)
+        ) {
+            const house = client.houseId ? getHouseById(room, client.houseId) : null;
             peers.push({
                 peerId: client.clientId,
                 role: client.role,
@@ -262,13 +373,15 @@ function getActiveRtcPeers(targetRole) {
     return peers;
 }
 
-function getConnectionCounts() {
+function getRoomConnectionCounts(room) {
     let projectors = 0;
     let players = 0;
     let activePhones = 0;
 
+    if (!room) return { projectors, players, activePhones };
+
     wss.clients.forEach((client) => {
-        if (client.readyState !== WebSocket.OPEN) return;
+        if (client.readyState !== WebSocket.OPEN || client.roomCode !== room.code) return;
         if (client.role === 'player') {
             players += 1;
         } else {
@@ -276,33 +389,37 @@ function getConnectionCounts() {
         }
     });
 
-    phonePresenceMap.forEach((entry) => {
+    room.phonePresenceMap.forEach((entry) => {
         if (entry.status === 'connected') activePhones += 1;
     });
 
     return { projectors, players, activePhones };
 }
 
-function recordYemotDiagEvent(entry) {
-    recentYemotEvents.unshift({
+function recordYemotDiagEvent(room, entry) {
+    if (!room) return;
+    room.recentYemotEvents.unshift({
         time: new Date().toLocaleTimeString('he-IL', { hour12: false }),
         phone: entry.phone || 'unknown',
         houseName: entry.houseName || 'לא ממופה',
         action: entry.action || '',
         result: entry.result || ''
     });
-    if (recentYemotEvents.length > 8) {
-        recentYemotEvents.length = 8;
+    if (room.recentYemotEvents.length > 8) {
+        room.recentYemotEvents.length = 8;
     }
 }
 
-function mapSinglePhoneInState(rawPhone, houseId) {
+function mapSinglePhoneInState(room, rawPhone, houseId) {
+    if (!room) return false;
     const clean = normalizePhone(rawPhone);
     const hId = Number(houseId);
-    if (clean === 'unknown' || clean.length < 7 || hId < 1 || hId > 10) return false;
+    if (clean === 'unknown' || clean.length < 7 || hId < 1 || hId > 20) return false;
 
-    gameState.phoneToHouseId.set(clean, hId);
-    gameState.houses.forEach((h) => {
+    room.gameState.phoneToHouseId.set(clean, hId);
+    rememberPhoneRoom(clean, room.code);
+
+    room.gameState.houses.forEach((h) => {
         if (!Array.isArray(h.phones)) h.phones = [];
         h.phones = h.phones.filter((p) => normalizePhone(p) !== clean);
         if (Number(h.id) === hId) {
@@ -312,12 +429,13 @@ function mapSinglePhoneInState(rawPhone, houseId) {
     return true;
 }
 
-function unmapSinglePhoneInState(rawPhone) {
+function unmapSinglePhoneInState(room, rawPhone) {
+    if (!room) return false;
     const clean = normalizePhone(rawPhone);
     if (clean === 'unknown') return false;
 
-    const existed = gameState.phoneToHouseId.delete(clean);
-    gameState.houses.forEach((h) => {
+    const existed = room.gameState.phoneToHouseId.delete(clean);
+    room.gameState.houses.forEach((h) => {
         if (Array.isArray(h.phones)) {
             h.phones = h.phones.filter((p) => normalizePhone(p) !== clean);
         }
@@ -326,14 +444,14 @@ function unmapSinglePhoneInState(rawPhone) {
 }
 
 /**
- * בונה תמונת מצב מלאה למסך הלובי החי ("מי כבר מחובר?") כולל מיפוי זוגות (2+ טלפונים)
+ * בונה תמונת מצב מלאה למסך הלובי החי ("מי כבר מחובר?") עבור חדר מסוים בלבד
  */
-function buildLobbySnapshot() {
-    const onlinePlayers = getOnlinePlayersSummary();
+function buildLobbySnapshot(room) {
+    const onlinePlayers = getOnlinePlayersSummary(room);
     const unmappedCallers = [];
 
     const housePhonesMap = new Map();
-    gameState.houses.forEach((h) => {
+    room.gameState.houses.forEach((h) => {
         housePhonesMap.set(h.id, {
             mappedPhones: [],
             connectedPhones: [],
@@ -341,15 +459,14 @@ function buildLobbySnapshot() {
         });
     });
 
-    // איסוף כל הטלפונים הממופים לכל בית
-    gameState.phoneToHouseId.forEach((houseId, phone) => {
+    room.gameState.phoneToHouseId.forEach((houseId, phone) => {
         if (housePhonesMap.has(houseId)) {
             housePhonesMap.get(houseId).mappedPhones.push(phone);
         }
     });
 
-    phonePresenceMap.forEach((entry) => {
-        const houseId = resolveHouseIdFromPhone(entry.phone);
+    room.phonePresenceMap.forEach((entry) => {
+        const houseId = resolveHouseIdFromPhone(room, entry.phone);
         if (houseId && housePhonesMap.has(houseId)) {
             const bucket = housePhonesMap.get(houseId);
             if (entry.status === 'connected') {
@@ -372,7 +489,7 @@ function buildLobbySnapshot() {
     });
 
     let connectedHousesCount = 0;
-    const housesStatus = gameState.houses.map((h) => {
+    const housesStatus = room.gameState.houses.map((h) => {
         const phoneBucket = housePhonesMap.get(h.id) || {
             mappedPhones: [],
             connectedPhones: [],
@@ -411,64 +528,96 @@ function buildLobbySnapshot() {
     });
 
     return {
+        roomCode: room.code,
+        hostTitle: room.hostTitle,
         serverTime: Date.now(),
-        phoneNumber: gameState.phoneNumber,
-        phoneExt: gameState.phoneExt,
-        pin: gameState.pin,
+        phoneNumber: room.gameState.phoneNumber,
+        phoneExt: room.gameState.phoneExt,
+        pin: room.gameState.pin,
         connectedCount: connectedHousesCount,
-        totalHouses: gameState.houses.length,
-        totalMappedPhones: gameState.phoneToHouseId.size,
+        totalHouses: room.gameState.houses.length,
+        totalMappedPhones: room.gameState.phoneToHouseId.size,
         housesStatus,
         unmappedCallers: unmappedCallers.slice(0, 15)
     };
 }
 
 /**
- * שידור עדכון לובי עם Debounce (150ms) למניעת עומס כש-20 טלפונים מחייגים במקביל
+ * שידור עדכון לובי לחדר הספציפי עם Debounce (150ms)
  */
-function broadcastLobbyUpdate() {
-    if (lobbyBroadcastTimer) return;
-    lobbyBroadcastTimer = setTimeout(() => {
-        lobbyBroadcastTimer = null;
-        broadcastToRole('projector', {
+function broadcastLobbyUpdate(room) {
+    if (!room || room.lobbyBroadcastTimer) return;
+    room.lobbyBroadcastTimer = setTimeout(() => {
+        room.lobbyBroadcastTimer = null;
+        broadcastToRoomRole(room, 'projector', {
             type: 'LOBBY_UPDATED',
-            lobby: buildLobbySnapshot()
+            roomCode: room.code,
+            lobby: buildLobbySnapshot(room)
         });
     }, 150);
 }
 
-function buildPlayerSyncPayload(targetHouseId) {
-    const myVote = targetHouseId ? currentRound.responsesByHouseId.get(Number(targetHouseId)) || null : null;
-    const salonRtcActive = getActiveRtcPeers('projector').length > 0;
+function buildPlayerSyncPayload(room, targetHouseId) {
+    const gs = room.gameState;
+    const cr = room.currentRound;
+    const myVote = targetHouseId ? cr.responsesByHouseId.get(Number(targetHouseId)) || null : null;
+    const salonRtcActive = getActiveRtcPeers(room, 'projector').length > 0;
 
     return {
         type: 'PLAYER_SYNC',
+        roomCode: room.code,
         serverTime: Date.now(),
-        houses: gameState.houses,
+        houses: gs.houses,
         screen: {
-            ...gameState.screen,
-            paused: Boolean(gameState.showPaused || gameState.screen.paused),
-            pauseReason: gameState.pauseReason || gameState.screen.pauseReason || ''
+            ...gs.screen,
+            paused: Boolean(gs.showPaused || gs.screen.paused),
+            pauseReason: gs.pauseReason || gs.screen.pauseReason || ''
         },
-        showPaused: Boolean(gameState.showPaused),
-        roundActive: Boolean(currentRound.active && !currentRound.paused && !gameState.showPaused),
-        roundId: currentRound.roundId,
-        roundMode: currentRound.mode,
+        showPaused: Boolean(gs.showPaused),
+        roundActive: Boolean(cr.active && !cr.paused && !gs.showPaused),
+        roundId: cr.roundId,
+        roundMode: cr.mode,
         myVote: myVote ? { answer: myVote.answer, elapsedMs: myVote.elapsedMs } : null,
-        onlinePlayersCount: getOnlinePlayersSummary().length,
-        phoneNumber: gameState.phoneNumber,
-        phoneExt: gameState.phoneExt,
-        meetFallbackUrl: gameState.meetFallbackUrl || '',
+        onlinePlayersCount: getOnlinePlayersSummary(room).length,
+        phoneNumber: gs.phoneNumber,
+        phoneExt: gs.phoneExt,
+        meetFallbackUrl: gs.meetFallbackUrl || '',
         salonRtcActive
     };
 }
 
-function broadcastPlayerSync() {
+function broadcastPlayerSync(room) {
+    if (!room) return;
     wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN && client.role === 'player') {
-            safeSend(client, buildPlayerSyncPayload(client.houseId));
+        if (
+            client.readyState === WebSocket.OPEN &&
+            client.roomCode === room.code &&
+            client.role === 'player'
+        ) {
+            safeSend(client, buildPlayerSyncPayload(room, client.houseId));
         }
     });
+}
+
+function buildInitialSyncPayload(room, ws) {
+    return {
+        type: 'SYNC_STATE',
+        roomCode: room.code,
+        hostTitle: room.hostTitle,
+        clientId: ws.clientId,
+        serverTime: Date.now(),
+        active: room.currentRound.active,
+        showPaused: room.gameState.showPaused,
+        roundId: room.currentRound.roundId,
+        allVotes: getSortedResponses(room),
+        onlinePlayers: getOnlinePlayersSummary(room),
+        lobby: buildLobbySnapshot(room),
+        pin: room.gameState.pin,
+        phoneNumber: room.gameState.phoneNumber,
+        phoneExt: room.gameState.phoneExt,
+        meetFallbackUrl: room.gameState.meetFallbackUrl,
+        houses: room.gameState.houses
+    };
 }
 
 function listMp3Files(dirPath, publicPrefix) {
@@ -495,58 +644,62 @@ function listMp3Files(dirPath, publicPrefix) {
 }
 
 /**
- * הקפאה והפשרה גלובלית של התוכנית עם קיזוז זמן מדויק לשעון השאלה ול-/play
+ * הקפאה והפשרה גלובלית של החדר עם קיזוז זמן מדויק לשעון השאלה ול-/play
  */
-function setShowPausedState(paused, reason = '') {
+function setShowPausedState(room, paused, reason = '') {
+    if (!room) return;
+    const gs = room.gameState;
+    const cr = room.currentRound;
     const nextPaused = Boolean(paused);
     const now = Date.now();
 
-    if (nextPaused && !gameState.showPaused) {
-        gameState.showPaused = true;
-        gameState.pausedAt = now;
-        gameState.pauseReason = String(reason || '').trim();
-        gameState.screen.paused = true;
-        gameState.screen.pauseReason = gameState.pauseReason;
+    if (nextPaused && !gs.showPaused) {
+        gs.showPaused = true;
+        gs.pausedAt = now;
+        gs.pauseReason = String(reason || '').trim();
+        gs.screen.paused = true;
+        gs.screen.pauseReason = gs.pauseReason;
 
-        if (currentRound.active) {
-            currentRound.paused = true;
-            currentRound.pausedAt = now;
+        if (cr.active) {
+            cr.paused = true;
+            cr.pausedAt = now;
         }
-    } else if (!nextPaused && gameState.showPaused) {
-        const pauseDeltaMs = Math.max(0, now - (gameState.pausedAt || now));
-        if (currentRound.startTime) {
-            currentRound.startTime += pauseDeltaMs;
+    } else if (!nextPaused && gs.showPaused) {
+        const pauseDeltaMs = Math.max(0, now - (gs.pausedAt || now));
+        if (cr.startTime) {
+            cr.startTime += pauseDeltaMs;
         }
-        if (gameState.screen.phaseStartedAt) {
-            gameState.screen.phaseStartedAt += pauseDeltaMs;
+        if (gs.screen.phaseStartedAt) {
+            gs.screen.phaseStartedAt += pauseDeltaMs;
         }
 
-        gameState.showPaused = false;
-        gameState.pausedAt = null;
-        gameState.pauseReason = '';
-        gameState.screen.paused = false;
-        gameState.screen.pauseReason = '';
-        currentRound.paused = false;
-        currentRound.pausedAt = null;
+        gs.showPaused = false;
+        gs.pausedAt = null;
+        gs.pauseReason = '';
+        gs.screen.paused = false;
+        gs.screen.pauseReason = '';
+        cr.paused = false;
+        cr.pausedAt = null;
     } else {
-        gameState.screen.paused = nextPaused;
+        gs.screen.paused = nextPaused;
         if (reason !== undefined) {
-            gameState.pauseReason = String(reason || '').trim();
-            gameState.screen.pauseReason = gameState.pauseReason;
+            gs.pauseReason = String(reason || '').trim();
+            gs.screen.pauseReason = gs.pauseReason;
         }
     }
 
-    broadcastPlayerSync();
+    broadcastPlayerSync(room);
 }
 
 /**
- * קליטת הצבעה מאוחדת (ימות המשיח + קליקר חו"ל /play + סימולטור)
- * במצב באזזר (נר 3): מקבל כל ספרה 0-9!
- * במצב שאלה רגילה: מקבל 1-4.
+ * קליטת הצבעה מאוחדת בחדר ספציפי (ימות המשיח + קליקר חו"ל /play + סימולטור)
  */
-function registerIncomingVote({ phone, houseId, answer, source }) {
+function registerIncomingVote(room, { phone, houseId, answer, source }) {
+    if (!room) return { accepted: false, reason: 'no_room' };
+    const gs = room.gameState;
+    const cr = room.currentRound;
     const digit = String(answer || '').trim();
-    const isBuzzer = currentRound.mode === 'buzzer';
+    const isBuzzer = cr.mode === 'buzzer';
 
     if (isBuzzer) {
         if (!/^[0-9]$/.test(digit)) {
@@ -556,26 +709,26 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
         return { accepted: false, reason: 'invalid_digit' };
     }
 
-    if (gameState.showPaused || currentRound.paused) {
+    if (gs.showPaused || cr.paused) {
         return { accepted: false, reason: 'paused' };
     }
 
-    if (!currentRound.active) {
+    if (!cr.active) {
         return { accepted: false, reason: 'round_closed' };
     }
 
     const cleanPhone = phone ? normalizePhone(phone) : makeVirtualPhoneForHouse(houseId);
-    const resolvedHouseId = houseId ? Number(houseId) : resolveHouseIdFromPhone(cleanPhone);
+    const resolvedHouseId = houseId ? Number(houseId) : resolveHouseIdFromPhone(room, cleanPhone);
 
-    // בדיקת הקשה כפולה לפי טלפון או לפי בית שכבר ננעל בסיבוב הזה
-    const isDuplicateByPhone = currentRound.responsesByPhone.has(cleanPhone);
-    const isDuplicateByHouse = resolvedHouseId && currentRound.responsesByHouseId.has(resolvedHouseId);
+    const isDuplicateByPhone = cr.responsesByPhone.has(cleanPhone);
+    const isDuplicateByHouse = resolvedHouseId && cr.responsesByHouseId.has(resolvedHouseId);
 
     if (isDuplicateByPhone || isDuplicateByHouse) {
-        const house = resolvedHouseId ? getHouseById(resolvedHouseId) : null;
-        broadcastToRole('projector', {
+        const house = resolvedHouseId ? getHouseById(room, resolvedHouseId) : null;
+        broadcastToRoomRole(room, 'projector', {
             type: 'DUPLICATE_VOTE',
-            roundId: currentRound.roundId,
+            roomCode: room.code,
+            roundId: cr.roundId,
             phone: cleanPhone,
             houseId: resolvedHouseId,
             houseName: house ? house.shortName : null,
@@ -585,7 +738,7 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
     }
 
     const now = Date.now();
-    const elapsedMs = Math.max(1, now - (currentRound.startTime || now));
+    const elapsedMs = Math.max(1, now - (cr.startTime || now));
     const entry = {
         phone: cleanPhone,
         houseId: resolvedHouseId || null,
@@ -596,45 +749,42 @@ function registerIncomingVote({ phone, houseId, answer, source }) {
         source: source || 'phone'
     };
 
-    currentRound.responsesByPhone.set(cleanPhone, entry);
+    cr.responsesByPhone.set(cleanPhone, entry);
     if (resolvedHouseId) {
-        currentRound.responsesByHouseId.set(resolvedHouseId, entry);
+        cr.responsesByHouseId.set(resolvedHouseId, entry);
     }
 
-    const sorted = getSortedResponses();
+    const sorted = getSortedResponses(room);
     const myEntry = sorted.find((r) => r.phone === cleanPhone) || entry;
 
-    broadcastToRole('projector', {
+    broadcastToRoomRole(room, 'projector', {
         type: 'VOTE_RECEIVED',
-        roundId: currentRound.roundId,
+        roomCode: room.code,
+        roundId: cr.roundId,
         vote: myEntry,
         allVotes: sorted
     });
 
-    // במצב באזזר (נר 3) — הראשון תופס ונועל מיד את הסיבוב
     if (isBuzzer) {
-        currentRound.active = false;
-        const house = resolvedHouseId ? getHouseById(resolvedHouseId) : null;
-        gameState.screen.phase = 'buzzer_locked';
-        gameState.screen.buzzerWinner = {
+        cr.active = false;
+        const house = resolvedHouseId ? getHouseById(room, resolvedHouseId) : null;
+        gs.screen.phase = 'buzzer_locked';
+        gs.screen.buzzerWinner = {
             houseId: resolvedHouseId,
             houseName: house ? house.name : cleanPhone,
             houseIcon: house ? house.icon : '🚨',
             elapsedMs
         };
-        broadcastPlayerSync();
+        broadcastPlayerSync(room);
     }
 
     return { accepted: true, entry: myEntry };
 }
 
-/**
- * עדכון נוכחות טלפון מימות המשיח עבור מסך הלובי החי
- */
-function markPhoneConnected(phone, callId) {
-    if (!phone || phone === 'unknown') return false;
+function markPhoneConnected(room, phone, callId) {
+    if (!room || !phone || phone === 'unknown') return false;
     const now = Date.now();
-    let rec = phonePresenceMap.get(phone);
+    let rec = room.phonePresenceMap.get(phone);
     let changed = false;
 
     if (!rec) {
@@ -645,7 +795,7 @@ function markPhoneConnected(phone, callId) {
             disconnectedAt: null,
             callIds: new Set([callId])
         };
-        phonePresenceMap.set(phone, rec);
+        room.phonePresenceMap.set(phone, rec);
         changed = true;
     } else {
         if (rec.status !== 'connected') changed = true;
@@ -658,9 +808,9 @@ function markPhoneConnected(phone, callId) {
     return changed;
 }
 
-function markPhoneCallEnded(phone, callId) {
-    if (!phone || phone === 'unknown') return false;
-    const rec = phonePresenceMap.get(phone);
+function markPhoneCallEnded(room, phone, callId) {
+    if (!room || !phone || phone === 'unknown') return false;
+    const rec = room.phonePresenceMap.get(phone);
     if (!rec) return false;
 
     rec.callIds.delete(callId);
@@ -673,11 +823,67 @@ function markPhoneCallEnded(phone, callId) {
 }
 
 // ============================================================================
-// 4. נתיבי HTTP: /play לחו"ל, רשימת שמע בענן, סטטוס לובי ודף סטטוס
+// 4. נתיבי HTTP: /play, /play/:roomCode, API חדרים, רשימת שמע ו-/status רב-חדרים
 // ============================================================================
-
 app.get('/play', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'play.html'));
+});
+
+app.get('/play/:roomCode', (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, 'play.html'));
+});
+
+// פתיחת חדר משחק מבודד חדש ללקוח (SaaS API)
+app.post('/api/rooms', (req, res) => {
+    try {
+        const body = req.body || {};
+        const requestedCode = sanitizeRoomCode(body.roomCode);
+        const room = requestedCode && !activeRooms.has(requestedCode)
+            ? createRoomSession(requestedCode, body)
+            : createRoomSession(generateUniqueRoomCode(), body);
+
+        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        res.json({
+            ok: true,
+            roomCode: room.code,
+            hostTitle: room.hostTitle,
+            pin: room.gameState.pin,
+            playUrl: `${baseUrl}/play/${encodeURIComponent(room.code)}?pin=${encodeURIComponent(room.gameState.pin)}`,
+            projectorUrl: `${baseUrl}/?room=${encodeURIComponent(room.code)}`,
+            yemotDedicatedUrl: `${baseUrl}/yemot?room=${encodeURIComponent(room.code)}`
+        });
+    } catch (err) {
+        res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
+app.get('/api/rooms', (req, res) => {
+    const rooms = [];
+    activeRooms.forEach((room) => {
+        const counts = getRoomConnectionCounts(room);
+        const lobby = buildLobbySnapshot(room);
+        rooms.push({
+            roomCode: room.code,
+            hostTitle: room.hostTitle,
+            connectedHouses: lobby.connectedCount,
+            totalHouses: lobby.totalHouses,
+            projectors: counts.projectors,
+            players: counts.players,
+            activePhones: counts.activePhones,
+            mappedPhones: room.gameState.phoneToHouseId.size,
+            roundActive: room.currentRound.active,
+            showPaused: room.gameState.showPaused
+        });
+    });
+    res.json({ ok: true, totalRooms: rooms.length, rooms });
+});
+
+app.get('/api/rooms/:roomCode/lobby', (req, res) => {
+    const room = getRoom(req.params.roomCode);
+    if (!room) {
+        return res.status(404).json({ ok: false, error: 'Room not found' });
+    }
+    return res.json({ ok: true, lobby: buildLobbySnapshot(room) });
 });
 
 app.get('/api/audio-list', (req, res) => {
@@ -697,23 +903,41 @@ app.get('/api/audio-list', (req, res) => {
 });
 
 app.get('/api/lobby', (req, res) => {
+    const room = getOrCreateRoom(req.query.room || DEFAULT_ROOM_CODE);
     res.json({
         ok: true,
-        lobby: buildLobbySnapshot()
+        lobby: buildLobbySnapshot(room)
     });
 });
 
 app.get('/status', (req, res) => {
-    const counts = getConnectionCounts();
-    const onlinePlayers = getOnlinePlayersSummary();
+    const requestedRoom = sanitizeRoomCode(req.query.room);
+    const focusRoom = (requestedRoom && getRoom(requestedRoom)) || getOrCreateRoom(DEFAULT_ROOM_CODE);
+    const counts = getRoomConnectionCounts(focusRoom);
+    const onlinePlayers = getOnlinePlayersSummary(focusRoom);
     const bgmCount = listMp3Files(AUDIO_BGM_DIR, '/audio/bgm').length;
     const hostCount = listMp3Files(AUDIO_HOST_DIR, '/audio/host').length;
     const housesCount = listMp3Files(AUDIO_HOUSES_DIR, '/audio/houses').length;
-    const lobby = buildLobbySnapshot();
-    const mappedCount = gameState.phoneToHouseId.size;
+    const lobby = buildLobbySnapshot(focusRoom);
+    const mappedCount = focusRoom.gameState.phoneToHouseId.size;
 
-    const diagRows = recentYemotEvents.length > 0
-        ? recentYemotEvents.map((ev) => `
+    const roomRows = Array.from(activeRooms.values()).map((r) => {
+        const c = getRoomConnectionCounts(r);
+        const l = buildLobbySnapshot(r);
+        const isCurrent = r.code === focusRoom.code;
+        return `
+            <tr style="border-bottom: 1px solid #1e293b; ${isCurrent ? 'background: rgba(251,191,36,0.12);' : ''}">
+                <td style="padding: 6px 8px; font-weight: bold;"><a href="/status?room=${encodeURIComponent(r.code)}" style="color:#fde047;">#${r.code}</a></td>
+                <td style="padding: 6px 8px;">${r.hostTitle}</td>
+                <td style="padding: 6px 8px;">${l.connectedCount}/${l.totalHouses}</td>
+                <td style="padding: 6px 8px;">🖥️ ${c.projectors} • ✈️ ${c.players} • ☎️ ${c.activePhones}</td>
+                <td style="padding: 6px 8px;">${r.gameState.showPaused ? 'מושהה ⏸️' : r.currentRound.active ? 'פתוח ✅' : 'המתנה ⏳'}</td>
+            </tr>
+        `;
+    }).join('');
+
+    const diagRows = focusRoom.recentYemotEvents.length > 0
+        ? focusRoom.recentYemotEvents.map((ev) => `
             <tr style="border-bottom: 1px solid #1e293b;">
                 <td style="padding: 6px 8px;">${ev.time}</td>
                 <td style="padding: 6px 8px; direction: ltr;">${ev.phone}</td>
@@ -722,28 +946,43 @@ app.get('/status', (req, res) => {
                 <td style="padding: 6px 8px; color: #34d399; font-weight: bold;">${ev.result}</td>
             </tr>
         `).join('')
-        : '<tr><td colspan="5" style="padding: 10px; color: #94a3b8;">טרם נקלטו אירועים מימות המשיח מאז הפעלת השרת</td></tr>';
+        : '<tr><td colspan="5" style="padding: 10px; color: #94a3b8;">טרם נקלטו אירועים מימות המשיח בחדר זה</td></tr>';
 
     res.send(`
         <html dir="rtl" lang="he">
-        <head><meta charset="utf-8"><title>סטטוס שרת v3.9 - המרוץ לאור</title></head>
-        <body style="font-family: sans-serif; text-align: center; padding: 36px; background: #030611; color: #fef08a; line-height: 1.8;">
-            <h1>🕎 שרת "המרוץ לאור" (מהדורת אולפן v3.9) פעיל בענן!</h1>
-            <div style="max-width: 720px; margin: 20px auto; padding: 22px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
-                <p style="font-size: 17px; margin: 6px 0;">
-                    ☎️ מספר המשחק (ימות המשיח): <strong>${gameState.phoneNumber} (שלוחה ${gameState.phoneExt})</strong><br>
-                    🏠 בתים מחוברים בלובי כעת: <strong>${lobby.connectedCount} / ${lobby.totalHouses}</strong> (טלפונים על הקו: ${counts.activePhones} | ממופים: ${mappedCount})<br>
-                    🖥️ מסכי מקרן מחוברים: <strong>${counts.projectors}</strong><br>
-                    ✈️ אחים מחו״ל מחוברים ב-/play: <strong>${counts.players}</strong>
+        <head><meta charset="utf-8"><title>סטטוס שרת v4.0 Multi-Room - המרוץ לאור</title></head>
+        <body style="font-family: sans-serif; text-align: center; padding: 30px; background: #030611; color: #fef08a; line-height: 1.8;">
+            <h1>🕎 שרת "המרוץ לאור" (v4.0 Multi-Room SaaS) פעיל בענן!</h1>
+            <div style="max-width: 780px; margin: 18px auto; padding: 20px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
+                <p style="font-size: 16px; margin: 6px 0;">
+                    🏷️ חדר מוצג: <strong>#${focusRoom.code} (${focusRoom.hostTitle})</strong> • סה״כ חדרים פעילים בשרת: <strong>${activeRooms.size}</strong><br>
+                    ☎️ מספר המשחק (ימות המשיח): <strong>${focusRoom.gameState.phoneNumber} (שלוחה ${focusRoom.gameState.phoneExt})</strong><br>
+                    🏠 בתים מחוברים בלובי: <strong>${lobby.connectedCount} / ${lobby.totalHouses}</strong> (טלפונים על הקו: ${counts.activePhones} | ממופים: ${mappedCount})<br>
+                    🖥️ מסכי מקרן: <strong>${counts.projectors}</strong> • ✈️ אחים ב-/play: <strong>${counts.players}</strong>
                     ${onlinePlayers.length ? `(${onlinePlayers.map((p) => p.houseName).join(', ')})` : ''}<br>
-                    📞 סטטוס סיבוב: <strong>${gameState.showPaused ? 'מושהה ⏸️' : currentRound.active ? 'פתוח להצבעה ✅' : 'ממתין לשאלה הבאה ⏳'}</strong><br>
-                    🎙️ קבצי מנחה בענן: <strong>${hostCount}</strong> • 🗣️ קולות בתים ועקיצות: <strong>${housesCount}</strong> • 🎵 שירי רקע: <strong>${bgmCount}</strong><br>
-                    🔑 קוד כניסה לחו״ל (PIN): <strong>${gameState.pin}</strong>
+                    📞 סטטוס סיבוב: <strong>${focusRoom.gameState.showPaused ? 'מושהה ⏸️' : focusRoom.currentRound.active ? 'פתוח להצבעה ✅' : 'ממתין לשאלה הבאה ⏳'}</strong><br>
+                    🎙️ קבצי מנחה: <strong>${hostCount}</strong> • 🗣️ קולות בתים: <strong>${housesCount}</strong> • 🎵 שירי רקע: <strong>${bgmCount}</strong> • 🔑 PIN: <strong>${focusRoom.gameState.pin}</strong>
                 </p>
             </div>
 
-            <div style="max-width: 720px; margin: 18px auto; padding: 18px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
-                <h3 style="margin: 0 0 10px 0; color: #38bdf8;">📡 יומן אבחון חי – 8 אירועים אחרונים מימות המשיח</h3>
+            <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
+                <h3 style="margin: 0 0 8px 0; color: #fbbf24;">🏢 חדרי משחק פעילים ומבודדים כעת (${activeRooms.size})</h3>
+                <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #334155; color: #fde047;">
+                            <th style="padding: 6px 8px; text-align: right;">קוד חדר</th>
+                            <th style="padding: 6px 8px; text-align: right;">שם אירוע</th>
+                            <th style="padding: 6px 8px; text-align: right;">בתים</th>
+                            <th style="padding: 6px 8px; text-align: right;">חיבורים</th>
+                            <th style="padding: 6px 8px; text-align: right;">סטטוס</th>
+                        </tr>
+                    </thead>
+                    <tbody>${roomRows}</tbody>
+                </table>
+            </div>
+
+            <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
+                <h3 style="margin: 0 0 8px 0; color: #38bdf8;">📡 יומן אבחון חי (חדר #${focusRoom.code}) – 8 אירועים אחרונים מימות המשיח</h3>
                 <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                     <thead>
                         <tr style="border-bottom: 2px solid #334155; color: #fde047;">
@@ -760,8 +999,8 @@ app.get('/status', (req, res) => {
 
             <p style="color: #cbd5e1; font-size: 15px;">
                 <a href="/" style="color:#fde047; font-weight:bold;">📺 למסך המקרן הראשי</a> &nbsp;•&nbsp;
-                <a href="/play" style="color:#34d399; font-weight:bold;">✈️ למסך הקליקר והווידאו לחו״ל (/play)</a> &nbsp;•&nbsp;
-                API לימות המשיח: <code>/yemot</code>
+                <a href="/play/${encodeURIComponent(focusRoom.code)}" style="color:#34d399; font-weight:bold;">✈️ למסך /play/${focusRoom.code}</a> &nbsp;•&nbsp;
+                API לימות המשיח: <code>/yemot</code> (או <code>/yemot?multi=1</code>)
             </p>
         </body>
         </html>
@@ -769,37 +1008,92 @@ app.get('/status', (req, res) => {
 });
 
 // ============================================================================
-// 5. נקודת הקצה של ימות המשיח (type=api) – קו נקי, שקט, maxK דינמי ו-0 יחידות!
+// 5. נקודת הקצה של ימות המשיח (type=api) – תמיכה ב-Multi-Room + זיכרון 12 שעות + 0 יחידות!
 // ============================================================================
+function findActiveCallRoom(callId) {
+    for (const room of activeRooms.values()) {
+        if (room.activeYemotCalls.has(callId)) {
+            return room;
+        }
+    }
+    return null;
+}
+
 app.all('/yemot', (req, res) => {
     try {
         const params = { ...req.query, ...req.body };
         const callId = String(params.ApiCallId || `call_${Date.now()}`);
         const phone = normalizePhone(params.ApiPhone);
         const now = Date.now();
+        const isMultiMode = String(params.multi || '') === '1' || YEMOT_MULTI_ROOM_ENV;
+        const explicitRoomCode = sanitizeRoomCode(params.room || params.roomCode);
 
-        // טיפול בניתוק שיחה מימות המשיח (hangup=yes)
+        // 1. טיפול בניתוק שיחה מימות המשיח (hangup=yes)
         if (String(params.hangup || '').toLowerCase() === 'yes') {
-            const existing = activeYemotCalls.get(callId);
-            const targetPhone = (existing && existing.phone) || phone;
-            const hIdHangup = resolveHouseIdFromPhone(targetPhone);
-            const houseHangup = hIdHangup ? getHouseById(hIdHangup) : null;
-            activeYemotCalls.delete(callId);
-            if (markPhoneCallEnded(targetPhone, callId)) {
-                broadcastLobbyUpdate();
+            const roomFromCall = findActiveCallRoom(callId)
+                || (explicitRoomCode && getRoom(explicitRoomCode))
+                || getRememberedRoomForPhone(phone)
+                || getRoom(DEFAULT_ROOM_CODE);
+
+            if (roomFromCall) {
+                const existing = roomFromCall.activeYemotCalls.get(callId);
+                const targetPhone = (existing && existing.phone) || phone;
+                const hIdHangup = resolveHouseIdFromPhone(roomFromCall, targetPhone);
+                const houseHangup = hIdHangup ? getHouseById(roomFromCall, hIdHangup) : null;
+                roomFromCall.activeYemotCalls.delete(callId);
+                if (markPhoneCallEnded(roomFromCall, targetPhone, callId)) {
+                    broadcastLobbyUpdate(roomFromCall);
+                }
+                recordYemotDiagEvent(roomFromCall, {
+                    phone: targetPhone,
+                    houseName: houseHangup ? houseHangup.shortName : 'לא ממופה',
+                    action: 'ניתוק שיחה',
+                    result: 'התנתק מהקו'
+                });
             }
-            recordYemotDiagEvent({
-                phone: targetPhone,
-                houseName: houseHangup ? houseHangup.shortName : 'לא ממופה',
-                action: 'ניתוק שיחה',
-                result: 'התנתק מהקו'
-            });
             res.type('text/plain; charset=utf-8');
             return res.send('ok');
         }
 
-        // זיהוי דינמי של המפתח הגבוה ביותר שהגיע מהשיחה (k1, k2, ... kN)
-        // מונע לולאות גם בשיחה רציפה של שעה+ או לאחר אתחול שרת!
+        // 2. איתור החדר המתאים לשיחה:
+        //    עדיפות א׳: שיחה שכבר רשומה בחדר
+        //    עדיפות ב׳: פרמטר ?room=XXXX (קו ייעודי) או הקשת קוד משחק (params.rc)
+        //    עדיפות ג׳: זיכרון אוטומטי ל-12 שעות למספר הטלפון
+        //    עדיפות ד׳: במצב Multi-Room משותף — מבקש קוד משחק בן 4 ספרות; במצב רגיל — חדר ברירת המחדל
+        let room = findActiveCallRoom(callId);
+
+        if (!room && explicitRoomCode) {
+            room = getOrCreateRoom(explicitRoomCode);
+        }
+
+        if (!room && params.rc && String(params.rc).toLowerCase() !== 'none') {
+            const enteredCode = sanitizeRoomCode(params.rc);
+            const foundByCode = getRoom(enteredCode);
+            if (foundByCode) {
+                room = foundByCode;
+                rememberPhoneRoom(phone, room.code);
+            } else {
+                res.type('text/plain; charset=utf-8');
+                return res.send(`read=${YEMOT_INVALID_ROOM_PROMPT}=rc,no,4,4,15,No,,,,,1,Ok,none`);
+            }
+        }
+
+        if (!room) {
+            room = getRememberedRoomForPhone(phone);
+        }
+
+        if (!room) {
+            if (isMultiMode) {
+                res.type('text/plain; charset=utf-8');
+                return res.send(`read=${YEMOT_ROOM_PROMPT}=rc,no,4,4,20,No,,,,,1,Ok,none`);
+            }
+            room = getOrCreateRoom(DEFAULT_ROOM_CODE);
+        }
+
+        // שמירת שיוך הטלפון לחדר בזיכרון ל-12 שעות (חיוג חוזר מהיר לאחר ניתוק)
+        rememberPhoneRoom(phone, room.code);
+
+        // 3. זיהוי דינמי של המפתח הגבוה ביותר שהגיע מהשיחה (k1, k2, ... kN)
         let maxPresentK = 0;
         for (const key of Object.keys(params)) {
             const match = /^k(\d+)$/.exec(key);
@@ -809,7 +1103,7 @@ app.all('/yemot', (req, res) => {
             }
         }
 
-        let callInfo = activeYemotCalls.get(callId);
+        let callInfo = room.activeYemotCalls.get(callId);
         const isFirstHit = !callInfo;
         if (!callInfo) {
             callInfo = {
@@ -818,31 +1112,29 @@ app.all('/yemot', (req, res) => {
                 connectedAt: now,
                 lastSeenAt: now
             };
-            activeYemotCalls.set(callId, callInfo);
+            room.activeYemotCalls.set(callId, callInfo);
         } else {
             callInfo.lastSeenAt = now;
             if (phone !== 'unknown') callInfo.phone = phone;
         }
 
-        const resolvedHouseId = resolveHouseIdFromPhone(callInfo.phone);
-        const resolvedHouse = resolvedHouseId ? getHouseById(resolvedHouseId) : null;
+        const resolvedHouseId = resolveHouseIdFromPhone(room, callInfo.phone);
+        const resolvedHouse = resolvedHouseId ? getHouseById(room, resolvedHouseId) : null;
         const houseName = resolvedHouse ? resolvedHouse.shortName : 'לא ממופה';
 
-        // עדכון נוכחות הטלפון במסך הלובי החי (נדלק ירוק ברגע החיוג לשלוחה 7!)
-        const presenceChanged = markPhoneConnected(callInfo.phone, callId);
+        const presenceChanged = markPhoneConnected(room, callInfo.phone, callId);
         if (presenceChanged) {
-            broadcastLobbyUpdate();
+            broadcastLobbyUpdate(room);
         }
 
-        // בדיקה האם התקבלה הקשה חדשה מעבר למה שכבר טופל בשיחה הזו
+        // 4. קליטת הקשה חדשה (kN)
         if (maxPresentK > callInfo.lastHandledK) {
             const rawVal = String(params[`k${maxPresentK}`] || '').trim();
             callInfo.lastHandledK = maxPresentK;
             const nextK = maxPresentK + 1;
 
-            // "none" מגיע רק מרענון שקט אחרי 45 שניות של המתנה (שומר על הקו ער!)
             if (rawVal && rawVal.toLowerCase() !== 'none') {
-                const voteResult = registerIncomingVote({
+                const voteResult = registerIncomingVote(room, {
                     phone: callInfo.phone,
                     houseId: null,
                     answer: rawVal,
@@ -858,7 +1150,7 @@ app.all('/yemot', (req, res) => {
                                 ? 'מושהה ⏸️'
                                 : 'ספרה לא תקינה';
 
-                recordYemotDiagEvent({
+                recordYemotDiagEvent(room, {
                     phone: callInfo.phone,
                     houseName,
                     action: `הקשה ${rawVal} (k${maxPresentK})`,
@@ -871,15 +1163,14 @@ app.all('/yemot', (req, res) => {
         }
 
         if (isFirstHit) {
-            recordYemotDiagEvent({
+            recordYemotDiagEvent(room, {
                 phone: callInfo.phone,
                 houseName,
-                action: 'התחבר לשלוחה',
+                action: `התחבר לחדר #${room.code}`,
                 result: resolvedHouse ? 'מזוהה על הקו ✅' : 'ממתין לשיוך לבית ⚠️'
             });
         }
 
-        // כניסה ראשונית לשלוחה 7 – המתנה שקטה ל-k1 (או לשלב הבא)
         const nextExpectedK = Math.max(1, callInfo.lastHandledK + 1);
         res.type('text/plain; charset=utf-8');
         return res.send(`read=m-1006=k${nextExpectedK},no,1,1,45,No,,,,,1,Ok,none`);
@@ -891,12 +1182,17 @@ app.all('/yemot', (req, res) => {
 });
 
 // ============================================================================
-// 6. חיבור WebSocket בזמן אמת (מקרן ראשי + אחים מחו"ל ב-/play + WebRTC)
+// 6. חיבור WebSocket בזמן אמת (מבודד לחדר — מקרן + אחים ב-/play + WebRTC)
 // ============================================================================
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+    const parsedUrl = req && req.url ? url.parse(req.url, true) : { query: {} };
+    const initialRoomCode = sanitizeRoomCode(parsedUrl.query && parsedUrl.query.room) || DEFAULT_ROOM_CODE;
+    const initialRoom = getOrCreateRoom(initialRoomCode);
+
     ws.clientId = `c_${clientIdSequence++}_${Math.random().toString(36).slice(2, 6)}`;
+    ws.roomCode = initialRoom.code;
     ws.isAlive = true;
-    ws.role = 'projector'; // ברירת מחדל לתאימות מלאה עם המקרן
+    ws.role = 'projector';
     ws.houseId = null;
     ws.playerName = '';
     ws.rtcJoined = false;
@@ -907,23 +1203,8 @@ wss.on('connection', (ws) => {
         ws.isAlive = true;
     });
 
-    // שליחת סטטוס ראשוני בעת התחברות
-    safeSend(ws, {
-        type: 'SYNC_STATE',
-        clientId: ws.clientId,
-        serverTime: Date.now(),
-        active: currentRound.active,
-        showPaused: gameState.showPaused,
-        roundId: currentRound.roundId,
-        allVotes: getSortedResponses(),
-        onlinePlayers: getOnlinePlayersSummary(),
-        lobby: buildLobbySnapshot(),
-        pin: gameState.pin,
-        phoneNumber: gameState.phoneNumber,
-        phoneExt: gameState.phoneExt,
-        meetFallbackUrl: gameState.meetFallbackUrl,
-        houses: gameState.houses
-    });
+    // שליחת סטטוס ראשוני עבור החדר שאליו התחבר הלקוח
+    safeSend(ws, buildInitialSyncPayload(initialRoom, ws));
 
     ws.on('message', (rawMsg) => {
         ws.isAlive = true;
@@ -942,17 +1223,56 @@ wss.on('connection', (ws) => {
             }
 
             // =================================================================
+            // ניהול חדרים (יצירת חדר חדש / מעבר לחדר ספציפי)
+            // =================================================================
+            if (data.type === 'CREATE_ROOM') {
+                const requestedCode = sanitizeRoomCode(data.roomCode);
+                const newRoom = requestedCode && !activeRooms.has(requestedCode)
+                    ? createRoomSession(requestedCode, data)
+                    : createRoomSession(generateUniqueRoomCode(), data);
+
+                ws.roomCode = newRoom.code;
+                ws.role = 'projector';
+                safeSend(ws, {
+                    type: 'ROOM_CREATED',
+                    roomCode: newRoom.code,
+                    pin: newRoom.gameState.pin,
+                    sync: buildInitialSyncPayload(newRoom, ws)
+                });
+                return;
+            }
+
+            if (data.type === 'JOIN_ROOM' && data.roomCode) {
+                const targetRoom = getOrCreateRoom(data.roomCode);
+                ws.roomCode = targetRoom.code;
+                if (data.role === 'projector' || data.role === 'player') {
+                    ws.role = data.role;
+                }
+                safeSend(ws, buildInitialSyncPayload(targetRoom, ws));
+                return;
+            }
+
+            // החדר הפעיל של החיבור הנוכחי
+            let room = getClientRoom(ws);
+
+            // =================================================================
             // הודעות ממסך המקרן הראשי (Projector)
             // =================================================================
             if (data.type === 'REGISTER_PROJECTOR') {
+                if (data.roomCode) {
+                    room = getOrCreateRoom(data.roomCode);
+                    ws.roomCode = room.code;
+                }
                 ws.role = 'projector';
                 safeSend(ws, {
                     type: 'PLAYERS_UPDATED',
-                    onlinePlayers: getOnlinePlayersSummary()
+                    roomCode: room.code,
+                    onlinePlayers: getOnlinePlayersSummary(room)
                 });
                 safeSend(ws, {
                     type: 'LOBBY_UPDATED',
-                    lobby: buildLobbySnapshot()
+                    roomCode: room.code,
+                    lobby: buildLobbySnapshot(room)
                 });
                 return;
             }
@@ -960,41 +1280,46 @@ wss.on('connection', (ws) => {
             if (data.type === 'REQUEST_LOBBY') {
                 safeSend(ws, {
                     type: 'LOBBY_UPDATED',
-                    lobby: buildLobbySnapshot()
+                    roomCode: room.code,
+                    lobby: buildLobbySnapshot(room)
                 });
                 return;
             }
 
-            // שיוך והסרה מהירה של מספר טלפון בודד (זוגות 2+ טלפונים)
             if (data.type === 'MAP_PHONE_QUICK') {
-                if (mapSinglePhoneInState(data.phone, data.houseId)) {
-                    broadcastLobbyUpdate();
+                if (mapSinglePhoneInState(room, data.phone, data.houseId)) {
+                    broadcastLobbyUpdate(room);
                 }
                 return;
             }
 
             if (data.type === 'UNMAP_PHONE_QUICK') {
-                if (unmapSinglePhoneInState(data.phone)) {
-                    broadcastLobbyUpdate();
+                if (unmapSinglePhoneInState(room, data.phone)) {
+                    broadcastLobbyUpdate(room);
                 }
                 return;
             }
 
-            // סנכרון בתים, ניקוד, מיפוי טלפונים, מספר טלפון וקוד PIN מהמקרן
-            // כולל הגנה מפני מחיקת 20 טלפונים כאשר מתחברת לשונית דפדפן ריקה!
+            // סנכרון בתים, ניקוד, מיפוי טלפונים, מספר טלפון וקוד PIN לחדר זה בלבד
             if (data.type === 'SYNC_GAME_STATE') {
+                if (data.roomCode) {
+                    room = getOrCreateRoom(data.roomCode);
+                    ws.roomCode = room.code;
+                }
                 ws.role = 'projector';
+                const gs = room.gameState;
+
                 if (typeof data.pin === 'string' && data.pin.trim().length >= 2) {
-                    gameState.pin = data.pin.trim();
+                    gs.pin = data.pin.trim();
                 }
                 if (typeof data.phoneNumber === 'string' && data.phoneNumber.trim()) {
-                    gameState.phoneNumber = data.phoneNumber.trim();
+                    gs.phoneNumber = data.phoneNumber.trim();
                 }
                 if (data.phoneExt !== undefined && String(data.phoneExt).trim()) {
-                    gameState.phoneExt = String(data.phoneExt).trim();
+                    gs.phoneExt = String(data.phoneExt).trim();
                 }
                 if (typeof data.meetFallbackUrl === 'string') {
-                    gameState.meetFallbackUrl = data.meetFallbackUrl.trim();
+                    gs.meetFallbackUrl = data.meetFallbackUrl.trim();
                 }
 
                 if (Array.isArray(data.houses) && data.houses.length > 0) {
@@ -1012,17 +1337,16 @@ wss.on('connection', (ws) => {
 
                     const shouldReplacePhones = incomingPhonesCount > 0 || data.forceClearPhones === true;
 
-                    // שמירת טלפונים קיימים לפי בית במקרה שלשונית ריקה התחברה
                     const existingPhonesByHouse = new Map();
-                    gameState.houses.forEach((h) => {
+                    gs.houses.forEach((h) => {
                         existingPhonesByHouse.set(Number(h.id), Array.isArray(h.phones) ? h.phones.slice() : []);
                     });
 
                     if (shouldReplacePhones) {
-                        gameState.phoneToHouseId.clear();
+                        gs.phoneToHouseId.clear();
                     }
 
-                    gameState.houses = data.houses.map((h) => {
+                    gs.houses = data.houses.map((h) => {
                         const id = Number(h.id);
                         let phones = [];
                         if (shouldReplacePhones) {
@@ -1032,7 +1356,8 @@ wss.on('connection', (ws) => {
                                 if (clean !== 'unknown' && clean.length >= 7 && !seen.has(clean)) {
                                     seen.add(clean);
                                     phones.push(clean);
-                                    gameState.phoneToHouseId.set(clean, id);
+                                    gs.phoneToHouseId.set(clean, id);
+                                    rememberPhoneRoom(clean, room.code);
                                 }
                             });
                         } else {
@@ -1051,25 +1376,26 @@ wss.on('connection', (ws) => {
                 }
 
                 if (data.screen && typeof data.screen === 'object') {
-                    gameState.screen = { ...gameState.screen, ...data.screen };
+                    gs.screen = { ...gs.screen, ...data.screen };
                 }
 
-                broadcastPlayerSync();
-                broadcastLobbyUpdate();
+                broadcastPlayerSync(room);
+                broadcastLobbyUpdate(room);
                 return;
             }
 
-            // תחילת שלב קריאת שאלה (משודר מיד לאחים בחו"ל כדי שיקראו יחד עם הסלון!)
             if (data.type === 'START_READING') {
                 ws.role = 'projector';
-                currentRound.active = false;
-                currentRound.paused = false;
-                currentRound.pausedAt = null;
-                currentRound.responsesByPhone.clear();
-                currentRound.responsesByHouseId.clear();
-                currentRound.roundId = data.roundId || `read_${Date.now()}`;
+                const gs = room.gameState;
+                const cr = room.currentRound;
+                cr.active = false;
+                cr.paused = false;
+                cr.pausedAt = null;
+                cr.responsesByPhone.clear();
+                cr.responsesByHouseId.clear();
+                cr.roundId = data.roundId || `read_${Date.now()}`;
 
-                gameState.screen = {
+                gs.screen = {
                     phase: 'reading',
                     stageId: data.stageId || null,
                     stageTitle: data.stageTitle || '',
@@ -1084,23 +1410,24 @@ wss.on('connection', (ws) => {
                     readDelaySec: Number(data.readDelaySec || 8),
                     extraTimeLabel: String(data.extraTimeLabel || ''),
                     phaseStartedAt: Date.now(),
-                    paused: Boolean(gameState.showPaused),
-                    pauseReason: gameState.pauseReason || '',
+                    paused: Boolean(gs.showPaused),
+                    pauseReason: gs.pauseReason || '',
                     reveal: null,
                     buzzerWinner: null
                 };
-                broadcastPlayerSync();
+                broadcastPlayerSync(room);
                 return;
             }
 
-            // פתיחת סיבוב הצבעה או באזזר
             if (data.type === 'START_ROUND') {
                 ws.role = 'projector';
+                const gs = room.gameState;
                 const mode = data.mode === 'buzzer' ? 'buzzer' : 'quiz';
-                currentRound = {
+
+                room.currentRound = {
                     active: true,
-                    paused: Boolean(gameState.showPaused),
-                    pausedAt: gameState.showPaused ? Date.now() : null,
+                    paused: Boolean(gs.showPaused),
+                    pausedAt: gs.showPaused ? Date.now() : null,
                     mode,
                     roundId: data.roundId || `r_${Date.now()}`,
                     questionTitle: data.questionTitle || '',
@@ -1110,80 +1437,83 @@ wss.on('connection', (ws) => {
                     responsesByHouseId: new Map()
                 };
 
-                gameState.screen = {
-                    ...gameState.screen,
+                gs.screen = {
+                    ...gs.screen,
                     phase: mode === 'buzzer' ? 'buzzer_waiting' : 'answering',
-                    stageId: data.stageId !== undefined ? data.stageId : gameState.screen.stageId,
-                    stageTitle: data.stageTitle || gameState.screen.stageTitle,
-                    stageTheme: data.stageTheme || gameState.screen.stageTheme || (data.stageId ? `candle-theme-${data.stageId}` : ''),
-                    questionTag: data.questionTag || gameState.screen.questionTag,
-                    questionTitle: data.questionTitle || gameState.screen.questionTitle,
-                    questionText: data.questionText || data.questionTitle || gameState.screen.questionText,
-                    options: Array.isArray(data.options) && data.options.length ? data.options : gameState.screen.options,
-                    isGolden: data.isGolden !== undefined ? Boolean(data.isGolden) : gameState.screen.isGolden,
-                    isPoll: data.isPoll !== undefined ? Boolean(data.isPoll) : gameState.screen.isPoll,
-                    durationSec: Number(data.durationSec || gameState.screen.durationSec || 10),
-                    extraTimeLabel: data.extraTimeLabel !== undefined ? String(data.extraTimeLabel || '') : (gameState.screen.extraTimeLabel || ''),
-                    phaseStartedAt: currentRound.startTime,
-                    paused: Boolean(gameState.showPaused),
-                    pauseReason: gameState.pauseReason || '',
+                    stageId: data.stageId !== undefined ? data.stageId : gs.screen.stageId,
+                    stageTitle: data.stageTitle || gs.screen.stageTitle,
+                    stageTheme: data.stageTheme || gs.screen.stageTheme || (data.stageId ? `candle-theme-${data.stageId}` : ''),
+                    questionTag: data.questionTag || gs.screen.questionTag,
+                    questionTitle: data.questionTitle || gs.screen.questionTitle,
+                    questionText: data.questionText || data.questionTitle || gs.screen.questionText,
+                    options: Array.isArray(data.options) && data.options.length ? data.options : gs.screen.options,
+                    isGolden: data.isGolden !== undefined ? Boolean(data.isGolden) : gs.screen.isGolden,
+                    isPoll: data.isPoll !== undefined ? Boolean(data.isPoll) : gs.screen.isPoll,
+                    durationSec: Number(data.durationSec || gs.screen.durationSec || 10),
+                    extraTimeLabel: data.extraTimeLabel !== undefined ? String(data.extraTimeLabel || '') : (gs.screen.extraTimeLabel || ''),
+                    phaseStartedAt: room.currentRound.startTime,
+                    paused: Boolean(gs.showPaused),
+                    pauseReason: gs.pauseReason || '',
                     reveal: null,
                     buzzerWinner: null
                 };
 
-                broadcastToRole('projector', {
+                broadcastToRoomRole(room, 'projector', {
                     type: 'ROUND_STARTED',
-                    roundId: currentRound.roundId,
-                    startTime: currentRound.startTime
+                    roomCode: room.code,
+                    roundId: room.currentRound.roundId,
+                    startTime: room.currentRound.startTime
                 });
-                broadcastPlayerSync();
+                broadcastPlayerSync(room);
                 return;
             }
 
-            // עצור / המשך תוכנית גלובלי או השהיית שעון
             if (data.type === 'SHOW_PAUSED' || data.type === 'PAUSE_ROUND') {
-                setShowPausedState(Boolean(data.paused), data.reason);
+                setShowPausedState(room, Boolean(data.paused), data.reason);
                 return;
             }
 
-            // עצירת סיבוב
             if (data.type === 'STOP_ROUND') {
-                currentRound.active = false;
-                currentRound.paused = false;
-                currentRound.pausedAt = null;
+                const gs = room.gameState;
+                const cr = room.currentRound;
+                cr.active = false;
+                cr.paused = false;
+                cr.pausedAt = null;
 
                 if (data.reveal) {
-                    gameState.screen.phase = 'revealed';
-                    gameState.screen.reveal = data.reveal;
+                    gs.screen.phase = 'revealed';
+                    gs.screen.reveal = data.reveal;
                 } else if (data.nextPhase) {
-                    gameState.screen.phase = data.nextPhase;
+                    gs.screen.phase = data.nextPhase;
                 } else if (
-                    gameState.screen.phase === 'answering' ||
-                    gameState.screen.phase === 'reading' ||
-                    gameState.screen.phase === 'buzzer_waiting'
+                    gs.screen.phase === 'answering' ||
+                    gs.screen.phase === 'reading' ||
+                    gs.screen.phase === 'buzzer_waiting'
                 ) {
-                    gameState.screen.phase = 'idle';
+                    gs.screen.phase = 'idle';
                 }
 
-                broadcastToRole('projector', {
+                broadcastToRoomRole(room, 'projector', {
                     type: 'ROUND_STOPPED',
-                    roundId: currentRound.roundId,
-                    allVotes: getSortedResponses()
+                    roomCode: room.code,
+                    roundId: cr.roundId,
+                    allVotes: getSortedResponses(room)
                 });
-                broadcastPlayerSync();
+                broadcastPlayerSync(room);
                 return;
             }
 
-            // שידור תוצאות חשיפה מפורטות לאחים בחו"ל (תוך שמירת מערך הטלפונים לכל בית)
             if (data.type === 'REVEAL_RESULT') {
-                currentRound.active = false;
-                currentRound.paused = false;
+                const gs = room.gameState;
+                room.currentRound.active = false;
+                room.currentRound.paused = false;
+
                 if (Array.isArray(data.houses)) {
                     const existingPhonesByHouse = new Map();
-                    gameState.houses.forEach((h) => {
+                    gs.houses.forEach((h) => {
                         existingPhonesByHouse.set(Number(h.id), Array.isArray(h.phones) ? h.phones.slice() : []);
                     });
-                    gameState.houses = data.houses.map((h) => {
+                    gs.houses = data.houses.map((h) => {
                         const id = Number(h.id);
                         return {
                             id,
@@ -1198,15 +1528,14 @@ wss.on('connection', (ws) => {
                         };
                     });
                 }
-                gameState.screen.phase = 'revealed';
-                gameState.screen.reveal = data.reveal || null;
-                broadcastPlayerSync();
+                gs.screen.phase = 'revealed';
+                gs.screen.reveal = data.reveal || null;
+                broadcastPlayerSync(room);
                 return;
             }
 
-            // סימולציית הצבעה לבדיקה מהמקרן
-            if (data.type === 'SIMULATE_VOTE' && currentRound.active) {
-                registerIncomingVote({
+            if (data.type === 'SIMULATE_VOTE' && room.currentRound.active) {
+                registerIncomingVote(room, {
                     phone: data.phone,
                     houseId: data.houseId || null,
                     answer: data.answer,
@@ -1216,18 +1545,29 @@ wss.on('connection', (ws) => {
             }
 
             // =================================================================
-            // הודעות מאחים מחו"ל בדף הקליקר והווידאו הבינלאומי (/play)
+            // הודעות משחקנים בדף הקליקר והווידאו הבינלאומי (/play או /play/:roomCode)
             // =================================================================
             if (data.type === 'JOIN_PLAYER') {
+                const requestedRoomCode = sanitizeRoomCode(data.roomCode);
+                if (requestedRoomCode) {
+                    const targetRoom = getRoom(requestedRoomCode);
+                    if (!targetRoom) {
+                        safeSend(ws, { type: 'JOIN_ERROR', message: `חדר משחק #${requestedRoomCode} לא נמצא – בדקו את הקישור מול המארח.` });
+                        return;
+                    }
+                    room = targetRoom;
+                    ws.roomCode = room.code;
+                }
+
                 const requestedPin = String(data.pin || '').trim();
                 const houseId = Number(data.houseId);
-                const house = getHouseById(houseId);
+                const house = getHouseById(room, houseId);
 
                 if (!house) {
                     safeSend(ws, { type: 'JOIN_ERROR', message: 'נא לבחור בית מהרשימה.' });
                     return;
                 }
-                if (gameState.pin && requestedPin !== gameState.pin) {
+                if (room.gameState.pin && requestedPin !== room.gameState.pin) {
                     safeSend(ws, { type: 'JOIN_ERROR', message: 'קוד המשפחה (PIN) שגוי – בדקו מול הסלון.' });
                     return;
                 }
@@ -1238,13 +1578,15 @@ wss.on('connection', (ws) => {
 
                 safeSend(ws, {
                     type: 'JOIN_OK',
+                    roomCode: room.code,
                     clientId: ws.clientId,
                     house,
-                    sync: buildPlayerSyncPayload(house.id)
+                    sync: buildPlayerSyncPayload(room, house.id)
                 });
 
-                broadcastToRole('projector', {
+                broadcastToRoomRole(room, 'projector', {
                     type: 'PLAYERS_UPDATED',
+                    roomCode: room.code,
                     joined: {
                         clientId: ws.clientId,
                         houseId: house.id,
@@ -1252,20 +1594,19 @@ wss.on('connection', (ws) => {
                         houseIcon: house.icon,
                         playerName: ws.playerName
                     },
-                    onlinePlayers: getOnlinePlayersSummary()
+                    onlinePlayers: getOnlinePlayersSummary(room)
                 });
-                broadcastLobbyUpdate();
+                broadcastLobbyUpdate(room);
                 return;
             }
 
-            // הצבעה או באזזר מאח בחו"ל דרך דף /play
             if (data.type === 'PLAYER_VOTE') {
                 if (ws.role !== 'player' || !ws.houseId) {
                     safeSend(ws, { type: 'VOTE_REJECTED', reason: 'not_joined' });
                     return;
                 }
 
-                const result = registerIncomingVote({
+                const result = registerIncomingVote(room, {
                     phone: null,
                     houseId: ws.houseId,
                     answer: data.answer,
@@ -1275,7 +1616,8 @@ wss.on('connection', (ws) => {
                 if (result.accepted) {
                     safeSend(ws, {
                         type: 'VOTE_ACK',
-                        roundId: currentRound.roundId,
+                        roomCode: room.code,
+                        roundId: room.currentRound.roundId,
                         answer: result.entry.answer,
                         elapsedMs: result.entry.elapsedMs,
                         rank: result.entry.rank || 1
@@ -1289,7 +1631,6 @@ wss.on('connection', (ws) => {
                 return;
             }
 
-            // שליחת ד"ש ומחיאות כפיים מחו"ל ישירות למסך המקרן בסלון!
             if (data.type === 'OVERSEAS_CHEER') {
                 if (ws.role !== 'player' || !ws.houseId) return;
 
@@ -1301,12 +1642,13 @@ wss.on('connection', (ws) => {
                 }
                 lastCheerByClient.set(ws, now);
 
-                const house = getHouseById(ws.houseId);
+                const house = getHouseById(room, ws.houseId);
                 const emoji = String(data.emoji || '✈️👏').slice(0, 8);
                 const text = String(data.message || 'ד״ש חם מחו״ל!').trim().slice(0, 60);
 
-                broadcastToRole('projector', {
+                broadcastToRoomRole(room, 'projector', {
                     type: 'OVERSEAS_CHEER',
+                    roomCode: room.code,
                     houseId: ws.houseId,
                     houseName: house ? house.shortName : `בית ${ws.houseId}`,
                     houseIcon: house ? house.icon : '✈️',
@@ -1321,15 +1663,14 @@ wss.on('connection', (ws) => {
             }
 
             // =================================================================
-            // מנוע WebRTC Signaling דו-כיווני (וידאו ושמע חי בין המקרן ל-/play)
-            // חוזה נקי ללא התנגשויות (Glare-Free): המקרן תמיד יוזם RTC_OFFER!
+            // מנוע WebRTC Signaling דו-כיווני מבודד לחדר (אפס זליגה בין לקוחות!)
             // =================================================================
             if (data.type === 'RTC_JOIN') {
                 ws.rtcJoined = true;
                 ws.videoActive = Boolean(data.videoActive);
                 ws.micActive = Boolean(data.micActive);
 
-                const house = ws.houseId ? getHouseById(ws.houseId) : null;
+                const house = ws.houseId ? getHouseById(room, ws.houseId) : null;
                 const peerInfo = {
                     peerId: ws.clientId,
                     role: ws.role,
@@ -1346,27 +1687,26 @@ wss.on('connection', (ws) => {
                     micActive: ws.micActive
                 };
 
-                // שולחים למצטרף את רשימת הצד הנגדי שכבר בחדר הווידאו
                 const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
                 safeSend(ws, {
                     type: 'RTC_PEERS_LIST',
-                    peers: getActiveRtcPeers(oppositeRole)
+                    peers: getActiveRtcPeers(room, oppositeRole)
                 });
 
-                // מעדכנים את הצד הנגדי על הצטרפות המשתתף החדש
-                broadcastToRole(oppositeRole, {
+                broadcastToRoomRole(room, oppositeRole, {
                     type: 'RTC_PEER_JOINED',
                     peer: peerInfo
                 }, ws);
 
                 if (ws.role === 'projector') {
-                    broadcastPlayerSync();
+                    broadcastPlayerSync(room);
                 } else {
-                    broadcastToRole('projector', {
+                    broadcastToRoomRole(room, 'projector', {
                         type: 'PLAYERS_UPDATED',
-                        onlinePlayers: getOnlinePlayersSummary()
+                        roomCode: room.code,
+                        onlinePlayers: getOnlinePlayersSummary(room)
                     });
-                    broadcastLobbyUpdate();
+                    broadcastLobbyUpdate(room);
                 }
                 return;
             }
@@ -1377,20 +1717,21 @@ wss.on('connection', (ws) => {
                     ws.videoActive = false;
                     ws.micActive = false;
                     const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
-                    broadcastToRole(oppositeRole, {
+                    broadcastToRoomRole(room, oppositeRole, {
                         type: 'RTC_PEER_LEFT',
                         peerId: ws.clientId,
                         houseId: ws.houseId || null
                     }, ws);
 
                     if (ws.role === 'projector') {
-                        broadcastPlayerSync();
+                        broadcastPlayerSync(room);
                     } else {
-                        broadcastToRole('projector', {
+                        broadcastToRoomRole(room, 'projector', {
                             type: 'PLAYERS_UPDATED',
-                            onlinePlayers: getOnlinePlayersSummary()
+                            roomCode: room.code,
+                            onlinePlayers: getOnlinePlayersSummary(room)
                         });
-                        broadcastLobbyUpdate();
+                        broadcastLobbyUpdate(room);
                     }
                 }
                 return;
@@ -1400,7 +1741,7 @@ wss.on('connection', (ws) => {
                 ws.videoActive = Boolean(data.videoActive);
                 ws.micActive = Boolean(data.micActive);
                 const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
-                broadcastToRole(oppositeRole, {
+                broadcastToRoomRole(room, oppositeRole, {
                     type: 'RTC_PEER_STATE',
                     peerId: ws.clientId,
                     houseId: ws.houseId || null,
@@ -1408,15 +1749,14 @@ wss.on('connection', (ws) => {
                     micActive: ws.micActive
                 }, ws);
                 if (ws.role === 'player') {
-                    broadcastLobbyUpdate();
+                    broadcastLobbyUpdate(room);
                 }
                 return;
             }
 
             if (data.type === 'RTC_REQUEST_OFFER') {
-                // מאפשר לשחקן מחו"ל שהפעיל מצלמה/מיקרופון לבקש חיבור מחדש נקי מהמקרן
-                const house = ws.houseId ? getHouseById(ws.houseId) : null;
-                broadcastToRole('projector', {
+                const house = ws.houseId ? getHouseById(room, ws.houseId) : null;
+                broadcastToRoomRole(room, 'projector', {
                     type: 'RTC_REQUEST_OFFER',
                     peer: {
                         peerId: ws.clientId,
@@ -1434,7 +1774,7 @@ wss.on('connection', (ws) => {
             }
 
             if (data.type === 'RTC_OFFER' && data.targetId && data.sdp) {
-                const target = findClientById(data.targetId);
+                const target = findClientByIdInRoom(room, data.targetId);
                 if (target) {
                     safeSend(target, {
                         type: 'RTC_OFFER',
@@ -1448,7 +1788,7 @@ wss.on('connection', (ws) => {
             }
 
             if (data.type === 'RTC_ANSWER' && data.targetId && data.sdp) {
-                const target = findClientById(data.targetId);
+                const target = findClientByIdInRoom(room, data.targetId);
                 if (target) {
                     safeSend(target, {
                         type: 'RTC_ANSWER',
@@ -1462,7 +1802,7 @@ wss.on('connection', (ws) => {
             }
 
             if (data.type === 'RTC_ICE' && data.targetId && data.candidate) {
-                const target = findClientById(data.targetId);
+                const target = findClientByIdInRoom(room, data.targetId);
                 if (target) {
                     safeSend(target, {
                         type: 'RTC_ICE',
@@ -1474,8 +1814,7 @@ wss.on('connection', (ws) => {
             }
 
             if (data.type === 'RTC_TALK_MODE') {
-                // הודעה מהמקרן כשהמשפחה לוחצת "🎤 דבר עם חו״ל" (מגדילה מסך ומדברת איתם)
-                broadcastToRole('player', {
+                broadcastToRoomRole(room, 'player', {
                     type: 'RTC_TALK_MODE',
                     active: Boolean(data.active),
                     message: data.message || (data.active ? '🎤 הסלון מדבר איתכם עכשיו בשידור חי!' : '')
@@ -1487,30 +1826,34 @@ wss.on('connection', (ws) => {
     });
 
     ws.on('close', () => {
+        const room = getRoom(ws.roomCode);
+        if (!room) return;
+
         if (ws.rtcJoined) {
             const oppositeRole = ws.role === 'projector' ? 'player' : 'projector';
-            broadcastToRole(oppositeRole, {
+            broadcastToRoomRole(room, oppositeRole, {
                 type: 'RTC_PEER_LEFT',
                 peerId: ws.clientId,
                 houseId: ws.houseId || null
             }, ws);
             if (ws.role === 'projector') {
-                broadcastPlayerSync();
+                broadcastPlayerSync(room);
             }
         }
 
         if (ws.role === 'player') {
-            broadcastToRole('projector', {
+            broadcastToRoomRole(room, 'projector', {
                 type: 'PLAYERS_UPDATED',
-                onlinePlayers: getOnlinePlayersSummary()
+                roomCode: room.code,
+                onlinePlayers: getOnlinePlayersSummary(room)
             });
-            broadcastLobbyUpdate();
+            broadcastLobbyUpdate(room);
         }
     });
 });
 
 // ============================================================================
-// 7. Heartbeat כל 20 שנ׳ + ניקוי שיחות ימות המשיח שהתנתקו בשקט (עבור הלובי)
+// 7. Heartbeat כל 20 שנ׳ + ניקוי שיחות ימות המשיח וחדרים לא פעילים
 // ============================================================================
 const heartbeatInterval = setInterval(() => {
     wss.clients.forEach((ws) => {
@@ -1527,35 +1870,54 @@ const heartbeatInterval = setInterval(() => {
     });
 }, 20000);
 
-// ימות המשיח מרענן כל 45 שניות; אם שיחה לא שלחה אות מעל 115 שניות – מסמנים שהתנתקה!
 const yemotPresenceCleanupInterval = setInterval(() => {
     const now = Date.now();
-    let changed = false;
 
-    activeYemotCalls.forEach((info, callId) => {
-        if (now - info.lastSeenAt > 115000) {
-            activeYemotCalls.delete(callId);
-            if (markPhoneCallEnded(info.phone, callId)) {
-                changed = true;
+    // ניקוי שיחות שהתנתקו בשקט בכל החדרים
+    activeRooms.forEach((room) => {
+        let changed = false;
+        room.activeYemotCalls.forEach((info, callId) => {
+            if (now - info.lastSeenAt > 115000) {
+                room.activeYemotCalls.delete(callId);
+                if (markPhoneCallEnded(room, info.phone, callId)) {
+                    changed = true;
+                }
+            }
+        });
+        if (changed) {
+            broadcastLobbyUpdate(room);
+        }
+
+        // ניקוי חדרים זמניים (לא חדר ברירת המחדל) שנותרו ריקים מעל 24 שעות
+        if (room.code !== DEFAULT_ROOM_CODE && now - room.lastActivityAt > IDLE_ROOM_TTL_MS) {
+            const counts = getRoomConnectionCounts(room);
+            if (counts.projectors === 0 && counts.players === 0 && counts.activePhones === 0) {
+                if (room.lobbyBroadcastTimer) clearTimeout(room.lobbyBroadcastTimer);
+                activeRooms.delete(room.code);
             }
         }
     });
 
-    if (changed) {
-        broadcastLobbyUpdate();
-    }
+    // ניקוי זיכרון שיוך טלפון -> חדר שפג תוקפו (מעל 12 שעות)
+    phoneToRoomMemory.forEach((rec, phoneKey) => {
+        if (now - rec.updatedAt > PHONE_ROOM_MEMORY_TTL_MS) {
+            phoneToRoomMemory.delete(phoneKey);
+        }
+    });
 }, 30000);
 
 wss.on('close', () => {
     clearInterval(heartbeatInterval);
     clearInterval(yemotPresenceCleanupInterval);
-    if (lobbyBroadcastTimer) {
-        clearTimeout(lobbyBroadcastTimer);
-        lobbyBroadcastTimer = null;
-    }
+    activeRooms.forEach((room) => {
+        if (room.lobbyBroadcastTimer) {
+            clearTimeout(room.lobbyBroadcastTimer);
+            room.lobbyBroadcastTimer = null;
+        }
+    });
 });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-    console.log(`Hanukkah Studio Server v3.9 listening on port ${PORT}`);
+    console.log(`Hanukkah Studio Multi-Room Server v4.0 listening on port ${PORT} (Default Room: #${DEFAULT_ROOM_CODE})`);
 });
