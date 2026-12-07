@@ -1,33 +1,31 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – פעימה 4)
-   חלונית הגדרות v3.5 ועורך החלפת כל סוגי השאלות: public/js/editor.js
+   המרוץ לאור - מהדורת אולפן פרימיום (v4.1 – פעימה 2ד-2: עורך אירועים, מיתוג וקבוצות 2–20)
+   קובץ עורך ההגדרות, המיתוג, הקבוצות והשאלות: public/js/editor.js
    חושף את האובייקט הגלובלי: window.QuestionEditor
 
    כולל:
-   1. השהיה אוטומטית של שעון השאלה בפתיחת החלונית וחזרה בסגירה
-   2. לשונית 1 – תזמונים (8 / 10 / 4), מספר טלפון ושלוחה, PIN לחו״ל,
-      מיקסר עוצמות נפרד (BGM % / Host %), קישור Google Meet גיבוי,
-      ו-4 מתגי v3.5: תזמון חכם לטקסט ארוך, קולות בתים, עקיצות AI וכרזת נר
-   3. לשונית 2 – עורך שאלות חי (oninput לשמירה מיידית בזמן הקלדה ללא אובדן אות!)
-      כולל עדכון אוטומטי של שם זוכה התעודה (recipient) בנר 6
+   1. לשונית "🎉 אירוע, מיתוג וקבוצות (2–20)": בחירת 5 ערכות אירועים לכל השנה,
+      עריכת כותרות, מצב מסחרי נקי, העלאת לוגו אישי (עם דחיסה חכמה ב-Canvas),
+      וניהול קבוצות גמיש מ-2 ועד 20 (הוספה, עריכה, מחיקה, קיצורי כמות ושחזור)
+   2. לשונית "⏱️ תזמונים, טלפון וסאונד": שעוני עצר, מספר טלפון ושלוחה, PIN,
+      מיקסר עוצמות BGM/מנחה, קישור Meet גיבוי וכל 8 מתגי ההתנהגות
+   3. לשונית "📝 עריכת שאלות (שלבים 1–7)": עריכה חיה עם שמירה אוטומטית לשאלות,
+      סקרי פרגון, שאלות נר הזהב ×2, תעודות הסמכה, אתגרי באזזר ומשימות גלגל
    ============================================================================ */
 
 (function () {
     'use strict';
 
-    const HEBREW_LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳'];
-
-    // =========================================================================
-    // 1. מצב פנימי של העורך
-    // =========================================================================
     const editorState = {
-        activeTab: 'timings',
-        selectedCandleId: 1,
-        hasChanges: false
+        activeTab: 'timings', // 'event' | 'timings' | 'questions'
+        activeCandleId: 1,
+        draftLogoDataUrl: '',
+        dirtyEventOrHouses: false,
+        statusTimer: null
     };
 
     // =========================================================================
-    // 2. כלי עזר פנימיים
+    // 1. כלי עזר פנימיים וחיבור בטוח למודולים
     // =========================================================================
     function getData() {
         return window.GameData || null;
@@ -54,15 +52,30 @@
             .replace(/'/g, '&#39;');
     }
 
-    function setStatus(text, isWarning = false) {
+    function showToast(msg) {
+        const app = getApp();
+        if (app && typeof app.showToast === 'function') {
+            app.showToast(msg);
+        }
+    }
+
+    function setEditorStatus(msg, isWarn = false) {
         const el = document.getElementById('editorStatusMsg');
         if (!el) return;
-        el.textContent = text;
-        el.className = isWarning ? 'text-amber-300 font-black' : 'text-emerald-300 font-bold';
+        el.textContent = msg;
+        el.className = isWarn ? 'text-amber-300' : 'text-emerald-300';
+
+        if (editorState.statusTimer) clearTimeout(editorState.statusTimer);
+        editorState.statusTimer = setTimeout(() => {
+            if (el) {
+                el.textContent = 'כל שינוי נשמר אוטומטית בדפדפן בזמן ההקלדה';
+                el.className = 'text-emerald-300';
+            }
+        }, 2800);
     }
 
     // =========================================================================
-    // 3. פתיחה, סגירה ומעבר בין לשוניות החלונית (#settingsModal)
+    // 2. פתיחה, סגירה ומעבר בין 3 הלשוניות (אירוע / תזמונים / שאלות)
     // =========================================================================
     function openModal(initialTab = 'timings') {
         const modal = document.getElementById('settingsModal');
@@ -73,9 +86,14 @@
             clickers.pauseForModal();
         }
 
-        editorState.hasChanges = false;
-        loadTimingsIntoForm();
-        switchTab(initialTab);
+        editorState.dirtyEventOrHouses = false;
+        loadEventTab();
+        loadTimingsTab();
+        renderCandleTabs();
+        renderQuestionsList();
+
+        const validTab = ['event', 'timings', 'questions'].includes(initialTab) ? initialTab : 'timings';
+        switchTab(validTab);
 
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -83,443 +101,553 @@
 
     function closeModal() {
         const modal = document.getElementById('settingsModal');
-        if (modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
+        if (!modal || modal.classList.contains('hidden')) return;
 
-        const clickers = getClickers();
-        if (editorState.hasChanges) {
-            editorState.hasChanges = false;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+
+        if (editorState.dirtyEventOrHouses) {
+            editorState.dirtyEventOrHouses = false;
+            const clickers = getClickers();
             const app = getApp();
+            if (clickers && typeof clickers.syncStateToServer === 'function') {
+                clickers.syncStateToServer();
+            }
             if (app && typeof app.refreshCurrentView === 'function') {
                 app.refreshCurrentView(true);
             }
-        } else if (clickers && typeof clickers.resumeAfterModal === 'function') {
+        }
+
+        const clickers = getClickers();
+        if (clickers && typeof clickers.resumeAfterModal === 'function') {
             clickers.resumeAfterModal();
         }
     }
 
     function switchTab(tabName) {
-        editorState.activeTab = tabName === 'questions' ? 'questions' : 'timings';
+        editorState.activeTab = tabName;
 
-        const timingsPane = document.getElementById('settingsTabTimings');
-        const questionsPane = document.getElementById('settingsTabQuestions');
-        const btnTimings = document.getElementById('settingsTabBtnTimings');
-        const btnQuestions = document.getElementById('settingsTabBtnQuestions');
-
-        if (!timingsPane || !questionsPane) return;
-
-        if (editorState.activeTab === 'questions') {
-            timingsPane.classList.add('hidden');
-            questionsPane.classList.remove('hidden');
-            questionsPane.classList.add('flex');
-
-            if (btnQuestions) {
-                btnQuestions.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-amber-400 text-slate-950 shadow';
+        const tabs = {
+            event: {
+                panel: document.getElementById('settingsTabEvent'),
+                btn: document.getElementById('settingsTabBtnEvent')
+            },
+            timings: {
+                panel: document.getElementById('settingsTabTimings'),
+                btn: document.getElementById('settingsTabBtnTimings')
+            },
+            questions: {
+                panel: document.getElementById('settingsTabQuestions'),
+                btn: document.getElementById('settingsTabBtnQuestions')
             }
-            if (btnTimings) {
-                btnTimings.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700';
+        };
+
+        const activeBtnCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-amber-400 text-slate-950 shadow';
+        const idleBtnCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700';
+
+        Object.entries(tabs).forEach(([key, refs]) => {
+            const isActive = key === tabName;
+            if (refs.panel) {
+                refs.panel.classList.toggle('hidden', !isActive);
+                if (key === 'questions') {
+                    refs.panel.classList.toggle('flex', isActive);
+                }
             }
-            renderAll();
-        } else {
-            questionsPane.classList.add('hidden');
-            questionsPane.classList.remove('flex');
-            timingsPane.classList.remove('hidden');
-
-            if (btnTimings) {
-                btnTimings.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-amber-400 text-slate-950 shadow';
+            if (refs.btn) {
+                refs.btn.className = isActive ? activeBtnCls : idleBtnCls;
             }
-            if (btnQuestions) {
-                btnQuestions.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700';
-            }
-            loadTimingsIntoForm();
-        }
-    }
-
-    // =========================================================================
-    // 4. לשונית 1: תזמונים, טלפון, מיקסר ווליום, PIN ומתגי v3.5
-    // =========================================================================
-    function loadTimingsIntoForm() {
-        const data = getData();
-        if (!data) return;
-        const s = data.getSettings();
-
-        const readEl = document.getElementById('settingReadDelay');
-        const answerEl = document.getElementById('settingAnswerTime');
-        const revealEl = document.getElementById('settingRevealTime');
-        const phoneEl = document.getElementById('settingPhoneNumber');
-        const extEl = document.getElementById('settingPhoneExt');
-        const animSpeedEl = document.getElementById('settingAnimSpeed');
-        const pinEl = document.getElementById('settingFamilyPin');
-        const bgmVolEl = document.getElementById('settingBgmVolume');
-        const bgmVolVal = document.getElementById('settingBgmVolumeVal');
-        const hostVolEl = document.getElementById('settingHostVolume');
-        const hostVolVal = document.getElementById('settingHostVolumeVal');
-        const meetUrlEl = document.getElementById('settingMeetFallbackUrl');
-        const autoFlowEl = document.getElementById('settingAutoFlow');
-        const giantEl = document.getElementById('settingGiantWinner');
-        const hostVoiceEl = document.getElementById('settingHostVoice');
-        const autoBuzzerEl = document.getElementById('settingAutoBuzzer');
-        const smartTimersEl = document.getElementById('settingSmartTimers');
-        const houseVoicesEl = document.getElementById('settingHouseVoices');
-        const aiRoastsEl = document.getElementById('settingAiRoasts');
-        const stageBumperEl = document.getElementById('settingStageBumper');
-
-        if (readEl) readEl.value = s.readDelaySec ?? 8;
-        if (answerEl) answerEl.value = s.answerDurationSec ?? 10;
-        if (revealEl) revealEl.value = s.revealDurationSec ?? 4;
-        if (phoneEl) phoneEl.value = s.phoneNumber || '077-532-9536';
-        if (extEl) extEl.value = s.phoneExt || '7';
-        if (animSpeedEl) animSpeedEl.value = s.animSpeed || 'normal';
-        if (pinEl) pinEl.value = s.familyPin || '2026';
-
-        const bgmPct = Math.round((Number(s.bgmVolume ?? 0.35)) * 100);
-        if (bgmVolEl) bgmVolEl.value = bgmPct;
-        if (bgmVolVal) bgmVolVal.textContent = `${bgmPct}%`;
-
-        const hostPct = Math.round((Number(s.hostVolume ?? 1.0)) * 100);
-        if (hostVolEl) hostVolEl.value = hostPct;
-        if (hostVolVal) hostVolVal.textContent = `${hostPct}%`;
-
-        if (meetUrlEl) meetUrlEl.value = s.meetFallbackUrl || '';
-        if (autoFlowEl) autoFlowEl.checked = s.autoFlow !== false;
-        if (giantEl) giantEl.checked = s.giantWinnerEnabled !== false;
-        if (hostVoiceEl) hostVoiceEl.checked = s.hostVoiceEnabled !== false;
-        if (autoBuzzerEl) autoBuzzerEl.checked = s.autoBuzzer !== false;
-        if (smartTimersEl) smartTimersEl.checked = s.smartTimersEnabled !== false;
-        if (houseVoicesEl) houseVoicesEl.checked = s.houseVoicesEnabled !== false;
-        if (aiRoastsEl) aiRoastsEl.checked = s.aiRoastsEnabled !== false;
-        if (stageBumperEl) stageBumperEl.checked = s.stageBumperEnabled !== false;
-    }
-
-    function saveTimings() {
-        const data = getData();
-        const app = getApp();
-        const audio = getAudio();
-        const clickers = getClickers();
-        if (!data) return;
-
-        const readVal = Math.max(0, Math.min(15, Number(document.getElementById('settingReadDelay')?.value ?? 8)));
-        const answerVal = Math.max(3, Math.min(60, Number(document.getElementById('settingAnswerTime')?.value ?? 10)));
-        const revealVal = Math.max(2, Math.min(30, Number(document.getElementById('settingRevealTime')?.value ?? 4)));
-        const phoneVal = String(document.getElementById('settingPhoneNumber')?.value || '077-532-9536').trim() || '077-532-9536';
-        const extVal = String(document.getElementById('settingPhoneExt')?.value || '7').trim() || '7';
-        const animSpeedVal = document.getElementById('settingAnimSpeed')?.value || 'normal';
-        const familyPinVal = String(document.getElementById('settingFamilyPin')?.value || '2026').trim() || '2026';
-        const bgmVolVal = Math.max(5, Math.min(100, Number(document.getElementById('settingBgmVolume')?.value ?? 35))) / 100;
-        const hostVolVal = Math.max(10, Math.min(100, Number(document.getElementById('settingHostVolume')?.value ?? 100))) / 100;
-        const meetUrlVal = String(document.getElementById('settingMeetFallbackUrl')?.value || '').trim();
-        const autoFlowVal = Boolean(document.getElementById('settingAutoFlow')?.checked);
-        const giantVal = Boolean(document.getElementById('settingGiantWinner')?.checked);
-        const hostVoiceVal = Boolean(document.getElementById('settingHostVoice')?.checked);
-        const autoBuzzerVal = Boolean(document.getElementById('settingAutoBuzzer')?.checked);
-        const smartTimersVal = document.getElementById('settingSmartTimers') ? Boolean(document.getElementById('settingSmartTimers').checked) : true;
-        const houseVoicesVal = document.getElementById('settingHouseVoices') ? Boolean(document.getElementById('settingHouseVoices').checked) : true;
-        const aiRoastsVal = document.getElementById('settingAiRoasts') ? Boolean(document.getElementById('settingAiRoasts').checked) : true;
-        const stageBumperVal = document.getElementById('settingStageBumper') ? Boolean(document.getElementById('settingStageBumper').checked) : true;
-
-        data.saveSettings({
-            readDelaySec: readVal,
-            answerDurationSec: answerVal,
-            revealDurationSec: revealVal,
-            phoneNumber: phoneVal,
-            phoneExt: extVal,
-            animSpeed: animSpeedVal,
-            familyPin: familyPinVal,
-            bgmVolume: bgmVolVal,
-            hostVolume: hostVolVal,
-            meetFallbackUrl: meetUrlVal,
-            autoFlow: autoFlowVal,
-            giantWinnerEnabled: giantVal,
-            hostVoiceEnabled: hostVoiceVal,
-            autoBuzzer: autoBuzzerVal,
-            smartTimersEnabled: smartTimersVal,
-            houseVoicesEnabled: houseVoicesVal,
-            aiRoastsEnabled: aiRoastsVal,
-            stageBumperEnabled: stageBumperVal
         });
 
-        if (audio) {
-            if (typeof audio.setHostVoiceEnabled === 'function') audio.setHostVoiceEnabled(hostVoiceVal);
-            if (typeof audio.setBgmVolume === 'function') audio.setBgmVolume(bgmVolVal);
-            if (typeof audio.setHostVolume === 'function') audio.setHostVolume(hostVolVal);
-            audio.playSfx('click');
+        if (tabName === 'event') {
+            loadEventTab();
+        } else if (tabName === 'timings') {
+            loadTimingsTab();
+        } else if (tabName === 'questions') {
+            renderCandleTabs();
+            renderQuestionsList();
         }
-        if (app) {
-            if (typeof app.syncPhoneDisplays === 'function') app.syncPhoneDisplays();
-            if (typeof app.syncDrawerTogglesUI === 'function') app.syncDrawerTogglesUI();
-        }
-        if (clickers) {
-            if (typeof clickers.syncStateToServer === 'function') clickers.syncStateToServer();
-            if (typeof clickers.updateVideoControlsUI === 'function') clickers.updateVideoControlsUI();
-        }
-
-        editorState.hasChanges = true;
-        if (app && typeof app.showToast === 'function') {
-            app.showToast(`💾 ההגדרות נשמרו (${readVal}/${answerVal}/${revealVal} שנ׳ | ☎️ ${phoneVal} שלוחה ${extVal})`);
-        }
-        closeModal();
     }
 
-    function resetTimings() {
-        const data = getData();
-        const app = getApp();
-        const audio = getAudio();
-        if (!data) return;
+    // =========================================================================
+    // 3. לשונית 0: סוג אירוע, מיתוג, לוגו אישי וניהול קבוצות גמיש (2–20) - v4.1
+    // =========================================================================
+    function updateLogoPreviewUI(dataUrl) {
+        const img = document.getElementById('settingLogoPreview');
+        const clearBtn = document.getElementById('settingLogoClearBtn');
+        const hasLogo = Boolean(dataUrl && String(dataUrl).trim());
 
-        const reset = data.resetSettings();
-        loadTimingsIntoForm();
-        editorState.hasChanges = true;
-
-        if (audio) {
-            if (typeof audio.setHostVoiceEnabled === 'function') audio.setHostVoiceEnabled(reset.hostVoiceEnabled !== false);
-            if (typeof audio.setBgmVolume === 'function') audio.setBgmVolume(reset.bgmVolume);
-            if (typeof audio.setHostVolume === 'function') audio.setHostVolume(reset.hostVolume);
-            audio.playSfx('click');
-        }
-        if (app) {
-            if (typeof app.syncDrawerTogglesUI === 'function') app.syncDrawerTogglesUI();
-            if (typeof app.showToast === 'function') {
-                app.showToast('↺ ההגדרות אופסו לברירת המחדל (8 / 10 / 4 שנ׳)');
+        if (img) {
+            if (hasLogo) {
+                img.src = dataUrl;
+                img.classList.remove('hidden');
+            } else {
+                img.src = '';
+                img.classList.add('hidden');
             }
         }
+        if (clearBtn) {
+            clearBtn.classList.toggle('hidden', !hasLogo);
+        }
     }
 
-    // =========================================================================
-    // 5. לשונית 2: עורך והחלפת כל סוגי השאלות (נרות 1–7) עם שמירה חיה oninput!
-    // =========================================================================
-    function renderAll() {
-        renderCandleTabs();
-        renderItemsList();
-    }
-
-    function selectCandle(candleId) {
-        editorState.selectedCandleId = Number(candleId) || 1;
-        renderAll();
-    }
-
-    function renderCandleTabs() {
-        const tabsEl = document.getElementById('editorCandleTabs');
+    function renderEventPresetsGrid() {
+        const grid = document.getElementById('eventPresetsGrid');
         const data = getData();
-        if (!tabsEl || !data) return;
+        if (!grid || !data || typeof data.getEventPresets !== 'function') return;
 
-        const editableStages = data.getStages().filter((s) => s.id >= 1 && s.id <= 7);
+        const presets = data.getEventPresets();
+        const activeId = (data.getSettings().eventPreset) || 'hanukkah';
 
-        tabsEl.innerHTML = editableStages.map((s) => {
-            const active = Number(s.id) === Number(editorState.selectedCandleId);
-            const count = Array.isArray(s.items) ? s.items.length : 0;
+        grid.innerHTML = presets.map((p) => {
+            const isSelected = p.id === activeId;
             return `
-                <button onclick="QuestionEditor.selectCandle(${s.id})"
-                        class="px-3 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 ${active ? 'bg-amber-400 text-slate-950 shadow' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
-                    <span>${s.icon}</span>
-                    <span>נר ${s.id}</span>
-                    <span class="px-1.5 py-0.2 rounded-full text-[10px] ${active ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-950 text-amber-300'}">${count}</span>
+                <button type="button" onclick="QuestionEditor.selectEventPreset('${escapeHtml(p.id)}')"
+                        class="text-right p-3 rounded-2xl border-2 transition flex items-start gap-2.5 ${
+                            isSelected
+                                ? 'bg-amber-400/20 border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.28)]'
+                                : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700'
+                        }">
+                    <span class="text-2xl sm:text-3xl shrink-0">${p.icon}</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="font-display font-black text-xs sm:text-sm ${isSelected ? 'text-yellow-200' : 'text-white'} leading-snug">
+                            ${escapeHtml(p.shortLabel)}
+                        </div>
+                        <div class="text-[11px] font-bold text-slate-400 truncate mt-0.5">
+                            ${escapeHtml(p.titleDefault)} • ${escapeHtml(p.stageCountLabel)}
+                        </div>
+                    </div>
+                    ${isSelected ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] shrink-0">פעיל</span>' : ''}
                 </button>
             `;
         }).join('');
     }
 
-    function buildQuizCardHtml(stage, item, idx, total) {
-        const isCert = stage.type === 'certificates';
-        const options = Array.isArray(item.options) && item.options.length === 4
-            ? item.options
-            : ['', '', '', ''];
-        const correct = String(item.correct || '1');
+    function selectEventPreset(presetId) {
+        const data = getData();
+        const audio = getAudio();
+        if (!data || typeof data.applyEventPreset !== 'function') return;
 
-        return `
-            <div class="rounded-2xl bg-slate-900/90 border border-slate-700/90 p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 font-black text-xs">
-                            ${isCert ? '🎓 תעודה' : '❓ שאלה'} #${idx + 1} מתוך ${total}
-                        </span>
-                        <input type="text" value="${escapeHtml(item.tag || '')}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
-                               placeholder="תגית / כותרת משנה"
-                               class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-amber-200 w-48 sm:w-64 focus:border-amber-400 focus:outline-none">
-                    </div>
+        data.applyEventPreset(presetId, { applyDefaultTexts: true });
+        editorState.dirtyEventOrHouses = true;
+        loadEventTab();
 
-                    <div class="flex items-center gap-1">
-                        <button onclick="QuestionEditor.moveItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}
-                                class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black" title="הזז למעלה">⬆️</button>
-                        <button onclick="QuestionEditor.moveItem(${idx}, 1)" ${idx === total - 1 ? 'disabled' : ''}
-                                class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black" title="הזז למטה">⬇️</button>
-                        <button onclick="QuestionEditor.clearItemForReplace(${idx})"
-                                class="px-2.5 py-1 rounded-lg bg-sky-950 hover:bg-sky-800 border border-sky-500/40 text-sky-200 text-xs font-bold" title="נקה שדות כדי לכתוב שאלה חלופית">
-                            🧹 החלף תוכן
-                        </button>
-                        <button onclick="QuestionEditor.deleteItem(${idx})"
-                                class="px-2.5 py-1 rounded-lg bg-rose-950 hover:bg-rose-700 border border-rose-500/40 text-rose-200 text-xs font-bold" title="מחק פריט">
-                            🗑️ מחק
-                        </button>
-                    </div>
-                </div>
+        const app = getApp();
+        if (app) {
+            if (typeof app.syncEventBrandingUI === 'function') app.syncEventBrandingUI();
+            if (typeof app.refreshCurrentView === 'function') app.refreshCurrentView(true);
+        }
+        if (audio) audio.playSfx('click');
 
-                ${isCert ? `
-                    <div>
-                        <label class="block text-[11px] font-black text-yellow-300 mb-1">שם התעודה:</label>
-                        <input type="text" value="${escapeHtml(item.title || '')}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
-                               placeholder="למשל: תעודת אלופי המשפחה"
-                               class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-yellow-200 focus:border-amber-400 focus:outline-none">
-                    </div>
-                ` : ''}
-
-                <div>
-                    <label class="block text-[11px] font-black text-slate-300 mb-1">${isCert ? 'תיאור התעודה:' : 'נוסח השאלה:'}</label>
-                    <textarea rows="2"
-                              oninput="QuestionEditor.updateItemField(${idx}, 'question', this.value)"
-                              placeholder="הקלד כאן את השאלה..."
-                              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white focus:border-amber-400 focus:outline-none">${escapeHtml(item.question || '')}</textarea>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    ${options.map((opt, optIdx) => {
-                        const digit = String(optIdx + 1);
-                        const isRight = correct === digit;
-                        return `
-                            <div class="flex items-center gap-2 p-2 rounded-xl border ${isRight ? 'bg-emerald-950/50 border-emerald-400/70' : 'bg-slate-950/80 border-slate-800'}">
-                                <label class="flex items-center gap-1 cursor-pointer shrink-0" title="סמן כתשובה נכונה">
-                                    <input type="radio" name="correct_${stage.id}_${idx}" value="${digit}"
-                                           ${isRight ? 'checked' : ''}
-                                           onchange="QuestionEditor.updateItemField(${idx}, 'correct', '${digit}')"
-                                           class="w-4 h-4 accent-emerald-400">
-                                    <span class="text-xs font-black ${isRight ? 'text-emerald-300' : 'text-slate-300'}">${digit} (${HEBREW_LETTERS[optIdx]})</span>
-                                </label>
-                                <input type="text" value="${escapeHtml(opt)}"
-                                       oninput="QuestionEditor.updateOption(${idx}, ${optIdx}, this.value)"
-                                       placeholder="אפשרות ${digit}"
-                                       class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs sm:text-sm font-bold text-white focus:border-amber-400 focus:outline-none">
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center pt-1">
-                    <div class="lg:col-span-6">
-                        <label class="block text-[11px] font-black text-emerald-300 mb-1">הודעת חשיפה / הסבר קצר:</label>
-                        <input type="text" value="${escapeHtml(item.explanation || '')}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'explanation', this.value)"
-                               placeholder="טקסט שיוצג בחשיפת התשובה..."
-                               class="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-bold text-emerald-100 focus:border-emerald-400 focus:outline-none">
-                    </div>
-
-                    <div class="lg:col-span-2">
-                        <label class="block text-[11px] font-black text-amber-300 mb-1">ניקוד בסיס:</label>
-                        <input type="number" min="5" max="100" step="5" value="${Number(item.points || 15)}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 15)"
-                               class="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-center text-white">
-                    </div>
-
-                    <div class="lg:col-span-4 flex flex-wrap items-center gap-3 pt-4">
-                        <label class="flex items-center gap-1.5 text-xs font-black text-yellow-300 cursor-pointer">
-                            <input type="checkbox" ${item.isGolden ? 'checked' : ''}
-                                   onchange="QuestionEditor.updateItemField(${idx}, 'isGolden', this.checked)"
-                                   class="w-4 h-4 accent-amber-400">
-                            <span>⚡ נר הזהב (×2)</span>
-                        </label>
-
-                        ${!isCert ? `
-                            <label class="flex items-center gap-1.5 text-xs font-black text-sky-300 cursor-pointer">
-                                <input type="checkbox" ${item.isPoll ? 'checked' : ''}
-                                       onchange="QuestionEditor.updateItemField(${idx}, 'isPoll', this.checked)"
-                                       class="w-4 h-4 accent-sky-400">
-                                <span>📊 סקר קהל</span>
-                            </label>
-                        ` : ''}
-                    </div>
-                </div>
-            </div>
-        `;
+        const branding = data.getEventBranding();
+        showToast(`${branding.preset.icon} ערכת "${branding.preset.shortLabel}" הופעלה!`);
     }
 
-    function buildBuzzerCardHtml(stage, item, idx, total) {
-        return `
-            <div class="rounded-2xl bg-slate-900/90 border border-rose-500/40 p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-black text-xs">
-                            🚨 אתגר אבא המורה #${idx + 1} מתוך ${total}
-                        </span>
-                        <input type="text" value="${escapeHtml(item.tag || '')}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
-                               class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-rose-200 w-48">
-                    </div>
+    function loadEventTab() {
+        const data = getData();
+        if (!data || typeof data.getEventBranding !== 'function') return;
 
-                    <div class="flex items-center gap-1">
-                        <button onclick="QuestionEditor.moveItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-800 disabled:opacity-30 text-xs font-black">⬆️</button>
-                        <button onclick="QuestionEditor.moveItem(${idx}, 1)" ${idx === total - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-800 disabled:opacity-30 text-xs font-black">⬇️</button>
-                        <button onclick="QuestionEditor.deleteItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-950 hover:bg-rose-700 text-rose-200 text-xs font-bold">🗑️ מחק</button>
-                    </div>
-                </div>
+        const b = data.getEventBranding();
+        editorState.draftLogoDataUrl = b.customLogoDataUrl || '';
 
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-                    <div class="md:col-span-6">
-                        <label class="block text-[11px] font-black text-amber-300 mb-1">כותרת האתגר:</label>
-                        <input type="text" value="${escapeHtml(item.title || '')}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
-                               class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-white">
-                    </div>
-                    <div class="md:col-span-3">
-                        <label class="block text-[11px] font-black text-emerald-300 mb-1">טיימר משימה (שניות):</label>
-                        <input type="number" min="5" max="120" value="${Number(item.timerSec || 15)}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'timerSec', Number(this.value) || 15)"
-                               class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-center text-white">
-                    </div>
-                    <div class="md:col-span-3">
-                        <label class="block text-[11px] font-black text-amber-300 mb-1">ניקוד למצטיין (100):</label>
-                        <input type="number" min="5" max="100" step="5" value="${Number(item.points || 20)}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 20)"
-                               class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-center text-white">
-                    </div>
-                </div>
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val != null ? String(val) : '';
+        };
+        const setChk = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = Boolean(val);
+        };
 
-                <div>
-                    <label class="block text-[11px] font-black text-slate-300 mb-1">תיאור המשימה מול אבא המורה:</label>
-                    <textarea rows="2"
-                              oninput="QuestionEditor.updateItemField(${idx}, 'prompt', this.value)"
-                              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white">${escapeHtml(item.prompt || '')}</textarea>
-                </div>
-            </div>
-        `;
+        setVal('settingEventTitle', b.eventTitle);
+        setVal('settingEventSubtitle', b.eventSubtitle);
+        setVal('settingHonoreeName', b.honoreeName);
+        setVal('settingStageUnitName', b.stageUnitName);
+        setVal('settingStageUnitPlural', b.stageUnitPlural);
+        setChk('settingCommercialMode', b.commercialMode);
+        updateLogoPreviewUI(editorState.draftLogoDataUrl);
+
+        renderEventPresetsGrid();
+        renderEventHousesList();
     }
 
-    function buildWheelCardHtml(item, idx, total) {
-        return `
-            <div class="rounded-2xl bg-slate-900/90 border border-pink-500/40 p-4 space-y-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-pink-500/20 border border-pink-400/40 text-pink-200 font-black text-xs">
-                            🎡 משימת גלגל #${idx + 1} מתוך ${total}
-                        </span>
-                        <input type="text" value="${escapeHtml(item.tag || '')}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
-                               class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-pink-200 w-36">
-                    </div>
+    function handleLogoFileSelect(inputEl) {
+        try {
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (!file) return;
+            if (!file.type || !file.type.startsWith('image/')) {
+                showToast('⚠️ נא לבחור קובץ תמונה תקין (PNG / JPG / WebP)');
+                return;
+            }
 
-                    <div class="flex items-center gap-2">
-                        <label class="text-xs font-black text-amber-300">נק׳:</label>
-                        <input type="number" min="5" max="100" step="5" value="${Number(item.points || 20)}"
-                               oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value) || 20)"
-                               class="w-16 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-black text-center text-white">
-                        <button onclick="QuestionEditor.deleteItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-950 hover:bg-rose-700 text-rose-200 text-xs font-bold">🗑️ מחק</button>
-                    </div>
-                </div>
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const rawSrc = ev && ev.target ? ev.target.result : '';
+                if (!rawSrc) return;
 
-                <textarea rows="2"
-                          oninput="QuestionEditor.updateItemField(${idx}, 'text', this.value)"
-                          class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white">${escapeHtml(item.text || '')}</textarea>
-            </div>
-        `;
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        // דחיסה חכמה ב-Canvas לשמירה מהירה וקלה ב-localStorage
+                        const maxW = 360;
+                        const maxH = 140;
+                        const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
+                        const w = Math.max(1, Math.round(img.width * ratio));
+                        const h = Math.max(1, Math.round(img.height * ratio));
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        if (ctx) {
+                            ctx.clearRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+                            editorState.draftLogoDataUrl = canvas.toDataURL('image/png');
+                        } else {
+                            editorState.draftLogoDataUrl = String(rawSrc);
+                        }
+                        editorState.dirtyEventOrHouses = true;
+                        updateLogoPreviewUI(editorState.draftLogoDataUrl);
+                        showToast('🖼️ הלוגו נטען! לחץ "💾 שמור מיתוג ואירוע" להחלה');
+                    } catch (err) {
+                        showToast('⚠️ שגיאה בעיבוד התמונה');
+                    }
+                };
+                img.onerror = () => showToast('⚠️ לא ניתן לטעון את קובץ התמונה');
+                img.src = rawSrc;
+            };
+            reader.readAsDataURL(file);
+        } catch (err) {
+            showToast('⚠️ שגיאה בבחירת הלוגו');
+        }
     }
 
-    function renderItemsList() {
+    function clearCustomLogo() {
+        editorState.draftLogoDataUrl = '';
+        editorState.dirtyEventOrHouses = true;
+        const inp = document.getElementById('settingLogoFileInput');
+        if (inp) inp.value = '';
+        updateLogoPreviewUI('');
+        showToast('🗑️ הלוגו האישי הוסר');
+    }
+
+    function renderEventHousesList() {
+        const listEl = document.getElementById('eventHousesEditorList');
+        const badgeEl = document.getElementById('eventHousesCountBadge');
+        const data = getData();
+        if (!listEl || !data) return;
+
+        const houses = data.getHouses();
+        const canRemove = houses.length > (data.MIN_HOUSES || 2);
+
+        if (badgeEl) {
+            badgeEl.textContent = `${houses.length} קבוצות`;
+        }
+
+        listEl.innerHTML = houses.map((h, idx) => `
+            <div class="rounded-xl bg-black/60 border border-slate-700/90 p-2.5 flex items-center gap-2">
+                <span class="text-xs font-black text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
+                <input type="text" maxlength="4" value="${escapeHtml(h.icon)}"
+                       onchange="QuestionEditor.updateHouseField(${h.id}, 'icon', this.value)"
+                       title="אייקון / אימוג׳י"
+                       class="w-10 px-1 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-center text-base focus:border-amber-400 focus:outline-none shrink-0">
+                <input type="text" maxlength="32" value="${escapeHtml(h.name)}"
+                       onchange="QuestionEditor.updateHouseField(${h.id}, 'name', this.value)"
+                       placeholder="שם הקבוצה / הבית"
+                       class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-xs sm:text-sm font-bold text-white focus:border-amber-400 focus:outline-none">
+                <input type="color" value="${escapeHtml(h.color || '#f59e0b')}"
+                       onchange="QuestionEditor.updateHouseField(${h.id}, 'color', this.value)"
+                       title="צבע הקבוצה"
+                       class="w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer shrink-0">
+                <button type="button"
+                        ${canRemove ? '' : 'disabled'}
+                        onclick="QuestionEditor.removeHouseRow(${h.id})"
+                        class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-rose-600 disabled:opacity-30 text-slate-300 hover:text-white font-black text-xs shrink-0 transition"
+                        title="הסר קבוצה">
+                    ✕
+                </button>
+            </div>
+        `).join('');
+    }
+
+    function updateHouseField(houseId, field, value) {
+        const data = getData();
+        if (!data || typeof data.updateHouse !== 'function') return;
+
+        const payload = {};
+        payload[field] = value;
+        data.updateHouse(houseId, payload);
+        editorState.dirtyEventOrHouses = true;
+
+        const app = getApp();
+        if (app && typeof app.renderScoreboard === 'function') {
+            app.renderScoreboard();
+        }
+    }
+
+    function addNewHouse() {
+        const data = getData();
+        const audio = getAudio();
+        if (!data || typeof data.addHouse !== 'function') return;
+
+        const added = data.addHouse();
+        if (!added) {
+            showToast(`⚠️ ניתן להגדיר עד ${data.MAX_HOUSES || 20} קבוצות מקסימום`);
+            return;
+        }
+        editorState.dirtyEventOrHouses = true;
+        renderEventHousesList();
+        const app = getApp();
+        if (app && typeof app.renderScoreboard === 'function') app.renderScoreboard();
+        if (audio) audio.playSfx('click');
+        showToast(`➕ נוספה קבוצה: ${added.icon} ${added.name}`);
+    }
+
+    function removeHouseRow(houseId) {
+        const data = getData();
+        const audio = getAudio();
+        if (!data || typeof data.removeHouse !== 'function') return;
+
+        if (!data.removeHouse(houseId)) {
+            showToast(`⚠️ חייבות להישאר לפחות ${data.MIN_HOUSES || 2} קבוצות במשחק`);
+            return;
+        }
+        editorState.dirtyEventOrHouses = true;
+        renderEventHousesList();
+        const app = getApp();
+        if (app && typeof app.renderScoreboard === 'function') app.renderScoreboard();
+        if (audio) audio.playSfx('click');
+    }
+
+    function setQuickHouseCount(count) {
+        const data = getData();
+        const audio = getAudio();
+        if (!data || typeof data.setHouseCount !== 'function') return;
+
+        data.setHouseCount(count);
+        editorState.dirtyEventOrHouses = true;
+        renderEventHousesList();
+        const app = getApp();
+        if (app && typeof app.renderScoreboard === 'function') app.renderScoreboard();
+        if (audio) audio.playSfx('click');
+        showToast(`👥 מספר הקבוצות עודכן ל-${data.getHouses().length}!`);
+    }
+
+    function resetHousesDefault() {
+        const data = getData();
+        const audio = getAudio();
+        if (!data || typeof data.resetHousesToDefault !== 'function') return;
+
+        data.resetHousesToDefault();
+        editorState.dirtyEventOrHouses = true;
+        renderEventHousesList();
+        const app = getApp();
+        if (app && typeof app.renderScoreboard === 'function') app.renderScoreboard();
+        if (audio) audio.playSfx('click');
+        showToast('↺ שוחזרו 10 בתי המקור של משפחת תורג׳מן');
+    }
+
+    function saveEventBranding() {
+        const data = getData();
+        const audio = getAudio();
+        const clickers = getClickers();
+        const app = getApp();
+        if (!data) return;
+
+        const getVal = (id) => {
+            const el = document.getElementById(id);
+            return el ? String(el.value || '').trim() : '';
+        };
+        const getChk = (id) => {
+            const el = document.getElementById(id);
+            return Boolean(el && el.checked);
+        };
+
+        data.saveSettings({
+            eventTitle: getVal('settingEventTitle'),
+            eventSubtitle: getVal('settingEventSubtitle'),
+            honoreeName: getVal('settingHonoreeName'),
+            stageUnitName: getVal('settingStageUnitName'),
+            stageUnitPlural: getVal('settingStageUnitPlural'),
+            commercialMode: getChk('settingCommercialMode'),
+            customLogoDataUrl: editorState.draftLogoDataUrl
+        });
+
+        editorState.dirtyEventOrHouses = false;
+        if (clickers && typeof clickers.syncStateToServer === 'function') {
+            clickers.syncStateToServer();
+        }
+        if (app) {
+            if (typeof app.syncEventBrandingUI === 'function') app.syncEventBrandingUI();
+            if (typeof app.refreshCurrentView === 'function') app.refreshCurrentView(true);
+        }
+        if (audio) audio.playSfx('bonus');
+        showToast('💾 מיתוג האירוע והקבוצות נשמרו והוחלו בהצלחה!');
+        closeModal();
+    }
+
+    // =========================================================================
+    // 4. לשונית 1: הגדרות תזמונים, טלפון, PIN, מיקסר ווליום ומתגי התנהגות
+    // =========================================================================
+    function loadTimingsTab() {
+        const data = getData();
+        if (!data) return;
+        const s = data.getSettings();
+
+        const setVal = (id, v) => {
+            const el = document.getElementById(id);
+            if (el) el.value = v;
+        };
+        const setChk = (id, v) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = Boolean(v);
+        };
+
+        setVal('settingReadDelay', s.readDelaySec ?? 8);
+        setVal('settingAnswerTime', s.answerDurationSec ?? 10);
+        setVal('settingRevealTime', s.revealDurationSec ?? 4);
+        setVal('settingPhoneNumber', s.phoneNumber || '077-532-9536');
+        setVal('settingPhoneExt', s.phoneExt || '7');
+        setVal('settingAnimSpeed', s.animSpeed || 'normal');
+        setVal('settingFamilyPin', s.familyPin || '2026');
+        setVal('settingMeetFallbackUrl', s.meetFallbackUrl || '');
+
+        const bgmPct = Math.round((s.bgmVolume ?? 0.35) * 100);
+        const hostPct = Math.round((s.hostVolume ?? 1.0) * 100);
+        setVal('settingBgmVolume', bgmPct);
+        setVal('settingHostVolume', hostPct);
+
+        const bgmValEl = document.getElementById('settingBgmVolumeVal');
+        const hostValEl = document.getElementById('settingHostVolumeVal');
+        if (bgmValEl) bgmValEl.textContent = `${bgmPct}%`;
+        if (hostValEl) hostValEl.textContent = `${hostPct}%`;
+
+        setChk('settingAutoFlow', s.autoFlow !== false);
+        setChk('settingGiantWinner', s.giantWinnerEnabled !== false);
+        setChk('settingHostVoice', s.hostVoiceEnabled !== false);
+        setChk('settingAutoBuzzer', s.autoBuzzer !== false);
+        setChk('settingSmartTimers', s.smartTimersEnabled !== false);
+        setChk('settingHouseVoices', s.houseVoicesEnabled !== false);
+        setChk('settingAiRoasts', s.aiRoastsEnabled !== false);
+        setChk('settingStageBumper', s.stageBumperEnabled !== false);
+    }
+
+    function saveTimings() {
+        const data = getData();
+        const audio = getAudio();
+        const clickers = getClickers();
+        const app = getApp();
+        if (!data) return;
+
+        const getNum = (id, fallback) => {
+            const el = document.getElementById(id);
+            const n = el ? Number(el.value) : NaN;
+            return Number.isFinite(n) ? n : fallback;
+        };
+        const getStr = (id, fallback = '') => {
+            const el = document.getElementById(id);
+            return el ? String(el.value || '').trim() : fallback;
+        };
+        const getChk = (id) => {
+            const el = document.getElementById(id);
+            return Boolean(el && el.checked);
+        };
+
+        const bgmVol = Math.max(0.05, Math.min(1, getNum('settingBgmVolume', 35) / 100));
+        const hostVol = Math.max(0.1, Math.min(1, getNum('settingHostVolume', 100) / 100));
+        const hostVoiceOn = getChk('settingHostVoice');
+
+        data.saveSettings({
+            readDelaySec: getNum('settingReadDelay', 8),
+            answerDurationSec: getNum('settingAnswerTime', 10),
+            revealDurationSec: getNum('settingRevealTime', 4),
+            phoneNumber: getStr('settingPhoneNumber', '077-532-9536'),
+            phoneExt: getStr('settingPhoneExt', '7'),
+            animSpeed: getStr('settingAnimSpeed', 'normal'),
+            familyPin: getStr('settingFamilyPin', '2026'),
+            meetFallbackUrl: getStr('settingMeetFallbackUrl', ''),
+            bgmVolume: bgmVol,
+            hostVolume: hostVol,
+            autoFlow: getChk('settingAutoFlow'),
+            giantWinnerEnabled: getChk('settingGiantWinner'),
+            hostVoiceEnabled: hostVoiceOn,
+            autoBuzzer: getChk('settingAutoBuzzer'),
+            smartTimersEnabled: getChk('settingSmartTimers'),
+            houseVoicesEnabled: getChk('settingHouseVoices'),
+            aiRoastsEnabled: getChk('settingAiRoasts'),
+            stageBumperEnabled: getChk('settingStageBumper')
+        });
+
+        if (audio) {
+            audio.setBgmVolume(bgmVol);
+            audio.setHostVolume(hostVol);
+            audio.setHostVoiceEnabled(hostVoiceOn);
+            audio.playSfx('click');
+        }
+        if (clickers) {
+            clickers.syncStateToServer();
+            clickers.updateVideoControlsUI();
+        }
+        if (app) {
+            app.syncPhoneDisplays();
+            app.syncDrawerTogglesUI();
+        }
+
+        showToast('💾 ההגדרות נשמרו וסונכרנו בהצלחה!');
+        closeModal();
+    }
+
+    function resetTimings() {
+        const data = getData();
+        const audio = getAudio();
+        if (!data) return;
+
+        data.resetSettings();
+        loadTimingsTab();
+        if (audio) audio.playSfx('click');
+        showToast('↺ התזמונים אופסו לברירת המחדל (8 / 10 / 4)');
+    }
+
+    // =========================================================================
+    // 5. לשונית 2: עורך השאלות, התעודות, הבאזזר ומשימות הגלגל (שלבים 1–7)
+    // =========================================================================
+    function renderCandleTabs() {
+        const wrap = document.getElementById('editorCandleTabs');
+        const data = getData();
+        if (!wrap || !data) return;
+
+        const stages = data.getStages().filter((s) => s.id >= 1 && s.id <= 7);
+        const unitName = typeof data.getEventBranding === 'function'
+            ? data.getEventBranding().stageUnitName
+            : 'נר';
+
+        wrap.innerHTML = stages.map((st) => {
+            const active = Number(st.id) === Number(editorState.activeCandleId);
+            const count = Array.isArray(st.items) ? st.items.length : 0;
+            return `
+                <button type="button" onclick="QuestionEditor.selectCandle(${st.id})"
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-black transition ${
+                            active
+                                ? 'bg-amber-400 text-slate-950 shadow'
+                                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                        }">
+                    ${st.icon} ${escapeHtml(unitName)} ${st.id} (${count})
+                </button>
+            `;
+        }).join('');
+    }
+
+    function selectCandle(stageId) {
+        editorState.activeCandleId = Number(stageId) || 1;
+        renderCandleTabs();
+        renderQuestionsList();
+    }
+
+    function renderQuestionsList() {
         const listEl = document.getElementById('editorItemsList');
         const data = getData();
         if (!listEl || !data) return;
 
-        const stage = data.getStage(editorState.selectedCandleId);
+        const stage = data.getStage(editorState.activeCandleId);
         if (!stage) return;
 
         const items = Array.isArray(stage.items) ? stage.items : [];
@@ -527,208 +655,345 @@
             listEl.innerHTML = `
                 <div class="rounded-2xl bg-slate-900/80 border border-slate-700 p-8 text-center space-y-3">
                     <div class="text-4xl">📝</div>
-                    <div class="font-display text-xl font-black text-amber-300">אין עדיין פריטים בנר ${stage.id}</div>
-                    <p class="text-xs text-slate-400 font-bold">לחץ על "➕ הוסף שאלה / פריט" למעלה או שחזר את ברירת המחדל.</p>
+                    <div class="font-display font-black text-lg text-amber-300">אין עדיין פריטים בשלב זה</div>
+                    <button type="button" onclick="QuestionEditor.addNewItem()"
+                            class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-sm">
+                        ➕ הוסף פריט ראשון
+                    </button>
                 </div>
             `;
             return;
         }
 
         listEl.innerHTML = items.map((item, idx) => {
-            if (stage.type === 'buzzer') return buildBuzzerCardHtml(stage, item, idx, items.length);
-            if (stage.type === 'wheel') return buildWheelCardHtml(item, idx, items.length);
-            return buildQuizCardHtml(stage, item, idx, items.length);
-        }).join('');
-    }
+            const headerActions = `
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="QuestionEditor.moveItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}
+                            class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black transition" title="הזז למעלה">⬆️</button>
+                    <button type="button" onclick="QuestionEditor.moveItem(${idx}, 1)" ${idx === items.length - 1 ? 'disabled' : ''}
+                            class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black transition" title="הזז למטה">⬇️</button>
+                    <button type="button" onclick="QuestionEditor.deleteItem(${idx})"
+                            class="w-7 h-7 rounded-lg bg-rose-950/80 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-black transition" title="מחק פריט">🗑️</button>
+                </div>
+            `;
 
-    // =========================================================================
-    // 6. פעולות עריכה, הוספה, החלפה, מחיקה ושחזור
-    // =========================================================================
-    function commitStageChanges(message) {
-        const data = getData();
-        if (data) data.saveStages();
-        editorState.hasChanges = true;
-        setStatus(message || '✅ השינוי נשמר אוטומטית בדפדפן!');
+            // שלב 3: אתגרי באזזר
+            if (stage.type === 'buzzer') {
+                return `
+                    <div class="rounded-2xl bg-slate-900/90 border border-rose-500/35 p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-display font-black text-sm text-rose-300">🚨 אתגר #${idx + 1}</span>
+                            ${headerActions}
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                            <input type="text" value="${escapeHtml(item.tag || '')}"
+                                   oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
+                                   placeholder="תגית (למשל: אתגר #1)"
+                                   class="px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-xs font-bold text-amber-200">
+                            <input type="text" value="${escapeHtml(item.title || '')}"
+                                   oninput="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
+                                   placeholder="כותרת האתגר"
+                                   class="px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-black text-white">
+                            <div class="flex items-center gap-2">
+                                <input type="number" min="5" max="120" value="${Number(item.timerSec || 15)}"
+                                       oninput="QuestionEditor.updateItemField(${idx}, 'timerSec', Number(this.value))"
+                                       class="w-1/2 px-2.5 py-2 rounded-xl bg-black/75 border border-slate-700 text-xs font-black text-center text-emerald-300" title="שניות">
+                                <input type="number" min="5" max="100" value="${Number(item.points || 20)}"
+                                       oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value))"
+                                       class="w-1/2 px-2.5 py-2 rounded-xl bg-black/75 border border-slate-700 text-xs font-black text-center text-amber-300" title="נקודות">
+                            </div>
+                        </div>
+                        <textarea rows="2" oninput="QuestionEditor.updateItemField(${idx}, 'prompt', this.value)"
+                                  placeholder="תיאור המשימה למסך..."
+                                  class="w-full p-2.5 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-slate-100">${escapeHtml(item.prompt || '')}</textarea>
+                    </div>
+                `;
+            }
+
+            // שלב 7: משימות גלגל המזל
+            if (stage.type === 'wheel') {
+                return `
+                    <div class="rounded-2xl bg-slate-900/90 border border-pink-500/35 p-4 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-display font-black text-sm text-pink-300">🎡 משימת גלגל #${idx + 1}</span>
+                            ${headerActions}
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+                            <input type="text" value="${escapeHtml(item.tag || '')}"
+                                   oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
+                                   placeholder="כותרת משימה"
+                                   class="md:col-span-3 px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-xs font-black text-amber-200">
+                            <input type="number" min="5" max="100" value="${Number(item.points || 20)}"
+                                   oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value))"
+                                   class="px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-xs font-black text-center text-emerald-300" title="נקודות">
+                        </div>
+                        <textarea rows="2" oninput="QuestionEditor.updateItemField(${idx}, 'text', this.value)"
+                                  placeholder="נוסח המשימה על הקלף המתהפך..."
+                                  class="w-full p-2.5 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-slate-100">${escapeHtml(item.text || '')}</textarea>
+                    </div>
+                `;
+            }
+
+            // שלבים 1, 2, 4, 5 (quiz) + שלב 6 (certificates)
+            const opts = Array.isArray(item.options) && item.options.length === 4
+                ? item.options
+                : ['אפשרות 1', 'אפשרות 2', 'אפשרות 3', 'אפשרות 4'];
+            const isCert = stage.type === 'certificates';
+
+            return `
+                <div class="rounded-2xl bg-slate-900/90 border ${item.isGolden ? 'border-amber-400/75' : item.isPoll ? 'border-pink-400/60' : 'border-slate-700'} p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-display font-black text-sm text-amber-300">${isCert ? '🎓 תעודה' : '❓ שאלה'} #${idx + 1}</span>
+                            <label class="inline-flex items-center gap-1 text-[11px] font-black text-yellow-300 cursor-pointer">
+                                <input type="checkbox" ${item.isGolden ? 'checked' : ''}
+                                       onchange="QuestionEditor.updateItemField(${idx}, 'isGolden', this.checked)"
+                                       class="accent-amber-400">
+                                <span>⚡ כפול ×2</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1 text-[11px] font-black text-pink-300 cursor-pointer">
+                                <input type="checkbox" ${item.isPoll ? 'checked' : ''}
+                                       onchange="QuestionEditor.updateItemField(${idx}, 'isPoll', this.checked)"
+                                       class="accent-pink-400">
+                                <span>💖 סקר</span>
+                            </label>
+                            <div class="inline-flex items-center gap-1 text-[11px] font-black text-emerald-300">
+                                <span>נק׳:</span>
+                                <input type="number" min="5" max="100" value="${Number(item.points || 15)}"
+                                       oninput="QuestionEditor.updateItemField(${idx}, 'points', Number(this.value))"
+                                       class="w-14 px-1.5 py-0.5 rounded-lg bg-black/75 border border-slate-700 text-center text-xs font-black text-emerald-300">
+                            </div>
+                        </div>
+                        ${headerActions}
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <input type="text" value="${escapeHtml(item.tag || '')}"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'tag', this.value)"
+                               placeholder="תגית עליונה"
+                               class="px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-xs font-bold text-amber-200">
+                        ${isCert ? `
+                            <input type="text" value="${escapeHtml(item.title || '')}"
+                                   oninput="QuestionEditor.updateItemField(${idx}, 'title', this.value)"
+                                   placeholder="כותרת התעודה"
+                                   class="px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-xs font-black text-yellow-200">
+                        ` : `
+                            <input type="text" value="${escapeHtml(item.explanation || '')}"
+                                   oninput="QuestionEditor.updateItemField(${idx}, 'explanation', this.value)"
+                                   placeholder="הסבר בחשיפת התשובה"
+                                   class="px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-xs font-bold text-emerald-200">
+                        `}
+                    </div>
+
+                    <textarea rows="2" oninput="QuestionEditor.updateItemField(${idx}, 'question', this.value)"
+                              placeholder="נוסח השאלה או תיאור התעודה..."
+                              class="w-full p-2.5 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">${escapeHtml(item.question || '')}</textarea>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        ${opts.map((optText, oIdx) => {
+                            const digit = String(oIdx + 1);
+                            const isCorrect = String(item.correct || '1') === digit;
+                            return `
+                                <div class="flex items-center gap-1.5 rounded-xl p-1.5 border ${isCorrect && !item.isPoll ? 'bg-emerald-950/55 border-emerald-400/70' : 'bg-black/60 border-slate-700'}">
+                                    <button type="button" onclick="QuestionEditor.setCorrectOption(${idx}, '${digit}')"
+                                            class="w-7 h-7 rounded-lg font-display font-black text-xs shrink-0 transition ${isCorrect && !item.isPoll ? 'bg-emerald-400 text-slate-950 shadow' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}"
+                                            title="סמן כתשובה נכונה">
+                                        ${digit}
+                                    </button>
+                                    <input type="text" value="${escapeHtml(optText)}"
+                                           oninput="QuestionEditor.updateOptionText(${idx}, ${oIdx}, this.value)"
+                                           class="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-bold text-white focus:outline-none">
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${isCert ? `
+                        <input type="text" value="${escapeHtml(item.explanation || '')}"
+                               oninput="QuestionEditor.updateItemField(${idx}, 'explanation', this.value)"
+                               placeholder="הסבר וברכה בחשיפת התעודה"
+                               class="w-full px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-xs font-bold text-emerald-200">
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
     }
 
     function updateItemField(idx, field, value) {
         const data = getData();
-        const stage = data ? data.getStage(editorState.selectedCandleId) : null;
-        if (!stage || !stage.items || !stage.items[idx]) return;
+        if (!data) return;
+        const stage = data.getStage(editorState.activeCandleId);
+        if (!stage || !Array.isArray(stage.items) || !stage.items[idx]) return;
 
         stage.items[idx][field] = value;
-
-        if (stage.type === 'certificates' && (field === 'correct' || field === 'options')) {
-            const cIdx = Math.max(0, Math.min(3, parseInt(stage.items[idx].correct || '1', 10) - 1));
-            const opts = Array.isArray(stage.items[idx].options) ? stage.items[idx].options : [];
-            stage.items[idx].recipient = opts[cIdx] || '';
-        }
-
-        commitStageChanges(`✅ נשמר עדכון בפריט #${idx + 1}`);
-        if (field === 'correct') {
-            renderItemsList();
+        data.saveStages();
+        setEditorStatus(`✅ נשמר אוטומטית (שלב ${stage.id}, פריט #${idx + 1})`);
+        if (field === 'isGolden' || field === 'isPoll') {
+            renderQuestionsList();
         }
     }
 
-    function updateOption(idx, optIdx, value) {
+    function updateOptionText(idx, optIdx, value) {
         const data = getData();
-        const stage = data ? data.getStage(editorState.selectedCandleId) : null;
-        if (!stage || !stage.items || !stage.items[idx]) return;
+        if (!data) return;
+        const stage = data.getStage(editorState.activeCandleId);
+        if (!stage || !Array.isArray(stage.items) || !stage.items[idx]) return;
 
         if (!Array.isArray(stage.items[idx].options)) {
-            stage.items[idx].options = ['', '', '', ''];
+            stage.items[idx].options = ['אפשרות 1', 'אפשרות 2', 'אפשרות 3', 'אפשרות 4'];
         }
         stage.items[idx].options[optIdx] = value;
-
-        if (stage.type === 'certificates' && String(optIdx + 1) === String(stage.items[idx].correct)) {
-            stage.items[idx].recipient = value;
-        }
-        commitStageChanges(`✅ אפשרות ${optIdx + 1} עודכנה ונשמרה`);
+        data.saveStages();
+        setEditorStatus(`✅ אפשרות ${optIdx + 1} נשמרה אוטומטית`);
     }
 
-    function clearItemForReplace(idx) {
+    function setCorrectOption(idx, digit) {
         const data = getData();
-        const stage = data ? data.getStage(editorState.selectedCandleId) : null;
-        if (!stage || !stage.items || !stage.items[idx]) return;
+        if (!data) return;
+        const stage = data.getStage(editorState.activeCandleId);
+        if (!stage || !Array.isArray(stage.items) || !stage.items[idx]) return;
 
-        const item = stage.items[idx];
-        item.question = '';
-        item.options = ['', '', '', ''];
-        item.correct = '1';
-        item.explanation = '';
-        if (stage.type === 'certificates') {
-            item.title = '';
-            item.recipient = '';
-        }
-        commitStageChanges(`🧹 פריט #${idx + 1} נוקה – הקלד כעת את השאלה החלופית!`);
-        renderItemsList();
+        stage.items[idx].correct = String(digit);
+        data.saveStages();
+        renderQuestionsList();
+        setEditorStatus(`✅ התשובה הנכונה עודכנה לאפשרות ${digit}`);
     }
 
     function addNewItem() {
         const data = getData();
-        const stage = data ? data.getStage(editorState.selectedCandleId) : null;
+        if (!data) return;
+        const stage = data.getStage(editorState.activeCandleId);
         if (!stage) return;
-
         if (!Array.isArray(stage.items)) stage.items = [];
-        const newNum = stage.items.length + 1;
-        const uid = `custom_s${stage.id}_${Date.now()}`;
+
+        const nextNum = stage.items.length + 1;
+        const uid = `s${stage.id}_custom_${Date.now().toString().slice(-4)}`;
 
         if (stage.type === 'buzzer') {
             stage.items.push({
                 id: uid,
-                tag: `אתגר חדש #${newNum}`,
-                title: 'אתגר אולפן חדש',
-                prompt: 'כתוב כאן את תיאור המשימה מול אבא המורה...',
+                tag: `אתגר #${nextNum}`,
+                title: 'אתגר חדש',
+                prompt: 'כתוב כאן את תיאור האתגר החי...',
                 timerSec: 15,
                 points: 20
             });
         } else if (stage.type === 'wheel') {
             stage.items.push({
                 id: uid,
-                tag: `משימה #${newNum}`,
-                text: 'כתוב כאן את משימת הגלגל החדשה...',
+                tag: `משימה #${nextNum}`,
+                text: 'כתוב כאן משימה מצחיקה לגלגל המזל!',
                 points: 20
             });
         } else if (stage.type === 'certificates') {
             stage.items.push({
                 id: uid,
-                tag: `🎓 תעודה #${newNum}`,
-                title: 'תעודת הסמכה חדשה',
-                question: 'תיאור התעודה והזכאות...',
-                options: ['מועמד א׳', 'מועמד ב׳', 'מועמד ג׳', 'מועמד ד׳'],
+                tag: `🎓 תעודה #${nextNum}`,
+                title: 'תעודת הצטיינות חדשה',
+                question: 'תיאור ההצטיינות והסיבה להענקת התעודה...',
+                options: ['אפשרות 1', 'אפשרות 2', 'אפשרות 3', 'אפשרות 4'],
                 correct: '1',
-                recipient: 'מועמד א׳',
-                explanation: 'מוענקת בגאווה למועמד א׳!',
+                explanation: 'מוענקת בגאווה ובאהבה! 🎉',
                 points: 15,
-                isGolden: false
+                isGolden: false,
+                isPoll: false
             });
         } else {
             stage.items.push({
                 id: uid,
-                tag: `שאלה חדשה #${newNum}`,
-                question: 'כתוב כאן את נוסח השאלה החדשה...',
+                tag: `שאלה #${nextNum}`,
+                question: 'הקלד כאן את נוסח השאלה החדשה...',
                 options: ['אפשרות 1', 'אפשרות 2', 'אפשרות 3', 'אפשרות 4'],
                 correct: '1',
-                explanation: 'התשובה הנכונה היא 1!',
+                explanation: 'הסבר קצר לתשובה הנכונה',
                 points: 15,
                 isGolden: false,
                 isPoll: false
             });
         }
 
-        commitStageChanges(`➕ נוסף פריט חדש (#${newNum}) לנר ${stage.id}`);
-        renderAll();
-
-        const listEl = document.getElementById('editorItemsList');
-        if (listEl) listEl.scrollTop = listEl.scrollHeight;
+        data.saveStages();
+        renderCandleTabs();
+        renderQuestionsList();
+        setEditorStatus(`➕ נוסף פריט חדש (#${nextNum}) לשלב ${stage.id}`);
     }
 
-    function moveItem(idx, direction) {
+    function moveItem(idx, dir) {
         const data = getData();
-        const stage = data ? data.getStage(editorState.selectedCandleId) : null;
+        if (!data) return;
+        const stage = data.getStage(editorState.activeCandleId);
         if (!stage || !Array.isArray(stage.items)) return;
 
-        const targetIdx = idx + direction;
-        if (targetIdx < 0 || targetIdx >= stage.items.length) return;
+        const target = idx + dir;
+        if (target < 0 || target >= stage.items.length) return;
+        const tmp = stage.items[idx];
+        stage.items[idx] = stage.items[target];
+        stage.items[target] = tmp;
 
-        const temp = stage.items[idx];
-        stage.items[idx] = stage.items[targetIdx];
-        stage.items[targetIdx] = temp;
-
-        commitStageChanges(`↕️ סדר השאלות בנר ${stage.id} עודכן`);
-        renderItemsList();
+        data.saveStages();
+        renderQuestionsList();
+        setEditorStatus('✅ סדר הפריטים עודכן');
     }
 
     function deleteItem(idx) {
         const data = getData();
-        const stage = data ? data.getStage(editorState.selectedCandleId) : null;
+        if (!data) return;
+        const stage = data.getStage(editorState.activeCandleId);
         if (!stage || !Array.isArray(stage.items) || !stage.items[idx]) return;
 
         stage.items.splice(idx, 1);
-        commitStageChanges(`🗑️ הפריט הוסר מנר ${stage.id}`);
-        renderAll();
+        data.saveStages();
+        renderCandleTabs();
+        renderQuestionsList();
+        setEditorStatus('🗑️ הפריט הוסר ונשמר', true);
     }
 
     function resetCurrentCandle() {
         const data = getData();
-        const audio = getAudio();
         if (!data) return;
-
-        data.resetStage(editorState.selectedCandleId);
-        editorState.hasChanges = true;
-        if (audio) audio.playSfx('click');
-        setStatus(`↺ נר ${editorState.selectedCandleId} שוחזר לשאלות המקור!`, true);
-        renderAll();
+        data.resetStage(editorState.activeCandleId);
+        renderCandleTabs();
+        renderQuestionsList();
+        showToast(`↺ שלב ${editorState.activeCandleId} שוחזר לשאלות המקור!`);
     }
 
     function resetAllQuestions() {
         const data = getData();
-        const audio = getAudio();
         if (!data) return;
-
         data.resetAllStages();
-        editorState.hasChanges = true;
-        if (audio) audio.playSfx('click');
-        setStatus('🔄 כל השאלות בכל 7 הנרות שוחזרו למקור!', true);
-        renderAll();
+        renderCandleTabs();
+        renderQuestionsList();
+        showToast('🔄 כל השאלות והשלבים שוחזרו למקור!');
     }
 
     // =========================================================================
-    // 7. חשיפת window.QuestionEditor
+    // 6. חשיפת window.QuestionEditor
     // =========================================================================
     window.QuestionEditor = {
         openModal,
         closeModal,
         switchTab,
-        selectCandle,
-        renderAll,
 
+        // לשונית 0: אירוע, מיתוג וקבוצות (2–20)
+        selectEventPreset,
+        handleLogoFileSelect,
+        clearCustomLogo,
+        updateHouseField,
+        addNewHouse,
+        removeHouseRow,
+        setQuickHouseCount,
+        resetHousesDefault,
+        saveEventBranding,
+
+        // לשונית 1: תזמונים וסאונד
         saveTimings,
         resetTimings,
 
+        // לשונית 2: עורך שאלות
+        selectCandle,
         updateItemField,
-        updateOption,
-        clearItemForReplace,
+        updateOptionText,
+        setCorrectOption,
         addNewItem,
         moveItem,
         deleteItem,

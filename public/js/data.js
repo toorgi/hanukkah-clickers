@@ -1,17 +1,14 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.8 – קובץ נתונים מלא)
+   המרוץ לאור - מהדורת אולפן פרימיום (v4.1 – פעימה 2א: מנוע חגים, שמחות וקבוצות גמישות 2–20)
    קובץ: public/js/data.js
    חושף את האובייקט הגלובלי: window.GameData
 
    כולל:
-   1. 10 הבתים המלאים, מספרי הטלפון, הניקוד ורצפי ההצלחות + addPhoneToHouse ו-removePhoneFromHouse
-      (תמיכה מלאה ב-20+ טלפונים לזוגות, פיצול בטוח ללא מחיקת רווחים ומניעת כפילויות בין בתים)
-   2. מפת שיוך אוטומטית של שמות גלגלי הגברים והנשים לבית הנכון (MEMBER_TO_HOUSE_ID)
-   3. כל 8 הנרות המורחבים (84 פריטים: 54 מקוריים + 30 שאלות, סקרי פרגון ואתגרים חדשים)
-      + 8 עולמות צבע יוקרתיים (CANDLE_THEMES)
-   4. מנגנון מיזוג חכם (mergeNewDefaultItems) המזריק שאלות חדשות ל-localStorage בלי למחוק עריכות
-   5. מחשבון זמנים דינמי לשאלות ולתשובות ארוכות (computeQuestionTimings)
-   6. מילון 10 עקיצות ה-AI + אלגוריתם בחירת בית לעקיצה עם צינון חכם (pickRoastCandidate)
+   1. מנוע ערכות נושא לאירועים לכל השנה (EVENT_PRESETS):
+      חנוכה | שבע ברכות וחתונה | יום הולדת ובר מצווה | חגי ישראל | שבת גיבוש ומוסדות
+   2. מיתוג דינמי מלא (eventTitle, eventSubtitle, honoreeName, stageUnitName, customLogoDataUrl)
+   3. מנוע קבוצות גמישות (2 עד 20 בתים/קבוצות/שולחנות): addHouse, updateHouse, removeHouse, setHouseCount
+   4. שמירה מלאה של 100% על 10 בתי משפחת תורג׳מן, 84 השאלות/אתגרים, מחשבון הזמנים והעקיצות
    ============================================================================ */
 
 (function () {
@@ -25,11 +22,26 @@
         PHONES: 'hanukkah_v3_phone_map'
     };
 
+    const MIN_HOUSES = 2;
+    const MAX_HOUSES = 20;
+
     const ANIM_SPEED_MAP = {
         fast: 350,
         normal: 600,
         dramatic: 950
     };
+
+    const TEAM_ICON_PALETTE = [
+        '👑', '🎶', '📜', '💖', '📚', '✈️', '👨‍🍳', '🤖', '🚴‍♂️', '🏙️',
+        '🌟', '🦁', '🎯', '🔥', '🏆', '🎉', '💎', '🚀', '🌈', '🎵'
+    ];
+
+    const TEAM_COLOR_PALETTE = [
+        '#f59e0b', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6',
+        '#06b6d4', '#f97316', '#6366f1', '#14b8a6', '#e11d48',
+        '#eab308', '#22c55e', '#0ea5e9', '#a855f7', '#f43f5e',
+        '#84cc16', '#d946ef', '#fb923c', '#2dd4bf', '#60a5fa'
+    ];
 
     function deepClone(obj) {
         return JSON.parse(JSON.stringify(obj));
@@ -75,7 +87,113 @@
     }
 
     // =========================================================================
-    // 1. הגדרות ברירת מחדל v3.8
+    // 1. מנוע ערכות נושא לאירועים לכל השנה (Event Theme Presets - v4.1)
+    // =========================================================================
+    const EVENT_PRESETS = {
+        hanukkah: {
+            id: 'hanukkah',
+            label: '🕎 חנוכה – המרוץ לאור',
+            shortLabel: 'חנוכה',
+            icon: '🕎',
+            layout: 'menorah',
+            stageUnitName: 'נר',
+            stageUnitPlural: 'נרות',
+            stageActionVerb: 'הדליקו',
+            stageDoneTag: 'הודלק ✓',
+            unitIcon: '🕯️',
+            titleDefault: 'המרוץ לאור',
+            subtitleDefault: 'משפחת תורג׳מן',
+            honoreeDefault: 'נועה',
+            greetingBanner: '✨ חנוכה שמח! ✨',
+            homeHeading: 'בחרו נר להדלקה – המרוץ לאור! 🕎',
+            shamashTitle: 'השמש הראשי',
+            accentClass: 'from-yellow-200 via-amber-300 to-orange-400',
+            stageCountLabel: '8 נרות'
+        },
+        sheva_brachot: {
+            id: 'sheva_brachot',
+            label: '🥂 שבע ברכות / אירוסין / חתונה',
+            shortLabel: 'שבע ברכות',
+            icon: '🥂',
+            layout: 'festive_grid',
+            stageUnitName: 'ברכה',
+            stageUnitPlural: 'ברכות',
+            stageActionVerb: 'פתחו',
+            stageDoneTag: 'הושלם ✓',
+            unitIcon: '🥂',
+            titleDefault: 'שבע הברכות – המרוץ לשמחה',
+            subtitleDefault: 'חוגגים לחתן ולכלה',
+            honoreeDefault: 'החתן והכלה',
+            greetingBanner: '✨ מזל טוב ושמחה גדולה! ✨',
+            homeHeading: 'בחרו שלב בשמחת שבע הברכות! 🥂',
+            shamashTitle: 'גביע הברכה',
+            accentClass: 'from-amber-200 via-yellow-300 to-rose-300',
+            stageCountLabel: '8 שלבים'
+        },
+        birthday_barmitzvah: {
+            id: 'birthday_barmitzvah',
+            label: '🎂 יום הולדת / בר מצווה / יום נישואין',
+            shortLabel: 'יום הולדת / בר מצווה',
+            icon: '🎂',
+            layout: 'festive_grid',
+            stageUnitName: 'תחנה',
+            stageUnitPlural: 'תחנות',
+            stageActionVerb: 'צאו ל',
+            stageDoneTag: 'נכבש ✓',
+            unitIcon: '🎯',
+            titleDefault: 'מסלול ציוני הדרך',
+            subtitleDefault: 'חוגגים יחד בגדול',
+            honoreeDefault: 'בעל השמחה',
+            greetingBanner: '🎉 מזל טוב עד 120! 🎉',
+            homeHeading: 'בחרו תחנה במסלול החגיגה! 🎂',
+            shamashTitle: 'כוכב הערב',
+            accentClass: 'from-sky-200 via-amber-300 to-fuchsia-400',
+            stageCountLabel: '8 תחנות'
+        },
+        holidays: {
+            id: 'holidays',
+            label: '🍷 חגי ישראל (פורים / פסח / סוכות)',
+            shortLabel: 'חגי ישראל',
+            icon: '🍷',
+            layout: 'festive_grid',
+            stageUnitName: 'שלב',
+            stageUnitPlural: 'שלבים',
+            stageActionVerb: 'פתחו',
+            stageDoneTag: 'הושלם ✓',
+            unitIcon: '✨',
+            titleDefault: 'חידון החג הגדול',
+            subtitleDefault: 'שמחת חג משפחתית',
+            honoreeDefault: 'כוכבי החג',
+            greetingBanner: '✨ חג שמח ומבורך! ✨',
+            homeHeading: 'בחרו שלב בחידון החג הגדול! 🍷',
+            shamashTitle: 'כתר החג',
+            accentClass: 'from-emerald-200 via-amber-300 to-orange-400',
+            stageCountLabel: '8 שלבים'
+        },
+        gibush_corporate: {
+            id: 'gibush_corporate',
+            label: '🏆 שבת גיבוש / ערב צוות / בתי ספר ומוסדות',
+            shortLabel: 'גיבוש ומוסדות',
+            icon: '🏆',
+            layout: 'festive_grid',
+            stageUnitName: 'מקצה',
+            stageUnitPlural: 'מקצים',
+            stageActionVerb: 'התחילו',
+            stageDoneTag: 'הושלם ✓',
+            unitIcon: '🏆',
+            titleDefault: 'המרוץ לגביע',
+            subtitleDefault: 'ערב גיבוש ואתגר חי',
+            honoreeDefault: 'האלופים',
+            greetingBanner: '🏆 שידור חי – המרוץ לגביע! 🏆',
+            homeHeading: 'בחרו מקצה תחרותי – המרוץ לגביע! 🏆',
+            shamashTitle: 'הגביע הגדול',
+            accentClass: 'from-cyan-200 via-amber-300 to-yellow-400',
+            stageCountLabel: '8 מקצים'
+        }
+    };
+
+    // =========================================================================
+    // 2. הגדרות ברירת מחדל v4.1 (כולל מיתוג ואירוע דינמי)
     // =========================================================================
     const DEFAULT_SETTINGS = {
         readDelaySec: 8,            // השהיית קריאה בסיסית לפני פתיחת השעון (0–15 שנ׳)
@@ -96,82 +214,92 @@
         smartTimersEnabled: true,   // התאמת זמן חכמה לשאלות ותשובות ארוכות
         houseVoicesEnabled: true,   // קריאת שמות הבתים בזכיות ובפודיום (30 קבצי houses/)
         aiRoastsEnabled: true,      // עקיצות AI הומוריסטיות בצחוק לבתים שפספסו/נתקעו
-        stageBumperEnabled: true,   // כרזת כניסה קולנועית וצבע ייחודי לכל נר
+        stageBumperEnabled: true,   // כרזת כניסה קולנועית וצבע ייחודי לכל נר/שלב
         cleanTvMode: true,          // מסך שידור נקי ללא עומס כפתורים טכניים
-        serverUrl: detectDefaultServerUrl()
+        serverUrl: detectDefaultServerUrl(),
+
+        // מיתוג ומנוע אירועים לכל השנה (v4.1)
+        eventPreset: 'hanukkah',
+        eventTitle: 'המרוץ לאור',
+        eventSubtitle: 'משפחת תורג׳מן',
+        honoreeName: 'נועה',
+        stageUnitName: 'נר',
+        stageUnitPlural: 'נרות',
+        customLogoDataUrl: '',
+        commercialMode: false
     };
 
     // =========================================================================
-    // 1B. 8 עולמות צבע יוקרתיים (מעבר אווירת אולפן ייחודית לכל נר!)
+    // 2B. 8 עולמות צבע יוקרתיים (מעבר אווירת אולפן ייחודית לכל שלב!)
     // =========================================================================
     const CANDLE_THEMES = {
         1: {
             className: 'candle-theme-1',
             icon: '🕵️‍♂️',
-            badge: 'נר 1 • אולפן ספיר בלשי',
+            badge: 'שלב 1 • אולפן ספיר בלשי',
             title: 'מי במשפחה?',
-            subtitle: 'משפטי אפיון, סיטואציות מפתיעות וסקרי פרגון על משפחת תורג׳מן!'
+            subtitle: 'משפטי אפיון, סיטואציות מפתיעות וסקרי פרגון!'
         },
         2: {
             className: 'candle-theme-2',
             icon: '🎭',
-            badge: 'נר 2 • תיאטרון סגול מלכותי',
+            badge: 'שלב 2 • תיאטרון סגול מלכותי',
             title: 'מה יעשו בסיטואציה?',
             subtitle: 'אמריקאיות מאתגרות • זמן קריאה ומענה מורחב אוטומטית!'
         },
         3: {
             className: 'candle-theme-3',
             icon: '👨‍🏫',
-            badge: 'נר 3 • זירת אודם ואדרנלין',
-            title: 'אבא המורה נותן ציון!',
+            badge: 'שלב 3 • זירת אודם ואדרנלין',
+            title: 'אתגר הבאזזר החי!',
             subtitle: 'באזזר מהירות חי – כל ספרה בטלפון תופסת!'
         },
         4: {
             className: 'candle-theme-4',
             icon: '🍲',
-            badge: 'נר 4 • נחושת וזעפרן של העדות',
-            title: 'קיבוץ גלויות בשמן עמוק',
-            subtitle: 'מרוקו, תוניס, ג׳רבה ועיראק – סבב גברים, סבב נשים וקרב המתוקים!'
+            badge: 'שלב 4 • נחושת וזעפרן של העדות',
+            title: 'קיבוץ גלויות ומסורת',
+            subtitle: 'טעמים, מנהגים, סבבים ושאלות מפתיעות!'
         },
         5: {
             className: 'candle-theme-5',
             icon: '📚',
-            badge: 'נר 5 • אולם האזמרגד',
-            title: 'התקלה לרבנים ולידענים',
-            subtitle: 'הלכה למעשה, גימטרייה, ראשי תיבות וטוויסט בית שמאי מול בית הלל!'
+            badge: 'שלב 5 • אולם האזמרגד',
+            title: 'התקלה לידענים',
+            subtitle: 'שאלות חכמות, חידות וטוויסטים מפתיעים!'
         },
         6: {
             className: 'candle-theme-6',
             icon: '🎓',
-            badge: 'נר 6 • ערב גאלה ותעודות אוסקר',
-            title: 'תעודות ההסמכה המשפחתיות',
-            subtitle: 'תעודה אישית ומרגשת לכל זוג ובית + תעודות הוקרה משותפות!'
+            badge: 'שלב 6 • ערב גאלה ותעודות אוסקר',
+            title: 'תעודות ההסמכה המיוחדות',
+            subtitle: 'תעודה אישית ומרגשת לכל קבוצה ומשתתף!'
         },
         7: {
             className: 'candle-theme-7',
             icon: '🎡',
-            badge: 'נר 7 • קרנבל הניאון של נועה',
-            title: 'גלגל המשימות של נועה',
-            subtitle: 'סיבוב הגלגל בהפרדה מלאה + קלף 3D מתהפך ומשימות פרגון!'
+            badge: 'שלב 7 • קרנבל הניאון',
+            title: 'גלגל המשימות המרכזי',
+            subtitle: 'סיבוב הגלגל + קלף 3D מתהפך ומשימות פרגון!'
         },
         8: {
             className: 'candle-theme-8',
             icon: '👑',
-            badge: 'נר 8 • זהב 24K – הגמר הגדול',
-            title: 'הבחירה של נועה ופודיום האלופים',
-            subtitle: 'מתנה לכל 10 הבתים והכרזת אלופי המרוץ לאור!'
+            badge: 'שלב 8 • זהב 24K – הגמר הגדול',
+            title: 'בחירת הגמר ופודיום האלופים',
+            subtitle: 'מתנה לכל הקבוצות והכרזת אלופי הערב!'
         },
         podium: {
             className: 'candle-theme-podium',
             icon: '🏆',
-            badge: 'גמר המרוץ לאור • זהב 24K',
+            badge: 'הגמר הגדול • זהב 24K',
             title: 'פודיום המנצחים הגדול!',
-            subtitle: 'משפחת תורג׳מן מאירה את חג החנוכה!'
+            subtitle: 'האלופים של הערב על הבמה!'
         }
     };
 
     // =========================================================================
-    // 1C. מילון 10 עקיצות ה-AI ההומוריסטיות (מסונכרן 1:1 עם קבצי h{id}_roast.mp3)
+    // 2C. מילון 10 עקיצות ה-AI ההומוריסטיות (מסונכרן 1:1 עם קבצי h{id}_roast.mp3)
     // =========================================================================
     const HOUSE_ROAST_TEXTS = {
         1: 'אבא ואמא, המיצובישי האדומה חסמה לכם את המקלדת או שאבא אמר "נעעע עזובבב" על השאלה הזו?! קדימה ללחוץ! 😂👑',
@@ -187,7 +315,7 @@
     };
 
     // =========================================================================
-    // 2. 10 בתי משפחת תורג'מן (ברירת מחדל מלאה)
+    // 3. 10 בתי משפחת תורג'מן (תבנית ברירת מחדל מלאה)
     // =========================================================================
     const DEFAULT_HOUSES = [
         { id: 1, name: 'אבא, אמא ונועה', shortName: 'אבא ואמא', icon: '👑', color: '#f59e0b', desc: 'אקספנג, מיצובישי אדומה ומלוכה', score: 0, streak: 0, phones: [] },
@@ -203,12 +331,12 @@
     ];
 
     // =========================================================================
-    // 3. קבוצות גלגל המשימות (נר 7) ושיוך אוטומטי של כל שם לבית שלו!
+    // 4. קבוצות גלגל המשימות (שלב 7) ושיוך אוטומטי של כל שם לבית שלו!
     // =========================================================================
     const WHEEL_GROUPS = {
         houses: {
             id: 'houses',
-            label: '🏠 כל 10 הבתים',
+            label: '🏠 כל הקבוצות / הבתים',
             members: []
         },
         men: {
@@ -244,11 +372,12 @@
         for (let i = 0; i < entries.length; i++) {
             if (clean.includes(entries[i][0])) return entries[i][1];
         }
-        return null;
+        const matchedHouse = state.houses.find((h) => h.name === clean || h.shortName === clean);
+        return matchedHouse ? matchedHouse.id : null;
     }
 
     // =========================================================================
-    // 4. כל 8 הנרות המלאים של התוכנית (84 פריטים: 54 מקוריים + 30 חדשים v3.8!)
+    // 5. כל 8 השלבים/הנרות המלאים של התוכנית (84 פריטים: 54 מקוריים + 30 חדשים)
     // =========================================================================
     const DEFAULT_STAGES = [
         // ---------------------------------------------------------------------
@@ -863,7 +992,7 @@
                 {
                     id: 's4_q3',
                     tag: '⚡ נר הזהב (×2) • מנהגי העדות בחנוכה',
-                    roundBanner: '🌍 שאלת נר הזהב פתוחה לכל 10 הבתים!',
+                    roundBanner: '🌍 שאלת נר הזהב פתוחה לכל הבתים!',
                     question: 'בקהילות צפון אפריקה (מרוקו, תוניס וג׳רבה) ובעיראק – איזה יום מיוחד בתוך ימי החנוכה נהוג לציין בשמחה, מטעמים והודיה על הניסים?',
                     options: [
                         'נר שני בלבד',
@@ -880,7 +1009,7 @@
                 {
                     id: 's4_q4',
                     tag: 'קרב המתוקים • ספינג׳ מול זנגולה',
-                    roundBanner: '🍩 קרב השפים והעדות פתוח לכל 10 הבתים!',
+                    roundBanner: '🍩 קרב השפים והעדות פתוח לכולם!',
                     question: 'השפים שלנו בודקים בקיאות! מה ההבדל הקלאסי בין ספינג׳ מרוקאי לבין זנגולה עיראקית?',
                     options: [
                         'ספינג׳ אופים בתנור וזנגולה מבשלים במים',
@@ -897,7 +1026,7 @@
                 {
                     id: 's4_q5',
                     tag: 'השושנה המתוקה של תוניס וג׳רבה',
-                    roundBanner: '🌺 מסורת תוניס וג׳רבה – פתוח לכל 10 הבתים!',
+                    roundBanner: '🌺 מסורת תוניס וג׳רבה – פתוח לכולם!',
                     question: 'איזה מאפה חגיגי ומסורתי של יהודי תוניס וג׳רבה עשוי מרצועת בצק דקה המגולגלת לצורת שושנה, מטוגנת בשמן עמוק וטבולה בסירופ דבש ושומשום?',
                     options: [
                         'מופלטה',
@@ -914,7 +1043,7 @@
                 {
                     id: 's4_q6',
                     tag: 'שאלת מלכודת קולינרית!',
-                    roundBanner: '🍲 זהירות ממלכודת השפים – פתוח לכל 10 הבתים!',
+                    roundBanner: '🍲 זהירות ממלכודת השפים – פתוח לכולם!',
                     question: 'שלושה מהמאכלים הבאים הם מאכלים אמיתיים ומסורתיים של העדות שלנו (מרוקו, תוניס, ג׳רבה ועיראק), ואחד הומצא הרגע. איזה מאכל לא באמת קיים?',
                     options: [
                         'פריקסה (תוניס)',
@@ -931,7 +1060,7 @@
                 {
                     id: 's4_q7',
                     tag: 'סוד שמן הזית',
-                    roundBanner: '🫒 הידור מצווה בכל העדות – פתוח לכל 10 הבתים!',
+                    roundBanner: '🫒 הידור מצווה בכל העדות – פתוח לכולם!',
                     question: 'למה לפי ההלכה והמסורת בכל העדות (ובמיוחד בקרב יוצאי צפון אפריקה) שמן זית זך הוא המהודר ביותר להדלקת נר חנוכה?',
                     options: [
                         'כי הוא הכי זול בסופר',
@@ -1280,7 +1409,7 @@
                     ],
                     correct: '1',
                     recipient: 'כל 10 בתי משפחת תורג׳מן!',
-                    explanation: 'תעודת ההצטיינות הזו שייכת לכולכם יחד! כל 10 הבתים קיבלו +15 נקודות — כי אצלנו כל אחד הוא אור מיוחד בחנוכייה! 🕎🏆❤️',
+                    explanation: 'תעודת ההצטיינות הזו שייכת לכולכם יחד! כל הבתים קיבלו +15 נקודות — כי אצלנו כל אחד הוא אור מיוחד! 🕎🏆❤️',
                     points: 15,
                     isGolden: false,
                     isPoll: true
@@ -1394,20 +1523,20 @@
                     id: 'sufganiya',
                     icon: '🍩',
                     title: 'סופגנייה מתוקה!',
-                    subtitle: 'בונוס +15 נקודות מתנה לכל 10 הבתים!'
+                    subtitle: 'בונוס +15 נקודות מתנה לכל הקבוצות!'
                 },
                 {
                     id: 'song',
                     icon: '🎵',
                     title: 'שיר ומחיאות כפיים!',
-                    subtitle: 'בונוס +15 נקודות מתנה לכל 10 הבתים!'
+                    subtitle: 'בונוס +15 נקודות מתנה לכל הקבוצות!'
                 }
             ]
         }
     ];
 
     // =========================================================================
-    // 5. מצב פעיל בזיכרון + אנליטיקת מהפכים, שיאן מהירות ומעקב עקיצות AI
+    // 6. מצב פעיל בזיכרון + אנליטיקת מהפכים, שיאן מהירות ומעקב עקיצות AI
     // =========================================================================
     const state = {
         houses: [],
@@ -1430,14 +1559,65 @@
         return clean.split(/\s+/).filter(Boolean).length;
     }
 
+    function getEventPresets() {
+        return Object.values(EVENT_PRESETS).map((p) => deepClone(p));
+    }
+
+    function getActiveEventPreset() {
+        const id = (state.settings && state.settings.eventPreset) || 'hanukkah';
+        return deepClone(EVENT_PRESETS[id] || EVENT_PRESETS.hanukkah);
+    }
+
+    function getEventBranding() {
+        const preset = getActiveEventPreset();
+        const s = state.settings || DEFAULT_SETTINGS;
+        return {
+            preset,
+            eventPreset: preset.id,
+            eventTitle: String(s.eventTitle || preset.titleDefault).trim() || preset.titleDefault,
+            eventSubtitle: String(s.eventSubtitle || preset.subtitleDefault).trim() || preset.subtitleDefault,
+            honoreeName: String(s.honoreeName || preset.honoreeDefault).trim() || preset.honoreeDefault,
+            stageUnitName: String(s.stageUnitName || preset.stageUnitName).trim() || preset.stageUnitName,
+            stageUnitPlural: String(s.stageUnitPlural || preset.stageUnitPlural).trim() || preset.stageUnitPlural,
+            customLogoDataUrl: String(s.customLogoDataUrl || '').trim(),
+            commercialMode: Boolean(s.commercialMode)
+        };
+    }
+
+    function applyEventPreset(presetId, options = {}) {
+        const preset = EVENT_PRESETS[presetId];
+        if (!preset) return getEventBranding();
+
+        const update = {
+            eventPreset: preset.id,
+            stageUnitName: preset.stageUnitName,
+            stageUnitPlural: preset.stageUnitPlural,
+            commercialMode: preset.id !== 'hanukkah'
+        };
+
+        if (options.applyDefaultTexts !== false) {
+            update.eventTitle = options.eventTitle || preset.titleDefault;
+            update.eventSubtitle = options.eventSubtitle || preset.subtitleDefault;
+            update.honoreeName = options.honoreeName || preset.honoreeDefault;
+        }
+
+        saveSettings(update);
+        return getEventBranding();
+    }
+
     function getStageTheme(stageId) {
-        if (stageId === 'podium') return CANDLE_THEMES.podium;
-        return CANDLE_THEMES[Number(stageId)] || null;
+        if (stageId === 'podium') return deepClone(CANDLE_THEMES.podium);
+        const num = Number(stageId);
+        const base = CANDLE_THEMES[num];
+        if (!base) return null;
+        const branding = getEventBranding();
+        const cloned = deepClone(base);
+        cloned.badge = cloned.badge.replace(/^שלב\s+\d+/, `${branding.stageUnitName} ${num}`);
+        return cloned;
     }
 
     /**
      * מחשבון זמנים חכם לשאלות ולתשובות ארוכות
-     * מודד בנפרד את אורך השאלה ואת אורך 4 התשובות ומעניק תוספת זמן הוגנת ומדויקת!
      */
     function computeQuestionTimings(questionObj, settingsOverride) {
         const s = settingsOverride || state.settings || DEFAULT_SETTINGS;
@@ -1545,12 +1725,27 @@
         merged.aiRoastsEnabled = merged.aiRoastsEnabled !== false;
         merged.stageBumperEnabled = merged.stageBumperEnabled !== false;
         merged.cleanTvMode = merged.cleanTvMode !== false;
+
+        // אימות שדות מיתוג ואירועים (v4.1)
+        if (!EVENT_PRESETS[merged.eventPreset]) {
+            merged.eventPreset = 'hanukkah';
+        }
+        const activePreset = EVENT_PRESETS[merged.eventPreset];
+        merged.eventTitle = String(merged.eventTitle || activePreset.titleDefault).trim().slice(0, 60) || activePreset.titleDefault;
+        merged.eventSubtitle = String(merged.eventSubtitle || activePreset.subtitleDefault).trim().slice(0, 60) || activePreset.subtitleDefault;
+        merged.honoreeName = String(merged.honoreeName || activePreset.honoreeDefault).trim().slice(0, 40) || activePreset.honoreeDefault;
+        merged.stageUnitName = String(merged.stageUnitName || activePreset.stageUnitName).trim().slice(0, 16) || activePreset.stageUnitName;
+        merged.stageUnitPlural = String(merged.stageUnitPlural || activePreset.stageUnitPlural).trim().slice(0, 16) || activePreset.stageUnitPlural;
+        merged.customLogoDataUrl = typeof merged.customLogoDataUrl === 'string' && merged.customLogoDataUrl.length < 350000
+            ? merged.customLogoDataUrl.trim()
+            : '';
+        merged.commercialMode = Boolean(merged.commercialMode);
+
         return merged;
     }
 
     /**
-     * מיזוג חכם של פריטים חדשים שנוספו בגרסה (v3.8) אל תוך שלבים שמורים ב-localStorage
-     * מוסיף לפי item.id בלבד כדי לא לדרוס אף עריכה ידנית שנעשתה בעורך השאלות.
+     * מיזוג חכם של פריטים חדשים שנוספו בגרסה אל תוך שלבים שמורים ב-localStorage
      */
     function mergeNewDefaultItems(savedStages) {
         let addedAny = false;
@@ -1575,6 +1770,27 @@
         return { mergedStages, addedAny };
     }
 
+    function normalizeHouseObject(rawHouse, fallbackIndex) {
+        const id = Number(rawHouse && rawHouse.id) || (fallbackIndex + 1);
+        const def = DEFAULT_HOUSES.find((d) => d.id === id) || null;
+        const icon = (rawHouse && rawHouse.icon) || (def && def.icon) || TEAM_ICON_PALETTE[(id - 1) % TEAM_ICON_PALETTE.length];
+        const color = (rawHouse && rawHouse.color) || (def && def.color) || TEAM_COLOR_PALETTE[(id - 1) % TEAM_COLOR_PALETTE.length];
+        const name = String((rawHouse && rawHouse.name) || (def && def.name) || `קבוצה ${id}`).trim();
+        const shortName = String((rawHouse && rawHouse.shortName) || (def && def.shortName) || name.slice(0, 14)).trim();
+
+        return {
+            id,
+            name,
+            shortName,
+            icon,
+            color,
+            desc: String((rawHouse && rawHouse.desc) || (def && def.desc) || '').trim(),
+            score: Math.max(0, Number((rawHouse && rawHouse.score) || 0)),
+            streak: Math.max(0, Number((rawHouse && rawHouse.streak) || 0)),
+            phones: Array.isArray(rawHouse && rawHouse.phones) ? rawHouse.phones.slice() : []
+        };
+    }
+
     function init() {
         const savedSettings = safeGet(STORAGE_KEYS.SETTINGS);
         state.settings = clampSettings(savedSettings);
@@ -1582,14 +1798,14 @@
         const savedHouses = safeGet(STORAGE_KEYS.HOUSES);
         const savedPhones = safeGet(STORAGE_KEYS.PHONES) || {};
 
-        if (Array.isArray(savedHouses) && savedHouses.length === DEFAULT_HOUSES.length) {
+        // תמיכה גמישה מלאה בכל מספר קבוצות בין 2 ל-20 (v4.1)
+        if (Array.isArray(savedHouses) && savedHouses.length >= MIN_HOUSES && savedHouses.length <= MAX_HOUSES) {
             state.houses = savedHouses.map((h, i) => {
-                const def = DEFAULT_HOUSES[i];
-                const merged = Object.assign({}, deepClone(def), h);
-                if (Array.isArray(savedPhones[merged.id])) {
-                    merged.phones = savedPhones[merged.id];
+                const normalized = normalizeHouseObject(h, i);
+                if (Array.isArray(savedPhones[normalized.id])) {
+                    normalized.phones = savedPhones[normalized.id];
                 }
-                return merged;
+                return normalized;
             });
         } else {
             state.houses = deepClone(DEFAULT_HOUSES).map((h) => {
@@ -1639,6 +1855,11 @@
         const keepExt = state.settings.phoneExt || DEFAULT_SETTINGS.phoneExt;
         const keepTheme = state.settings.theme || DEFAULT_SETTINGS.theme;
         const keepMeet = state.settings.meetFallbackUrl || '';
+        const keepPreset = state.settings.eventPreset || 'hanukkah';
+        const keepTitle = state.settings.eventTitle || DEFAULT_SETTINGS.eventTitle;
+        const keepSub = state.settings.eventSubtitle || DEFAULT_SETTINGS.eventSubtitle;
+        const keepHonoree = state.settings.honoreeName || DEFAULT_SETTINGS.honoreeName;
+        const keepLogo = state.settings.customLogoDataUrl || '';
 
         state.settings = clampSettings(Object.assign({}, deepClone(DEFAULT_SETTINGS), {
             serverUrl: keepUrl,
@@ -1646,7 +1867,12 @@
             phoneNumber: keepPhone,
             phoneExt: keepExt,
             theme: keepTheme,
-            meetFallbackUrl: keepMeet
+            meetFallbackUrl: keepMeet,
+            eventPreset: keepPreset,
+            eventTitle: keepTitle,
+            eventSubtitle: keepSub,
+            honoreeName: keepHonoree,
+            customLogoDataUrl: keepLogo
         }));
         safeSet(STORAGE_KEYS.SETTINGS, state.settings);
         return state.settings;
@@ -1657,12 +1883,102 @@
         return ANIM_SPEED_MAP[key] || 600;
     }
 
+    // =========================================================================
+    // 7. ניהול קבוצות/בתים גמיש (2 עד 20 קבוצות – v4.1)
+    // =========================================================================
     function getHouses() {
         return state.houses;
     }
 
     function getHouseById(id) {
         return state.houses.find((h) => Number(h.id) === Number(id)) || null;
+    }
+
+    function getNextAvailableHouseId() {
+        const used = new Set(state.houses.map((h) => Number(h.id)));
+        for (let candidate = 1; candidate <= MAX_HOUSES; candidate++) {
+            if (!used.has(candidate)) return candidate;
+        }
+        return state.houses.length + 1;
+    }
+
+    function addHouse(partial = {}) {
+        if (state.houses.length >= MAX_HOUSES) return null;
+        const id = getNextAvailableHouseId();
+        const def = DEFAULT_HOUSES.find((d) => d.id === id);
+        const defaultName = state.settings.commercialMode || !def ? `קבוצה ${id}` : def.name;
+        const name = String(partial.name || defaultName).trim().slice(0, 32) || `קבוצה ${id}`;
+        const shortName = String(partial.shortName || name.slice(0, 14)).trim().slice(0, 18) || name;
+        const icon = String(partial.icon || (def && !state.settings.commercialMode ? def.icon : TEAM_ICON_PALETTE[(id - 1) % TEAM_ICON_PALETTE.length])).trim();
+        const color = String(partial.color || TEAM_COLOR_PALETTE[(id - 1) % TEAM_COLOR_PALETTE.length]).trim();
+
+        const newHouse = {
+            id,
+            name,
+            shortName,
+            icon,
+            color,
+            desc: String(partial.desc || '').trim(),
+            score: 0,
+            streak: 0,
+            phones: []
+        };
+
+        state.houses.push(newHouse);
+        persistPhoneMapFromHouses();
+        return newHouse;
+    }
+
+    function updateHouse(houseId, partial = {}) {
+        const house = getHouseById(houseId);
+        if (!house) return null;
+        if (typeof partial.name === 'string' && partial.name.trim()) {
+            house.name = partial.name.trim().slice(0, 32);
+        }
+        if (typeof partial.shortName === 'string' && partial.shortName.trim()) {
+            house.shortName = partial.shortName.trim().slice(0, 18);
+        } else if (typeof partial.name === 'string' && partial.name.trim() && !partial.keepShortName) {
+            house.shortName = house.name.slice(0, 15);
+        }
+        if (typeof partial.icon === 'string' && partial.icon.trim()) {
+            house.icon = partial.icon.trim().slice(0, 6);
+        }
+        if (typeof partial.color === 'string' && partial.color.trim()) {
+            house.color = partial.color.trim();
+        }
+        if (typeof partial.desc === 'string') {
+            house.desc = partial.desc.trim().slice(0, 60);
+        }
+        saveHouses();
+        return house;
+    }
+
+    function removeHouse(houseId) {
+        if (state.houses.length <= MIN_HOUSES) return false;
+        const targetId = Number(houseId);
+        const before = state.houses.length;
+        state.houses = state.houses.filter((h) => Number(h.id) !== targetId);
+        if (state.houses.length === before) return false;
+        persistPhoneMapFromHouses();
+        return true;
+    }
+
+    function setHouseCount(targetCount) {
+        const desired = Math.max(MIN_HOUSES, Math.min(MAX_HOUSES, Number(targetCount) || 10));
+        while (state.houses.length < desired) {
+            if (!addHouse()) break;
+        }
+        if (state.houses.length > desired) {
+            state.houses = state.houses.slice(0, desired);
+            persistPhoneMapFromHouses();
+        }
+        return state.houses;
+    }
+
+    function resetHousesToDefault() {
+        state.houses = deepClone(DEFAULT_HOUSES);
+        persistPhoneMapFromHouses();
+        return state.houses;
     }
 
     function updateHouseScore(id, delta) {
@@ -1708,11 +2024,6 @@
         return map;
     }
 
-    /**
-     * שמירת מיפוי טלפונים בטוחה ל-20+ טלפונים (10 זוגות):
-     * 1. מפצלת רק לפי פסיק, נקודה-פסיק או שורה חדשה (רווחים ומקפים בתוך מספר לא מוחקים אותו!).
-     * 2. מונעת כפילויות גלובלית בין כל 10 הבתים כדי שלא תהיה התנגשות בין הדפדפן לשרת.
-     */
     function savePhoneMappings(map) {
         const seenGlobal = new Set();
         state.houses.forEach((h) => {
@@ -1754,9 +2065,6 @@
         return true;
     }
 
-    /**
-     * הסרת מספר טלפון בודד מבית מסוים (למשל הסרת טלפון של אחד מבני הזוג בלי לגעת בשני)
-     */
     function removePhoneFromHouse(houseId, rawPhone) {
         const clean = normalizePhone(rawPhone);
         const targetId = Number(houseId);
@@ -1837,7 +2145,7 @@
     }
 
     // =========================================================================
-    // 5B. מנוע בחירת עקיצות AI הומוריסטיות בצחוק (עם צינון ואיזון בין הבתים)
+    // 7B. מנוע בחירת עקיצות AI הומוריסטיות בצחוק (תומך גם בקבוצות מותאמות אישית)
     // =========================================================================
     function resetRoastHistory() {
         state.roastTracker = {
@@ -1852,12 +2160,16 @@
         const id = Number(houseId);
         const house = getHouseById(id);
         if (!house) return null;
+        const isCommercial = Boolean(state.settings && state.settings.commercialMode);
+        const customText = (!isCommercial && HOUSE_ROAST_TEXTS[house.id])
+            ? HOUSE_ROAST_TEXTS[house.id]
+            : `${house.shortName}, לא להירדם על הקליקר — מחכים לקאמבק שלכם לצמרת! 😂🔥`;
         return {
             houseId: house.id,
             houseName: house.name,
             houseShortName: house.shortName,
             houseIcon: house.icon,
-            text: HOUSE_ROAST_TEXTS[house.id] || `${house.shortName}, קדימה להתעורר ולחזור לצמרת הלוח! 😂`
+            text: customText
         };
     }
 
@@ -1948,7 +2260,7 @@
     }
 
     // =========================================================================
-    // 6. שלישיית הצמרת, מצעד המהפכים ושיאן המהירות של הנר
+    // 8. שלישיית הצמרת, מצעד המהפכים ושיאן המהירות של השלב
     // =========================================================================
     function getSortedHousesSnapshot() {
         return state.houses
@@ -2045,6 +2357,11 @@
     init();
 
     window.GameData = {
+        MIN_HOUSES,
+        MAX_HOUSES,
+        TEAM_ICON_PALETTE: deepClone(TEAM_ICON_PALETTE),
+        TEAM_COLOR_PALETTE: deepClone(TEAM_COLOR_PALETTE),
+        EVENT_PRESETS: deepClone(EVENT_PRESETS),
         DEFAULT_SETTINGS: deepClone(DEFAULT_SETTINGS),
         DEFAULT_HOUSES: deepClone(DEFAULT_HOUSES),
         DEFAULT_STAGES: deepClone(DEFAULT_STAGES),
@@ -2057,6 +2374,10 @@
         deepClone,
         normalizePhone,
         resolveHouseIdByMemberName,
+        getEventPresets,
+        getActiveEventPreset,
+        getEventBranding,
+        applyEventPreset,
         getStageTheme,
         computeQuestionTimings,
 
@@ -2067,6 +2388,11 @@
 
         getHouses,
         getHouseById,
+        addHouse,
+        updateHouse,
+        removeHouse,
+        setHouseCount,
+        resetHousesToDefault,
         updateHouseScore,
         setHouseScoreExact,
         setHouseStreak,

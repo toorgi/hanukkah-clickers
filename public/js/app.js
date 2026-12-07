@@ -1,14 +1,15 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.5 – קובץ מתוקן ונקי)
+   המרוץ לאור - מהדורת אולפן פרימיום (v4.1 – פעימה 2ג: מיתוג אירועים ולוח ניקוד גמיש 2–20)
    מנהל המשחק הראשי, 8 עולמות הצבע, שולחן הבמאי וקיצורי מקלדת: public/js/app.js
    חושף את האובייקט הגלובלי: window.GameApp
 
    כולל:
    1. תיקון פתיחת השידור: host_welcome.mp3 מתנגן במלואו מבלי להיחתך בכניסה ללובי/חנוכייה!
-   2. 8 עולמות צבע יוקרתיים במעבר חלק בין נרות 1–8 + פודיום 24K + כרזת כניסה קולנועית (מוקפאת ב-P)
-   3. מגירת "🎛️ שולחן הבמאי" (מקש B) + מתג Clean TV Mode + מתג עקיצות AI + עקיצה ידנית
-   4. כפתור ומנגנון עצור/המשך תוכנית גלובלי (P / Pause) המקפיא שעון, שמע, קיצורי התקדמות ושרת
-   5. מנוע קיצורי מקלדת מלא למנחה:
+   2. 8 עולמות צבע יוקרתיים במעבר חלק בין שלבים 1–8 + פודיום 24K + כרזת כניסה קולנועית (מוקפאת ב-P)
+   3. מיתוג דינמי מלא (syncEventBrandingUI) + לוח ניקוד גמיש ל-2 עד 20 קבוצות/בתים (v4.1)
+   4. מגירת "🎛️ שולחן הבמאי" (מקש B) + מתג Clean TV Mode + מתג עקיצות AI + עקיצה ידנית
+   5. כפתור ומנגנון עצור/המשך תוכנית גלובלי (P / Pause) המקפיא שעון, שמע, קיצורי התקדמות ושרת
+   6. מנוע קיצורי מקלדת מלא למנחה:
       P, M, B, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?/H, Esc
    ============================================================================ */
 
@@ -184,11 +185,69 @@
         });
     }
 
-    function applyThemeUI(theme) {
-        const resolved = theme === 'studio' ? 'studio' : 'obsidian';
+    function syncEventBrandingUI() {
+        const data = getData();
+        if (!data || typeof data.getEventBranding !== 'function') return;
+
+        const b = data.getEventBranding();
+        const preset = b.preset || {};
+        const isMenorah = preset.layout === 'menorah';
+        const icon = preset.icon || '🕎';
+
+        // כותרת הלשונית בדפדפן
+        document.title = `${b.eventTitle} ${icon} ${b.eventSubtitle}`;
+
+        // סנכרון אלמנטים ממותגים בסרגל העליון, מסך הפתיחה והפוטר (ככל שקיימים ב-DOM)
+        const hdrIcon = document.getElementById('headerBrandIcon');
+        const hdrLogo = document.getElementById('headerBrandLogo');
+        const hdrTitle = document.getElementById('headerBrandTitle');
+        const hdrSub = document.getElementById('headerBrandSubtitle');
+
+        if (hdrLogo && hdrIcon) {
+            if (b.customLogoDataUrl) {
+                hdrLogo.src = b.customLogoDataUrl;
+                hdrLogo.classList.remove('hidden');
+                hdrIcon.classList.add('hidden');
+            } else {
+                hdrLogo.classList.add('hidden');
+                hdrIcon.textContent = icon;
+                hdrIcon.classList.remove('hidden');
+            }
+        } else if (hdrIcon) {
+            hdrIcon.textContent = icon;
+        }
+        if (hdrTitle) hdrTitle.textContent = b.eventTitle;
+        if (hdrSub) hdrSub.textContent = b.eventSubtitle;
+
+        const gateIcon = document.getElementById('gateBrandIcon');
+        const gateBadge = document.getElementById('gateBrandBadge');
+        const gateTitle = document.getElementById('gateBrandTitle');
+        const gateHomeBtn = document.getElementById('gateGoHomeBtn');
+        if (gateIcon) gateIcon.textContent = `${icon}🎬`;
+        if (gateBadge) gateBadge.textContent = `שידור חי מהאולפן v4.1 • ${b.eventSubtitle}`;
+        if (gateTitle) gateTitle.textContent = `${b.eventTitle} – מהדורת האולפן!`;
+        if (gateHomeBtn) gateHomeBtn.textContent = isMenorah ? '🕎 ישר לחנוכייה!' : `${icon} ישר למסך האירוע!`;
+
+        const footerHomeBtn = document.getElementById('footerHomeBtn');
+        if (footerHomeBtn) {
+            footerHomeBtn.textContent = isMenorah ? '🕎 חנוכייה' : `${icon} מסך האירוע`;
+        }
+    }
+
+    function getScoreboardGridClass(count) {
+        if (count <= 4) return 'grid grid-cols-2 sm:grid-cols-4 gap-1.5';
+        if (count <= 6) return 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5';
+        if (count <= 8) return 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5';
+        if (count <= 10) return 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5';
+        if (count <= 14) return 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-7 gap-1';
+        return 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1';
+    }
+
+    function applyThemeUI(themeName) {
+        const resolved = themeName === 'studio' ? 'studio' : 'obsidian';
         if (document && document.body) {
-            document.body.classList.toggle('theme-obsidian', resolved === 'obsidian');
-            document.body.classList.toggle('theme-studio', resolved === 'studio');
+            document.body.classList.remove('theme-obsidian', 'theme-studio');
+            document.body.classList.add(`theme-${resolved}`);
         }
         const btn = document.getElementById('themeToggleBtn');
         if (btn) {
@@ -850,7 +909,9 @@
 
     function refreshCurrentView(skipGoldenAlert = false) {
         syncPhoneDisplays();
+        syncEventBrandingUI();
         syncDrawerTogglesUI();
+        renderScoreboard();
         if (appState.currentView === 'lobby') {
             openLobby();
         } else if (appState.currentView === 'home') {
@@ -871,7 +932,7 @@
     }
 
     // =========================================================================
-    // 7. לוח הניקוד המשפחתי החי (10 בתים) + סנכרון פס שלישיית הצמרת
+    // 7. לוח הניקוד המשפחתי החי (גמיש 2–20 קבוצות) + סנכרון פס שלישיית הצמרת
     // =========================================================================
     function renderScoreboard(scoreDeltas = {}) {
         const grid = document.getElementById('scoreboardGrid');
@@ -879,6 +940,8 @@
         if (!grid || !data) return;
 
         const houses = data.getHouses();
+        const isCompact = houses.length > 10;
+        grid.className = getScoreboardGridClass(houses.length);
         const maxScore = houses.reduce((max, h) => Math.max(max, Number(h.score) || 0), 0);
 
         grid.innerHTML = houses.map((h) => {
@@ -890,18 +953,18 @@
             return `
                 <div id="houseCard_${h.id}"
                      onclick="GameApp.adjustScore(${h.id}, 5)"
-                     class="house-card ${isLeading ? 'house-card-leading' : ''} ${hasVoted ? 'house-card-voted' : ''} rounded-xl px-2 py-1.5 cursor-pointer flex items-center justify-between gap-1 select-none"
+                     class="house-card ${isLeading ? 'house-card-leading' : ''} ${hasVoted ? 'house-card-voted' : ''} rounded-xl ${isCompact ? 'px-1.5 py-1' : 'px-2 py-1.5'} cursor-pointer flex items-center justify-between gap-1 select-none"
                      title="${escapeHtml(h.name)} • לחץ להוספת +5 נק׳">
                     ${delta > 0 ? `<span class="score-float-pop">+${delta} נק׳</span>` : ''}
 
                     <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="text-base sm:text-lg shrink-0">${h.icon}</span>
+                        <span class="${isCompact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} shrink-0">${h.icon}</span>
                         <div class="min-w-0 leading-tight">
-                            <div class="text-[11px] sm:text-xs font-black text-white truncate">
+                            <div class="${isCompact ? 'text-[10px] sm:text-[11px]' : 'text-[11px] sm:text-xs'} font-black text-white truncate">
                                 ${escapeHtml(h.shortName)}
                             </div>
                             <div class="flex items-center gap-1">
-                                <span class="font-display font-black text-xs sm:text-sm ${isLeading ? 'text-yellow-300' : 'text-amber-300'}">
+                                <span class="font-display font-black ${isCompact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'} ${isLeading ? 'text-yellow-300' : 'text-amber-300'}">
                                     ${score}
                                 </span>
                                 ${h.streak >= 2 ? `<span class="text-[10px] font-black text-orange-400" title="רצף תשובות נכונות">🔥${h.streak}</span>` : ''}
@@ -974,10 +1037,16 @@
 
         if (!modal) return;
 
+        const data = getData();
+        const housesCount = data ? data.getHouses().length : 10;
+        const unitPlural = (data && typeof data.getEventBranding === 'function')
+            ? data.getEventBranding().stageUnitPlural
+            : 'נרות';
+
         if (iconEl) iconEl.textContent = '🔄';
-        if (titleEl) titleEl.textContent = 'איפוס ניקוד ונרות המשחק';
+        if (titleEl) titleEl.textContent = 'איפוס ניקוד והתקדמות המשחק';
         if (textEl) {
-            textEl.textContent = 'האם לאפס את הניקוד של כל 10 הבתים ואת הנרות שהודלקו כדי להתחיל משחק חדש? (השאלות, מספר הטלפון, קוד ה-PIN ומיפוי הטלפונים יישמרו).';
+            textEl.textContent = `האם לאפס את הניקוד של כל ${housesCount} הקבוצות ואת ה${unitPlural} שהושלמו כדי להתחיל משחק חדש? (השאלות, המיתוג, מספר הטלפון, קוד ה-PIN ומיפוי הטלפונים יישמרו).`;
         }
         if (btnsEl) {
             btnsEl.innerHTML = `
@@ -1271,6 +1340,7 @@
         applyThemeUI(savedTheme);
         syncDrawerTogglesUI();
         syncPhoneDisplays();
+        syncEventBrandingUI();
         updateGlobalFreezeUI();
 
         if (audio && typeof audio.init === 'function') audio.init();
@@ -1305,6 +1375,7 @@
 
         applyCandleTheme,
         syncPhoneDisplays,
+        syncEventBrandingUI,
         toggleTheme,
         toggleDirectorDrawer,
         toggleCleanTvMode,

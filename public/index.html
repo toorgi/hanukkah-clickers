@@ -37,11 +37,11 @@
          ===================================================================== -->
     <div id="studioStartGate" class="fixed inset-0 z-[92] flex items-center justify-center p-4 bg-black/92 backdrop-blur-xl">
         <div class="studio-gate-card relative max-w-2xl w-full rounded-[2rem] border-2 border-amber-400/80 p-7 sm:p-10 text-center shadow-2xl overflow-hidden fade-slide-in">
-            <div class="text-6xl sm:text-7xl mb-3 animate-bounce">🕎🎬</div>
-            <span class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-xs sm:text-sm mb-3">
-                שידור חי מאולפן החנוכה v3.5 • משפחת תורג׳מן
+            <div id="gateBrandIcon" class="text-6xl sm:text-7xl mb-3 animate-bounce">🕎🎬</div>
+            <span id="gateBrandBadge" class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-xs sm:text-sm mb-3">
+                שידור חי מהאולפן v4.1 • משפחת תורג׳מן
             </span>
-            <h1 class="font-display font-black text-3xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400 mb-3 drop-shadow">
+            <h1 id="gateBrandTitle" class="font-display font-black text-3xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400 mb-3 drop-shadow">
                 המרוץ לאור – מהדורת האולפן!
             </h1>
 
@@ -61,7 +61,7 @@
                         class="gold-sheen w-full sm:w-auto px-7 py-4 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-lg sm:text-xl shadow-2xl transition">
                     🏠 פתח לובי חיבורים ומסך מלא!
                 </button>
-                <button onclick="GameApp.startStudioBroadcast(true, 'home')"
+                <button id="gateGoHomeBtn" onclick="GameApp.startStudioBroadcast(true, 'home')"
                         class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition">
                     🕎 ישר לחנוכייה!
                 </button>
@@ -404,6 +404,10 @@
             <!-- קבוצה 4: ניהול, הגדרות, שאלות ואיפוס -->
             <div class="drawer-section space-y-2">
                 <div class="text-[11px] font-black text-slate-300 tracking-wide">⚙️ ניהול המשחק ועריכה</div>
+                <button onclick="GameApp.toggleDirectorDrawer(false); QuestionEditor.openModal('event')"
+                        class="w-full px-3 py-2 rounded-xl bg-gradient-to-l from-amber-500/30 to-emerald-500/25 hover:brightness-125 border border-amber-300/60 text-yellow-200 text-xs font-black transition">
+                    🎉 סוג אירוע, מיתוג וקבוצות (2–20)
+                </button>
                 <div class="grid grid-cols-2 gap-2">
                     <button onclick="GameApp.toggleDirectorDrawer(false); QuestionEditor.openModal('timings')"
                             class="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/55 text-amber-200 text-xs font-black transition">
@@ -465,13 +469,14 @@
 
             <!-- צד ימין: לוגו + תגית טלפון קבועה + תגית הנר הפעיל -->
             <div class="flex items-center gap-2 min-w-0">
-                <button onclick="GameApp.goHome()" class="flex items-center gap-1.5 group text-right focus:outline-none shrink-0" title="חזרה לחנוכייה">
-                    <span class="text-2xl sm:text-3xl drop-shadow group-hover:scale-110 transition-transform">🕎</span>
+                <button onclick="GameApp.goHome()" class="flex items-center gap-1.5 group text-right focus:outline-none shrink-0" title="חזרה למסך האירוע">
+                    <span id="headerBrandIcon" class="text-2xl sm:text-3xl drop-shadow group-hover:scale-110 transition-transform">🕎</span>
+                    <img id="headerBrandLogo" src="" alt="לוגו האירוע" class="hidden h-8 w-auto max-w-[96px] object-contain rounded-lg border border-amber-300/45 bg-black/45 px-1 py-0.5">
                     <div class="leading-tight hidden sm:block">
-                        <div class="font-display font-black text-base text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
+                        <div id="headerBrandTitle" class="font-display font-black text-base text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
                             המרוץ לאור
                         </div>
-                        <div class="text-[10px] font-bold text-slate-400">משפחת תורג'מן</div>
+                        <div id="headerBrandSubtitle" class="text-[10px] font-bold text-slate-400">משפחת תורג'מן</div>
                     </div>
                 </button>
 
@@ -551,7 +556,7 @@
                     <span class="hidden md:inline text-slate-400">• לחיצה על בית מוסיפה +5 נק׳ (כפתור − להורדה)</span>
                 </div>
                 <div class="flex items-center gap-1.5 sm:gap-2">
-                    <button onclick="GameApp.goHome()"
+                    <button id="footerHomeBtn" onclick="GameApp.goHome()"
                             class="px-2.5 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold transition">
                         🕎 חנוכייה
                     </button>
@@ -694,18 +699,129 @@
             <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-amber-400/25 bg-black/55">
                 <div class="flex items-center gap-2.5">
                     <span class="text-2xl">⚙️</span>
-                    <h3 class="font-display text-xl font-black text-amber-300">הגדרות משחק, מיקסר, טלפון ועורך שאלות</h3>
+                    <h3 class="font-display text-xl font-black text-amber-300">הגדרות משחק, מיתוג אירוע, קבוצות ועורך שאלות</h3>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="settingsTabBtnEvent" onclick="QuestionEditor.switchTab('event')"
+                            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700">
+                        🎉 אירוע, מיתוג וקבוצות (2–20)
+                    </button>
                     <button id="settingsTabBtnTimings" onclick="QuestionEditor.switchTab('timings')"
-                            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-amber-400 text-slate-950 shadow">
+                            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-amber-400 text-slate-950 shadow">
                         ⏱️ תזמונים, טלפון וסאונד
                     </button>
                     <button id="settingsTabBtnQuestions" onclick="QuestionEditor.switchTab('questions')"
-                            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700">
-                        📝 עריכת והחלפת שאלות (נרות 1–7)
+                            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700">
+                        📝 עריכת שאלות (שלבים 1–7)
                     </button>
                     <button onclick="QuestionEditor.closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
+                </div>
+            </div>
+
+            <!-- לשונית 0: סוג אירוע, מיתוג, לוגו אישי וניהול קבוצות גמיש (2–20) - v4.1 -->
+            <div id="settingsTabEvent" class="hidden flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                <!-- בחירת סוג אירוע לכל השנה -->
+                <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="font-display text-base font-black text-amber-300">🎉 1. בחר סוג אירוע / ערכת נושא</h4>
+                        <span class="text-xs font-bold text-slate-400">מחליף אוטומטית את הבמה הראשית, הכותרות והברכות</span>
+                    </div>
+                    <div id="eventPresetsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+                </div>
+
+                <!-- מיתוג האירוע ולוגו אישי -->
+                <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="font-display text-base font-black text-sky-300">🏷️ 2. מיתוג אישי, כותרות ולוגו האירוע</h4>
+                        <label class="inline-flex items-center gap-2 text-xs font-black text-emerald-300 cursor-pointer">
+                            <input id="settingCommercialMode" type="checkbox" class="w-4 h-4 accent-emerald-400">
+                            <span>מצב מסחרי נקי (ללא אזכורי משפחת תורג׳מן)</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label for="settingEventTitle" class="block text-xs font-black text-amber-200">כותרת האירוע הראשית:</label>
+                            <input id="settingEventTitle" type="text" maxlength="60" placeholder="המרוץ לאור"
+                                   class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-600 text-sm font-bold text-white focus:border-amber-400 focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="settingEventSubtitle" class="block text-xs font-black text-amber-200">כותרת משנה / שם המשפחה או הארגון:</label>
+                            <input id="settingEventSubtitle" type="text" maxlength="60" placeholder="משפחת לוי / חוגגים ליוסי וריקי"
+                                   class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-600 text-sm font-bold text-white focus:border-amber-400 focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="settingHonoreeName" class="block text-xs font-black text-amber-200">שם כוכב הערב / בעל השמחה:</label>
+                            <input id="settingHonoreeName" type="text" maxlength="40" placeholder="החתן והכלה / דניאל"
+                                   class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-600 text-sm font-bold text-white focus:border-amber-400 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                        <div class="space-y-1">
+                            <label for="settingStageUnitName" class="block text-xs font-black text-slate-300">שם יחידת שלב (יחיד):</label>
+                            <input id="settingStageUnitName" type="text" maxlength="16" placeholder="נר / ברכה / תחנה / מקצה"
+                                   class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-600 text-sm font-bold text-white focus:border-sky-400 focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="settingStageUnitPlural" class="block text-xs font-black text-slate-300">שם יחידת שלב (רבים):</label>
+                            <input id="settingStageUnitPlural" type="text" maxlength="16" placeholder="נרות / ברכות / תחנות / מקצים"
+                                   class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-600 text-sm font-bold text-white focus:border-sky-400 focus:outline-none">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="settingLogoFileInput" type="file" accept="image/*" class="hidden" onchange="QuestionEditor.handleLogoFileSelect(this)">
+                            <button type="button" onclick="document.getElementById('settingLogoFileInput').click()"
+                                    class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 text-xs font-black transition">
+                                🖼️ העלה לוגו אישי
+                            </button>
+                            <img id="settingLogoPreview" src="" alt="תצוגה מקדימה ללוגו" class="hidden h-9 w-auto max-w-[90px] object-contain rounded-lg border border-amber-300/50 bg-black/50 px-1 py-0.5">
+                            <button id="settingLogoClearBtn" type="button" onclick="QuestionEditor.clearCustomLogo()"
+                                    class="hidden px-2.5 py-1.5 rounded-xl bg-rose-950/80 hover:bg-rose-700 border border-rose-500/50 text-rose-200 text-xs font-black transition">
+                                ✕ הסר לוגו
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ניהול קבוצות / בתים גמיש (2 עד 20 קבוצות) -->
+                <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-display text-base font-black text-emerald-300">👥 3. ניהול קבוצות / בתים (2 עד 20)</h4>
+                            <span id="eventHousesCountBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-black">10 קבוצות</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="QuestionEditor.addNewHouse()"
+                                    class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">
+                                ➕ הוסף קבוצה
+                            </button>
+                            <button type="button" onclick="QuestionEditor.resetHousesDefault()"
+                                    class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold transition">
+                                ↺ שחזר 10 בתי מקור
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- כפתורי קיצור לבחירה מהירה של כמות קבוצות -->
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-400">
+                        <span>כמות מהירה:</span>
+                        <button type="button" onclick="QuestionEditor.setQuickHouseCount(4)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">4</button>
+                        <button type="button" onclick="QuestionEditor.setQuickHouseCount(6)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">6</button>
+                        <button type="button" onclick="QuestionEditor.setQuickHouseCount(8)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">8</button>
+                        <button type="button" onclick="QuestionEditor.setQuickHouseCount(10)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">10</button>
+                        <button type="button" onclick="QuestionEditor.setQuickHouseCount(12)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">12</button>
+                        <button type="button" onclick="QuestionEditor.setQuickHouseCount(16)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">16</button>
+                        <button type="button" onclick="QuestionEditor.setQuickHouseCount(20)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">20</button>
+                    </div>
+
+                    <div id="eventHousesEditorList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-800">
+                    <button type="button" onclick="QuestionEditor.saveEventBranding()"
+                            class="px-6 py-2.5 rounded-xl bg-gradient-to-l from-amber-400 to-yellow-300 hover:brightness-110 text-slate-950 text-sm font-black shadow-lg transition">
+                        💾 שמור מיתוג ואירוע והחל מיד!
+                    </button>
                 </div>
             </div>
 
