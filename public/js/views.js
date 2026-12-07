@@ -869,6 +869,37 @@
         }
     }
 
+    function updateHouseLockMeter(votes) {
+        const data = getData();
+        if (!data) return;
+
+        const houses = data.getHouses();
+        const lockedIds = new Set((Array.isArray(votes) ? votes : []).map((v) => Number(v.houseId)));
+        const unlockedHouses = houses.filter((h) => !lockedIds.has(Number(h.id)));
+        const showWaiting = lockedIds.size > 0 && unlockedHouses.length >= 1 && unlockedHouses.length <= 2;
+
+        houses.forEach((h) => {
+            const dot = document.getElementById(`houseLedDot_${h.id}`);
+            if (!dot) return;
+            dot.classList.remove('led-dot-locked', 'led-dot-waiting');
+            if (lockedIds.has(Number(h.id))) {
+                dot.classList.add('led-dot-locked');
+            } else if (showWaiting) {
+                dot.classList.add('led-dot-waiting');
+            }
+        });
+
+        const waitingBadge = document.getElementById('waitingLastHousesBadge');
+        if (waitingBadge) {
+            if (showWaiting) {
+                waitingBadge.textContent = `⏳ ממתינים ל: ${unlockedHouses.map((h) => h.shortName).join(' ו-')}`;
+                waitingBadge.classList.remove('hidden');
+            } else {
+                waitingBadge.classList.add('hidden');
+            }
+        }
+    }
+
     function applyQuizPhaseGlow(phase) {
         const card = document.getElementById('quizStageCard');
         if (!card) return;
@@ -1530,42 +1561,19 @@
                         <span class="px-3.5 py-1 rounded-xl bg-gradient-to-l from-rose-600 to-red-700 text-white font-display font-black text-sm shadow">
                             ${stage.icon} ${escapeHtml(unitName)} ${stage.id} • ${escapeHtml(String(stage.title || '').replace(' (+ באזזר!)', ''))}
                         </span>
-        const branding = getBrandingSafe();
-        const unitName = branding.stageUnitName || 'נר';
-        data.lightCandle(stage.id);
-        setHeaderBadge(`${stage.icon} ${unitName} 7: ${stage.title}`);
-        if (clickers) {
-            clickers.setStudioMood('lobby');
-            clickers.syncStateToServer({ phase: 'idle', stageId: 7, stageTheme: 'candle-theme-7' });
-        }
-        triggerAutoDjScene('candle_7');
+                        <span class="px-2.5 py-1 rounded-xl bg-emerald-950/85 border border-emerald-400/50 text-emerald-200 text-xs font-black">
+                            ☎️ <span dir="ltr" class="js-phone-display">${info.phone}</span> (שלוחה <span class="js-ext-display">${info.ext}</span>)
+                        </span>
+                    </div>
 
-        if (playIntroVoice && audio) {
-            audio.playHost('host_wheel_intro', { interrupt: true });
-        }
-
-        const houses = data.getHouses();
-
-        container.innerHTML = `
-            <div class="question-stage-card w-full h-full max-w-6xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-pink-400/30 shrink-0">
-                    <span class="px-3.5 py-1 rounded-xl bg-gradient-to-l from-pink-600 to-fuchsia-700 text-white font-display font-black text-sm shadow">
-                        🎡 ${escapeHtml(unitName)} 7 • ${escapeHtml(stage.title)}
-                    </span>
-
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        ${['houses', 'men', 'women'].map((gid) => {
-                            const g = data.WHEEL_GROUPS[gid];
-                            const active = viewState.wheelGroupId === gid;
-                            return `
-                                <button onclick="GameViews.selectWheelGroup('${gid}')"
-                                        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black transition ${active ? 'bg-amber-400 text-slate-950 shadow' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
-                                    ${g.label}
-                                </button>
-                            `;
-                        }).join('')}
-                        <button onclick="GameApp.openStage(8)" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-black transition">
-                            ל${escapeHtml(unitName)} 8 (הגמר) ⬅️
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="GameApp.prevItem()" ${safeIdx === 0 ? 'disabled' : ''}
+                                class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black transition" title="אתגר קודם (→)">
+                            ➡️
+                        </button>
+                        <button onclick="GameApp.nextItem()"
+                                class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition" title="אתגר הבא (←)">
+                            ${safeIdx === items.length - 1 ? 'לסיכום השלב 🏁' : 'אתגר הבא ⬅️'}
                         </button>
                     </div>
                 </div>
@@ -1860,8 +1868,11 @@
         viewState.wheelPointsAwarded = false;
         viewState.wheelTaskTimerSec = 10;
 
+        const branding = getBrandingSafe();
+        const unitName = branding.stageUnitName || 'נר';
+
         data.lightCandle(stage.id);
-        setHeaderBadge(`${stage.icon} נר 7: ${stage.title}`);
+        setHeaderBadge(`${stage.icon} ${unitName} 7: ${stage.title}`);
         if (clickers) {
             clickers.setStudioMood('lobby');
             clickers.syncStateToServer({ phase: 'idle', stageId: 7, stageTheme: 'candle-theme-7' });
@@ -1878,7 +1889,7 @@
             <div class="question-stage-card w-full h-full max-w-6xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-pink-400/30 shrink-0">
                     <span class="px-3.5 py-1 rounded-xl bg-gradient-to-l from-pink-600 to-fuchsia-700 text-white font-display font-black text-sm shadow">
-                        🎡 נר 7 • גלגל המשימות של נועה
+                        🎡 ${escapeHtml(unitName)} 7 • ${escapeHtml(stage.title)}
                     </span>
 
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -1893,7 +1904,7 @@
                             `;
                         }).join('')}
                         <button onclick="GameApp.openStage(8)" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-black transition">
-                            לנר 8 (הבחירה של נועה) ⬅️
+                            ל${escapeHtml(unitName)} 8 (הגמר) ⬅️
                         </button>
                     </div>
                 </div>
@@ -2055,38 +2066,30 @@
         const awardPanel = document.getElementById('wheelAwardPanel');
         const sel = document.getElementById('wheelAwardHouseSelect');
         const btn = document.getElementById('wheelAwardBtn');
-        const branding = getBrandingSafe();
-        const unitName = branding.stageUnitName || 'נר';
-        const housesCount = data.getHouses().length;
 
-        viewState.noaBonusGiven = false;
-        viewState.noaChosenId = null;
-        setHeaderBadge(`👑 ${unitName} 8: בחירת הגמר`);
-        if (clickers) {
-            clickers.setStudioMood('golden');
-            clickers.syncStateToServer({ phase: 'idle', stageId: 8, stageTheme: 'candle-theme-8' });
-        }
-        triggerAutoDjScene('candle_8');
-        if (audio) audio.playHost('host_noa_intro', { interrupt: true });
+        const task = viewState.wheelCurrentTask || { tag: 'משימת בונוס', text: 'מתנה! +15 נקודות!', points: 15 };
+        const pts = Number(task.points || 20);
 
-        const choices = Array.isArray(stage.choices) ? stage.choices : [];
-        const bonus = Number(stage.bonusPoints || 15);
-
-        container.innerHTML = `
-            <div class="question-stage-card question-stage-golden w-full max-w-5xl rounded-3xl p-6 sm:p-8 text-center space-y-6 fade-slide-in">
+        if (box) {
+            box.innerHTML = `
                 <div class="space-y-2">
-                    <span class="inline-block px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow">
-                        ${branding.preset.unitIcon} ${escapeHtml(unitName)} 8 החגיגי • מתנה לכל ${housesCount} הקבוצות!
-                    </span>
-                    <h2 class="font-display font-black text-3xl sm:text-5xl text-yellow-200 drop-shadow">
-                        👑 הבחירה החגיגית של ${escapeHtml(branding.honoreeName)}!
-                    </h2>
-                    <p class="text-base sm:text-xl text-slate-200 font-bold">
-                        לחצו על אחת משתי האפשרויות הגדולות – וכולם מקבלים <span class="text-amber-300 font-black">+${bonus} נקודות מתנה!</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow">
+                            🎯 נבחר בגלגל: ${escapeHtml(viewState.wheelWinnerLabel || '')}
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-xs">
+                            +${pts} נק׳
+                        </span>
+                    </div>
+                    <div class="font-display font-black text-xl sm:text-2xl text-yellow-200 leading-tight">
+                        ${escapeHtml(task.tag || 'משימת גלגל')}
+                    </div>
+                    <p class="text-sm sm:text-base font-bold text-white leading-relaxed">
+                        ${escapeHtml(task.text || '')}
                     </p>
                 </div>
-            </div>
-        `;
+            `;
+        }
 
         if (flipInner) flipInner.classList.add('is-flipped');
         if (awardPanel) awardPanel.classList.remove('hidden');
@@ -2270,9 +2273,13 @@
         const clickers = getClickers();
         if (!container || !data || !stage) return;
 
+        const branding = getBrandingSafe();
+        const unitName = branding.stageUnitName || 'נר';
+        const housesCount = data.getHouses().length;
+
         viewState.noaBonusGiven = false;
         viewState.noaChosenId = null;
-        setHeaderBadge('👑 נר 8: הבחירה של נועה');
+        setHeaderBadge(`👑 ${unitName} 8: בחירת הגמר`);
         if (clickers) {
             clickers.setStudioMood('golden');
             clickers.syncStateToServer({ phase: 'idle', stageId: 8, stageTheme: 'candle-theme-8' });
@@ -2287,13 +2294,13 @@
             <div class="question-stage-card question-stage-golden w-full max-w-5xl rounded-3xl p-6 sm:p-8 text-center space-y-6 fade-slide-in">
                 <div class="space-y-2">
                     <span class="inline-block px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow">
-                        🕯️ הנר השמיני והחגיגי • מתנה לכל 10 הבתים!
+                        ${branding.preset.unitIcon} ${escapeHtml(unitName)} 8 החגיגי • מתנה לכל ${housesCount} הקבוצות!
                     </span>
                     <h2 class="font-display font-black text-3xl sm:text-5xl text-yellow-200 drop-shadow">
-                        👑 הבחירה של נועה האלופה!
+                        👑 הבחירה החגיגית של ${escapeHtml(branding.honoreeName)}!
                     </h2>
                     <p class="text-base sm:text-xl text-slate-200 font-bold">
-                        נועה, לחצי על אחת משתי האפשרויות הגדולות – וכל המשפחה מקבלת <span class="text-amber-300 font-black">+${bonus} נקודות מתנה!</span>
+                        לחצו על אחת משתי האפשרויות הגדולות – וכולם מקבלים <span class="text-amber-300 font-black">+${bonus} נקודות מתנה!</span>
                     </p>
                 </div>
 
@@ -2380,6 +2387,9 @@
         const unitName = branding.stageUnitName || 'נר';
         data.lightCandle(stage.id);
         setHeaderBadge(`🏁 מצעד המהפכים – סיום ${unitName} ${stage.id}`);
+        const analytics = data.getStageAnalytics(stage.id);
+        const sorted = analytics.sortedNow || data.getSortedHousesSnapshot();
+        const settings = data.getSettings();
         const maxScore = Math.max(1, sorted[0] ? sorted[0].score : 1);
         const nextStageId = stage.id < 8 ? stage.id + 1 : null;
 
@@ -2899,6 +2909,8 @@
                             </div>
                         </div>
                     ` : ''}
+                </div>
+
                 <div id="podiumRestGrid" class="podium-step-hidden grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 shrink-0 max-h-32 overflow-y-auto pr-0.5">
                     ${rest.map((h, i) => `
                         <div class="rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-center">
