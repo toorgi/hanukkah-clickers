@@ -1,26 +1,30 @@
 /* ============================================================================
-   המרוץ לאור - מהדורת אולפן פרימיום (v4.1 – פעימה 2ד-2: עורך אירועים, מיתוג וקבוצות 2–20)
-   קובץ עורך ההגדרות, המיתוג, הקבוצות והשאלות: public/js/editor.js
+   המרוץ לאור - מהדורת אולפן פרימיום (v4.5 – שלב 5: אשף יצירת משחק ב-AI ב-60 שנ׳)
+   קובץ עורך ההגדרות, המיתוג, הקבוצות, אשף ה-AI והשאלות: public/js/editor.js
    חושף את האובייקט הגלובלי: window.QuestionEditor
 
    כולל:
    1. לשונית "🎉 אירוע, מיתוג וקבוצות (2–20)": בחירת 5 ערכות אירועים לכל השנה,
       עריכת כותרות, מצב מסחרי נקי, העלאת לוגו אישי (עם דחיסה חכמה ב-Canvas),
       וניהול קבוצות גמיש מ-2 ועד 20 (הוספה, עריכה, מחיקה, קיצורי כמות ושחזור)
-   2. לשונית "⏱️ תזמונים, טלפון וסאונד": שעוני עצר, מספר טלפון ושלוחה, PIN,
-      מיקסר עוצמות BGM/מנחה, קישור Meet גיבוי וכל 8 מתגי ההתנהגות
-   3. לשונית "📝 עריכת שאלות (שלבים 1–7)": עריכה חיה עם שמירה אוטומטית לשאלות,
-      סקרי פרגון, שאלות נר הזהב ×2, תעודות הסמכה, אתגרי באזזר ומשימות גלגל
+   2. לשונית "🧙‍♂️ אשף AI (60 שנ׳)": יצירת משחק שלם (שאלות, סיטואציות, סקרים,
+      תעודות ומשימות גלגל) דרך POST /api/ai/generate-game והטמעה מיידית לעריכה
+   3. לשונית "⏱️ תזמונים, טלפון וסאונד": שעוני עצר, מספר טלפון ושלוחה, PIN,
+      מיקסר עוצמות BGM/מנחה, שדרן AI היברידי, קישור Meet גיבוי וכל מתגי ההתנהגות
+   4. לשונית "📝 עריכת שאלות (שלבים 1–7)": עריכה חיה עם שמירה אוטומטית
    ============================================================================ */
 
 (function () {
     'use strict';
 
     const editorState = {
-        activeTab: 'timings', // 'event' | 'timings' | 'questions'
+        activeTab: 'timings', // 'event' | 'ai_wizard' | 'timings' | 'questions'
         activeCandleId: 1,
         draftLogoDataUrl: '',
         dirtyEventOrHouses: false,
+        wizardLoading: false,
+        wizardResult: null,
+        wizardMeta: null,
         statusTimer: null
     };
 
@@ -88,11 +92,12 @@
 
         editorState.dirtyEventOrHouses = false;
         loadEventTab();
+        loadAiWizardTab();
         loadTimingsTab();
         renderCandleTabs();
         renderQuestionsList();
 
-        const validTab = ['event', 'timings', 'questions'].includes(initialTab) ? initialTab : 'timings';
+        const validTab = ['event', 'ai_wizard', 'timings', 'questions'].includes(initialTab) ? initialTab : 'timings';
         switchTab(validTab);
 
         modal.classList.remove('hidden');
@@ -132,6 +137,10 @@
                 panel: document.getElementById('settingsTabEvent'),
                 btn: document.getElementById('settingsTabBtnEvent')
             },
+            ai_wizard: {
+                panel: document.getElementById('settingsTabAiWizard'),
+                btn: document.getElementById('settingsTabBtnAiWizard')
+            },
             timings: {
                 panel: document.getElementById('settingsTabTimings'),
                 btn: document.getElementById('settingsTabBtnTimings')
@@ -160,6 +169,8 @@
 
         if (tabName === 'event') {
             loadEventTab();
+        } else if (tabName === 'ai_wizard') {
+            loadAiWizardTab();
         } else if (tabName === 'timings') {
             loadTimingsTab();
         } else if (tabName === 'questions') {
@@ -486,6 +497,235 @@
     }
 
     // =========================================================================
+    // 3B. לשונית אשף יצירת משחק ב-60 שניות בעזרת AI (פעימה 6 – v4.5)
+    // =========================================================================
+    function loadAiWizardTab() {
+        const data = getData();
+        if (!data || typeof data.getEventBranding !== 'function') return;
+        const b = data.getEventBranding();
+
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && !el.value) el.value = val != null ? String(val) : '';
+        };
+
+        const presetSel = document.getElementById('wizardEventPreset');
+        if (presetSel) presetSel.value = b.eventPreset || 'birthday_barmitzvah';
+        setVal('wizardEventTitle', b.eventTitle);
+        setVal('wizardEventSubtitle', b.eventSubtitle);
+        setVal('wizardHonoreeName', b.honoreeName);
+
+        renderAiWizardPreview();
+    }
+
+    function clearAiWizardPreview() {
+        editorState.wizardResult = null;
+        editorState.wizardMeta = null;
+        renderAiWizardPreview();
+    }
+
+    function renderAiWizardPreview() {
+        const box = document.getElementById('aiWizardPreviewBox');
+        if (!box) return;
+
+        if (!editorState.wizardResult) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
+            return;
+        }
+
+        const g = editorState.wizardResult;
+        const s1 = Array.isArray(g.quizStage1) ? g.quizStage1 : [];
+        const s2 = Array.isArray(g.situationsStage2) ? g.situationsStage2 : [];
+        const s6 = Array.isArray(g.certificatesStage6) ? g.certificatesStage6 : [];
+        const s7 = Array.isArray(g.wheelTasksStage7) ? g.wheelTasksStage7 : [];
+        const totalGenerated = s1.length + s2.length + s6.length + s7.length;
+        const isGemini = editorState.wizardMeta && editorState.wizardMeta.source === 'gemini_ai';
+
+        const sampleList = [...s1.slice(0, 3), ...s2.slice(0, 1), ...s6.slice(0, 1)].map((item, idx) => `
+            <div class="rounded-xl bg-black/60 border border-slate-700/80 px-3 py-2 text-xs text-right">
+                <div class="font-black text-amber-300">${idx + 1}. ${escapeHtml(item.title || item.tag || 'שאלה חדשה')}</div>
+                <div class="font-bold text-slate-200 mt-0.5">${escapeHtml(item.question || item.text || '')}</div>
+            </div>
+        `).join('');
+
+        box.classList.remove('hidden');
+        box.innerHTML = `
+            <div class="rounded-2xl bg-emerald-950/45 border-2 border-emerald-400/60 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl">✨🧙‍♂️</span>
+                        <div>
+                            <div class="font-display font-black text-sm sm:text-base text-emerald-200">
+                                המשחק מוכן! נוצרו ${totalGenerated} פריטים מותאמים אישית
+                            </div>
+                            <div class="text-[11px] font-bold text-slate-300">
+                                שלב 1: ${s1.length} שאלות • שלב 2: ${s2.length} סיטואציות • שלב 6: ${s6.length} תעודות • שלב 7: ${s7.length} משימות גלגל
+                            </div>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-black ${
+                        isGemini
+                            ? 'bg-fuchsia-500/25 border border-fuchsia-400 text-fuchsia-200'
+                            : 'bg-sky-500/25 border border-sky-400 text-sky-200'
+                    }">
+                        ${isGemini ? '🤖 נוצר ע״י Gemini AI' : '⚡ תבנית חכמה מיידית'}
+                    </span>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="text-[11px] font-black text-amber-200">תצוגה מקדימה (תוכל לערוך כל מילה בעורך השאלות):</div>
+                    ${sampleList}
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-emerald-500/30">
+                    <button type="button" onclick="QuestionEditor.clearAiWizardPreview()"
+                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">
+                        ✕ נקה
+                    </button>
+                    <button type="button" onclick="QuestionEditor.applyWizardGameToEditor('append')"
+                            class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs sm:text-sm font-black shadow transition">
+                        ➕ הוסף לשאלות הקיימות
+                    </button>
+                    <button type="button" onclick="QuestionEditor.applyWizardGameToEditor('replace')"
+                            class="px-5 py-2 rounded-xl bg-gradient-to-l from-emerald-400 to-green-500 hover:brightness-110 text-slate-950 text-xs sm:text-sm font-black shadow-lg transition">
+                        ✅ החל כמשחק החדש ועבור לעריכה!
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    async function runAiGameWizard() {
+        if (editorState.wizardLoading) return;
+        const data = getData();
+        const audio = getAudio();
+        const btn = document.getElementById('btnRunAiWizard');
+        const statusEl = document.getElementById('aiWizardStatusMsg');
+
+        const getVal = (id) => {
+            const el = document.getElementById(id);
+            return el ? String(el.value || '').trim() : '';
+        };
+
+        const eventPreset = getVal('wizardEventPreset') || 'birthday_barmitzvah';
+        const eventTitle = getVal('wizardEventTitle') || 'ערב החגיגה הגדול';
+        const eventSubtitle = getVal('wizardEventSubtitle') || '';
+        const honoreeName = getVal('wizardHonoreeName') || 'כוכב הערב';
+        const anecdotes = getVal('wizardAnecdotes');
+        const houses = data ? data.getHouses().map((h) => ({ id: h.id, name: h.name, shortName: h.shortName })) : [];
+
+        editorState.wizardLoading = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '⏳ ה-AI כותב שאלות, תעודות ומשימות...';
+        }
+        if (statusEl) {
+            statusEl.textContent = '🧙‍♂️ יוצר משחק מותאם אישית — כמה שניות וזה מוכן...';
+            statusEl.className = 'text-xs font-black text-amber-300';
+        }
+
+        try {
+            const res = await fetch('/api/ai/generate-game', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    eventPreset,
+                    eventTitle,
+                    eventSubtitle,
+                    honoreeName,
+                    anecdotes,
+                    houses
+                })
+            });
+            const json = await res.json();
+            if (!res.ok || !json || !json.ok || !json.game) {
+                throw new Error((json && json.error) || 'שגיאה ביצירת המשחק');
+            }
+
+            editorState.wizardResult = json.game;
+            editorState.wizardMeta = {
+                source: json.source || 'smart_template',
+                eventPreset,
+                eventTitle,
+                eventSubtitle,
+                honoreeName
+            };
+            renderAiWizardPreview();
+            if (audio) audio.playSfx('bonus');
+            if (statusEl) {
+                statusEl.textContent = '✅ המשחק נוצר בהצלחה! בדוק את התצוגה המקדימה למטה ולחץ להחלה.';
+                statusEl.className = 'text-xs font-black text-emerald-300';
+            }
+            showToast('🧙‍♂️ המשחק האישי נוצר בהצלחה!');
+        } catch (err) {
+            if (statusEl) {
+                statusEl.textContent = `⚠️ לא הצלחנו להתחבר לשרת (${err.message}). נסה שוב בעוד רגע.`;
+                statusEl.className = 'text-xs font-black text-rose-300';
+            }
+            showToast('⚠️ שגיאה זמנית במחולל ה-AI');
+        } finally {
+            editorState.wizardLoading = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = '✨ צור משחק שלם ב-60 שניות!';
+            }
+        }
+    }
+
+    function applyWizardGameToEditor(mode = 'replace') {
+        const data = getData();
+        const audio = getAudio();
+        const clickers = getClickers();
+        const app = getApp();
+        const g = editorState.wizardResult;
+        const meta = editorState.wizardMeta || {};
+        if (!data || !g) return;
+
+        const isReplace = mode !== 'append';
+
+        if (meta.eventPreset && typeof data.applyEventPreset === 'function') {
+            data.applyEventPreset(meta.eventPreset, {
+                applyDefaultTexts: true,
+                eventTitle: meta.eventTitle,
+                eventSubtitle: meta.eventSubtitle,
+                honoreeName: meta.honoreeName
+            });
+        }
+
+        const applyStageItems = (stageId, newItems) => {
+            const st = data.getStage(stageId);
+            if (!st || !Array.isArray(newItems) || newItems.length === 0) return;
+            const cloned = data.deepClone(newItems);
+            st.items = isReplace ? cloned : (Array.isArray(st.items) ? st.items.concat(cloned) : cloned);
+        };
+
+        applyStageItems(1, g.quizStage1);
+        applyStageItems(2, g.situationsStage2);
+        applyStageItems(6, g.certificatesStage6);
+        applyStageItems(7, g.wheelTasksStage7);
+
+        data.saveStages();
+        editorState.dirtyEventOrHouses = true;
+
+        if (clickers) {
+            if (typeof clickers.syncStateToServer === 'function') clickers.syncStateToServer();
+            if (typeof clickers.precacheRoomNamesIfNeeded === 'function') clickers.precacheRoomNamesIfNeeded(true);
+        }
+        if (app) {
+            if (typeof app.syncEventBrandingUI === 'function') app.syncEventBrandingUI();
+            if (typeof app.refreshCurrentView === 'function') app.refreshCurrentView(true);
+        }
+        if (audio) audio.playSfx('victory');
+
+        editorState.activeCandleId = 1;
+        switchTab('questions');
+        showToast(isReplace
+            ? '🎉 המשחק החדש הוחל! ניתן לערוך כל שאלה בחופשיות'
+            : '➕ השאלות החדשות נוספו בהצלחה לכל השלבים!');
+    }
+
+    // =========================================================================
     // 4. לשונית 1: הגדרות תזמונים, טלפון, PIN, מיקסר ווליום ומתגי התנהגות
     // =========================================================================
     function loadTimingsTab() {
@@ -529,6 +769,12 @@
         setChk('settingHouseVoices', s.houseVoicesEnabled !== false);
         setChk('settingAiRoasts', s.aiRoastsEnabled !== false);
         setChk('settingStageBumper', s.stageBumperEnabled !== false);
+
+        const audio = getAudio();
+        const hybridOn = audio && typeof audio.isHybridAiHostEnabled === 'function'
+            ? audio.isHybridAiHostEnabled()
+            : true;
+        setChk('settingHybridAiHost', hybridOn);
     }
 
     function saveTimings() {
@@ -581,6 +827,10 @@
             audio.setBgmVolume(bgmVol);
             audio.setHostVolume(hostVol);
             audio.setHostVoiceEnabled(hostVoiceOn);
+            const hybridEl = document.getElementById('settingHybridAiHost');
+            if (hybridEl && typeof audio.setHybridAiHostEnabled === 'function') {
+                audio.setHybridAiHostEnabled(Boolean(hybridEl.checked));
+            }
             audio.playSfx('click');
         }
         if (clickers) {
@@ -984,6 +1234,11 @@
         setQuickHouseCount,
         resetHousesDefault,
         saveEventBranding,
+
+        // לשונית אשף AI (60 שניות)
+        runAiGameWizard,
+        applyWizardGameToEditor,
+        clearAiWizardPreview,
 
         // לשונית 1: תזמונים וסאונד
         saveTimings,

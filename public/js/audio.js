@@ -1,28 +1,32 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.7 – פעימה 1)
+   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v4.5 – שלב 2: שדרן AI היברידי)
    קובץ: public/js/audio.js | חושף את האובייקט הגלובלי: window.AudioFX
 
    כולל:
-   1. תור קריינות חכם (Voice Queue) עם תקרת בטיחות מורחבת (28 שנ׳) – משמיע ברצף נקי
-      מבלי לקטוע קטעי הוקרה וברכות ארוכים (עד 20+ שניות)
-   2. מנגנון No-Repeat Bag (שק ערבוב ללא חזרה) ל-65 קובצי המנחה (49 קיימים + 16 גיוון)
+   1. תור קריינות חכם (Voice Queue) עם תקרת בטיחות מורחבת (28 שנ׳) – תומך גם בקליפי
+      URL דינמיים של השדרן ההיברידי (folder: 'url') עם Auto-Ducking מלא (18%) והקפאה ב-P
+   2. מנגנון No-Repeat Bag (שק ערבוב ללא חזרה) ל-65+ קובצי המנחה (Fenrir החי והנושם)
       ול-30 קולות הבתים והעקיצות (houses/) + גיבוי ויזואלי אוטומטי והפשרה תקינה מ-Pause
-   3. מנוע Auto-DJ מתקדם (v3.7): פסקול ייחודי לכל 8 הנרות עם Fallback חכם,
-      מעברי Crossfade חלקים (1.8 שנ׳), fadeOutBgm, שמירת העדפות ב-localStorage
-      ו-Auto-Ducking חכם (18%) בכל כניסת Voice Queue
-   4. Fade-Out חלק לקריינות, מיקסר עוצמות נפרד (BGM % / Host %), השתקת הכול (M) והקפאה (P)
-   5. סאונד-בורד חי (👏 / 🥁 / 🎺), תזמון אקורד fanfare מדויק, פעימת מתח, קונפטי וניצוצות
+   3. מנוע שדרן AI היברידי (v4.5):
+      - precacheRoomNames(): מכין קליפי שמות קבוצות ברקע בלובי ל-0ms השהיה
+      - playHybridHouseVoice() / getHybridHouseVoiceQueueItem(): משמיע שם AI אישי אם הוכן,
+        ונופל אוטומטית ל-audio/houses/h{id}_{variant}.mp3 הקיים
+      - playAiCommentaryClip(): השמעת הערות ביניים חיות של AI ברגעי שיא ומהפך
+   4. מנוע Auto-DJ מתקדם: פסקול ייחודי לכל 8 הנרות עם Fallback חכם, Crossfade (1.8 שנ׳),
+      fadeOutBgm, שמירת העדפות ב-localStorage ומיקסר עוצמות נפרד (BGM / Host)
+   5. סאונד-בורד חי (👏 / 🥁 / 🎺), פעימת מתח, קונפטי וניצוצות זהב
    ============================================================================ */
 
 (function () {
     'use strict';
 
     // =========================================================================
-    // 1. מצב פנימי של מנוע השמע, שק הערבוב (No-Repeat) ומנוע Auto-DJ (v3.7)
+    // 1. מצב פנימי של מנוע השמע, שק הערבוב (No-Repeat), Auto-DJ והשדרן ההיברידי
     // =========================================================================
     const DEFAULT_HOST_MAX_DURATION_MS = 28000;
     const STORAGE_BGM_KEY = 'hanukkah_v3_selected_bgm_url';
     const STORAGE_AUTODJ_PREFS_KEY = 'hanukkah_autodj_prefs_v37';
+    const STORAGE_HYBRID_AI_KEY = 'hanukkah_hybrid_ai_prefs_v45';
 
     // שקי ערבוב (No-Repeat Bags) למניעת חזרתיות בקריינות המנחה Fenrir
     const HOST_VARIETY_BAGS = {
@@ -122,7 +126,7 @@
     let currentSceneKey = '';
     const autoDjListeners = new Set();
 
-    // מצב נגן מנחה האולפן (65 הקלטות host/ + 30 קולות בתים houses/)
+    // מצב נגן מנחה האולפן (65+ הקלטות host/ + 30 קולות בתים houses/)
     let hostBaseVolume = 1.0;
     let hostPlaying = false;
     let visualFallbackActive = false;
@@ -132,6 +136,14 @@
     const lastRandomPickByGroup = {};
     const varietyBagQueues = {};
     const varietyBagLastPick = {};
+
+    // מצב השדרן ההיברידי (v4.5: Pre-Cached Name Drops + Live AI Commentary)
+    let hybridAiHostEnabled = true;
+    let aiPrecacheStatus = 'idle'; // 'idle' | 'precaching' | 'ready' | 'text_only'
+    let aiHasGeminiKey = false;
+    let aiActiveRoomCode = '2026';
+    const aiCachedNameKeysByRoom = new Map(); // roomCode -> Set<clipKey>
+    const aiHybridListeners = new Set();
 
     // זיהוי קבצים זמינים בענן (למניעת בקשות שווא ודילוג מיידי אם קובץ לא הועלה)
     let cloudInventoryLoaded = false;
@@ -649,7 +661,7 @@
     }
 
     // =========================================================================
-    // 7. מנוע מנחה האולפן (49 host/ + 30 houses/) ותור קריינות ללא קטיעות
+    // 7. מנוע מנחה האולפן (65+ host/ + 30 houses/ + URL דינמי של AI) ותור קריינות
     // =========================================================================
     function updateHostButtonUI() {
         const btn = document.getElementById('hostToggleBtn');
@@ -810,6 +822,7 @@
     }
 
     function hasCloudClip(folder, cleanName) {
+        if (folder === 'url') return Boolean(cleanName);
         const fileName = `${cleanName}.mp3`;
         if (!cloudInventoryLoaded) return true;
         if (folder === 'houses') {
@@ -824,8 +837,12 @@
         const visualFallbackMs = Math.max(0, Number(options.visualFallbackMs || 0));
         const data = getData();
         const settings = data ? data.getSettings() : {};
+        const isDirectUrl = folder === 'url';
 
-        const cleanName = String(clipKey || '').replace(/\.mp3$/i, '');
+        const cleanName = isDirectUrl
+            ? String(clipKey || options.url || '').trim()
+            : String(clipKey || '').replace(/\.mp3$/i, '');
+
         if (!cleanName || isFrozen) {
             if (onEnd) setTimeout(onEnd, 40);
             return false;
@@ -877,8 +894,11 @@
             el.currentTime = 0;
         } catch (err) {}
 
-        const dir = folder === 'houses' ? 'audio/houses' : 'audio/host';
-        const srcUrl = `${dir}/${encodeURIComponent(cleanName)}.mp3`;
+        let srcUrl = cleanName;
+        if (!isDirectUrl) {
+            const dir = folder === 'houses' ? 'audio/houses' : 'audio/host';
+            srcUrl = `${dir}/${encodeURIComponent(cleanName)}.mp3`;
+        }
 
         hostPlaying = true;
         hostOnEndCallback = onEnd;
@@ -935,7 +955,9 @@
         }
 
         const nextItem = voiceQueueItems.shift();
-        const folder = nextItem.folder === 'houses' ? 'houses' : 'host';
+        const isUrlItem = nextItem.folder === 'url' || Boolean(nextItem.url);
+        const folder = isUrlItem ? 'url' : (nextItem.folder === 'houses' ? 'houses' : 'host');
+        const clipTarget = isUrlItem ? (nextItem.url || nextItem.key) : nextItem.key;
         const gapAfterMs = Math.max(0, Number(nextItem.gapMs ?? 180));
 
         const proceedAfterItem = () => {
@@ -957,7 +979,7 @@
             }, gapAfterMs);
         };
 
-        playSingleClipInternal(folder, nextItem.key, {
+        playSingleClipInternal(folder, clipTarget, {
             maxDurationMs: nextItem.maxDurationMs || DEFAULT_HOST_MAX_DURATION_MS,
             visualFallbackMs: nextItem.visualFallbackMs || 0,
             onStart: nextItem.onStart,
@@ -968,7 +990,7 @@
     function playVoiceQueue(items, options = {}) {
         const onComplete = typeof options.onComplete === 'function' ? options.onComplete : null;
         const interrupt = options.interrupt !== false;
-        const cleanList = Array.isArray(items) ? items.filter((it) => it && it.key) : [];
+        const cleanList = Array.isArray(items) ? items.filter((it) => it && (it.key || it.url)) : [];
 
         if (cleanList.length === 0 || isFrozen) {
             if (onComplete) setTimeout(onComplete, 60);
@@ -1147,7 +1169,280 @@
     }
 
     // =========================================================================
-    // 8. נגן מוזיקת רקע (BGM), Crossfade כפול-ערוצים, Auto-DJ ו-Auto-Ducking (v3.7)
+    // 7B. מנוע השדרן ההיברידי (v4.5: Pre-Cached Name Drops + Live AI Commentary)
+    // =========================================================================
+    function loadHybridAiPrefs() {
+        try {
+            const raw = window.localStorage.getItem(STORAGE_HYBRID_AI_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (typeof parsed.hybridAiHostEnabled === 'boolean') {
+                hybridAiHostEnabled = parsed.hybridAiHostEnabled;
+            }
+        } catch (err) {}
+    }
+
+    function saveHybridAiPrefs() {
+        try {
+            window.localStorage.setItem(STORAGE_HYBRID_AI_KEY, JSON.stringify({
+                hybridAiHostEnabled
+            }));
+        } catch (err) {}
+    }
+
+    function getHybridAiState(roomCode = '') {
+        const code = String(roomCode || aiActiveRoomCode || '2026').trim();
+        const set = aiCachedNameKeysByRoom.get(code);
+        return {
+            enabled: hybridAiHostEnabled,
+            status: aiPrecacheStatus,
+            hasGeminiKey: aiHasGeminiKey,
+            roomCode: code,
+            cachedCount: set ? set.size : 0
+        };
+    }
+
+    function notifyHybridAiListeners() {
+        const snapshot = getHybridAiState();
+        aiHybridListeners.forEach((fn) => {
+            try { fn(snapshot); } catch (err) {}
+        });
+        try {
+            if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('hybridai:change', { detail: snapshot }));
+            }
+        } catch (err) {}
+    }
+
+    function onHybridAiChange(fn) {
+        if (typeof fn !== 'function') return () => {};
+        aiHybridListeners.add(fn);
+        try { fn(getHybridAiState()); } catch (err) {}
+        return () => aiHybridListeners.delete(fn);
+    }
+
+    function setHybridAiHostEnabled(enabled) {
+        hybridAiHostEnabled = Boolean(enabled);
+        saveHybridAiPrefs();
+        notifyHybridAiListeners();
+        return hybridAiHostEnabled;
+    }
+
+    function toggleHybridAiHost() {
+        const next = setHybridAiHostEnabled(!hybridAiHostEnabled);
+        playSfx('click');
+        showAudioToast(next ? '🤖 שדרן ה-AI ההיברידי (שמות והערות חיות) הופעל!' : '🔇 שדרן ה-AI ההיברידי הושהה (קולות Fenrir הקבועים נשארים פעילים)');
+        return next;
+    }
+
+    function registerAiNameClips(roomCode, keys = [], statusOverride = '') {
+        const code = String(roomCode || aiActiveRoomCode || '2026').trim();
+        aiActiveRoomCode = code;
+        let set = aiCachedNameKeysByRoom.get(code);
+        if (!set) {
+            set = new Set();
+            aiCachedNameKeysByRoom.set(code, set);
+        }
+        if (Array.isArray(keys)) {
+            keys.forEach((k) => {
+                if (k) set.add(String(k));
+            });
+        }
+        if (statusOverride) {
+            aiPrecacheStatus = statusOverride;
+        } else if (set.size > 0) {
+            aiPrecacheStatus = 'ready';
+            aiHasGeminiKey = true;
+        }
+        notifyHybridAiListeners();
+        return set.size;
+    }
+
+    function hasAiNameClip(roomCode, houseId, variant = 'fast') {
+        const code = String(roomCode || aiActiveRoomCode || '2026').trim();
+        const id = Number(houseId);
+        const safeVar = ['fast', 'win', 'roast'].includes(variant) ? variant : 'fast';
+        if (!id) return false;
+        const set = aiCachedNameKeysByRoom.get(code);
+        return Boolean(set && set.has(`name_h${id}_${safeVar}`));
+    }
+
+    function buildAiNameClipUrl(roomCode, houseId, variant = 'fast') {
+        const code = String(roomCode || aiActiveRoomCode || '2026').trim();
+        const id = Number(houseId);
+        const safeVar = ['fast', 'win', 'roast'].includes(variant) ? variant : 'fast';
+        return `/api/ai/audio/${encodeURIComponent(code)}/${encodeURIComponent(`name_h${id}_${safeVar}`)}`;
+    }
+
+    /**
+     * מחזיר פריט מוכן ל-Voice Queue עבור קבוצה:
+     * אם יש קליפ AI אישי מוכן לחדר (0ms השהיה) ← משתמש בו;
+     * אחרת ← נופל אוטומטית לקובץ audio/houses/h{id}_{variant}.mp3 הקיים!
+     */
+    function getHybridHouseVoiceQueueItem(roomCode, houseId, variant = 'fast', extra = {}) {
+        const id = Number(houseId);
+        const safeVar = ['fast', 'win', 'roast'].includes(variant) ? variant : 'fast';
+        if (!id) return null;
+
+        if (hybridAiHostEnabled && hasAiNameClip(roomCode, id, safeVar)) {
+            return Object.assign({
+                folder: 'url',
+                url: buildAiNameClipUrl(roomCode, id, safeVar),
+                gapMs: 240,
+                maxDurationMs: 16000
+            }, extra || {});
+        }
+
+        return Object.assign({
+            folder: 'houses',
+            key: `h${id}_${safeVar}`,
+            gapMs: 240,
+            maxDurationMs: 18000
+        }, extra || {});
+    }
+
+    /**
+     * משמיע קול שם קבוצה היברידי:
+     * 1. קודם בודק אם קיים קליפ AI מוכן מראש בחדר (name_h{id}_{variant}) -> 0ms השהיה!
+     * 2. אם לא -> נופל אוטומטית ל-playHouseVoice (30 קובצי houses/ הקיימים).
+     */
+    function playHybridHouseVoice(roomCode, houseId, variant = 'fast', options = {}) {
+        const id = Number(houseId);
+        if (!id) {
+            if (typeof options.onEnd === 'function') setTimeout(options.onEnd, 40);
+            return false;
+        }
+        const safeVar = ['fast', 'win', 'roast'].includes(variant) ? variant : 'fast';
+
+        if (hybridAiHostEnabled && hasAiNameClip(roomCode, id, safeVar)) {
+            const interrupt = options.interrupt !== false;
+            if ((hostPlaying || voiceQueueActive) && !interrupt) {
+                if (typeof options.onEnd === 'function') setTimeout(options.onEnd, 40);
+                return false;
+            }
+            if (interrupt) {
+                stopHostVoice(false);
+            }
+            return playSingleClipInternal('url', buildAiNameClipUrl(roomCode, id, safeVar), {
+                maxDurationMs: options.maxDurationMs || 16000,
+                visualFallbackMs: options.visualFallbackMs || 0,
+                onStart: options.onStart,
+                onEnd: options.onEnd
+            });
+        }
+
+        return playHouseVoice(id, safeVar, options);
+    }
+
+    /**
+     * משמיע קליפ פרשנות AI חיה (WAV/MP3 מ-/api/ai/audio/...) עם Auto-Ducking מלא
+     */
+    function playAiCommentaryClip(audioUrl, options = {}) {
+        const cleanUrl = String(audioUrl || '').trim();
+        const interrupt = options.interrupt !== false;
+
+        if (!hybridAiHostEnabled || !cleanUrl) {
+            if (options.visualFallbackMs > 0 && typeof options.onStart === 'function') {
+                try { options.onStart(); } catch (err) {}
+                setTimeout(() => {
+                    if (typeof options.onEnd === 'function') options.onEnd();
+                }, Number(options.visualFallbackMs));
+                return true;
+            }
+            if (typeof options.onEnd === 'function') setTimeout(options.onEnd, 40);
+            return false;
+        }
+
+        if ((hostPlaying || voiceQueueActive) && !interrupt) {
+            return playVoiceQueue([{
+                folder: 'url',
+                url: cleanUrl,
+                maxDurationMs: options.maxDurationMs || 16000,
+                visualFallbackMs: options.visualFallbackMs || 0,
+                onStart: options.onStart,
+                onEnd: options.onEnd
+            }], { interrupt: false });
+        }
+
+        if (interrupt) {
+            stopHostVoice(false);
+        }
+        return playSingleClipInternal('url', cleanUrl, {
+            maxDurationMs: options.maxDurationMs || 16000,
+            visualFallbackMs: options.visualFallbackMs || 0,
+            onStart: options.onStart,
+            onEnd: options.onEnd
+        });
+    }
+
+    function refreshAiStatus(roomCode = '') {
+        if (typeof fetch !== 'function') return Promise.resolve(getHybridAiState(roomCode));
+        const code = String(roomCode || aiActiveRoomCode || '2026').trim();
+        aiActiveRoomCode = code;
+        return fetch(`/api/ai/status?room=${encodeURIComponent(code)}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (!json || !json.ok) return getHybridAiState(code);
+                aiHasGeminiKey = Boolean(json.hasGeminiKey);
+                if (Array.isArray(json.availableKeys)) {
+                    registerAiNameClips(
+                        code,
+                        json.availableKeys,
+                        json.precacheInFlight ? 'precaching' : (json.availableKeys.length > 0 ? 'ready' : (aiHasGeminiKey ? 'idle' : 'text_only'))
+                    );
+                } else {
+                    aiPrecacheStatus = aiHasGeminiKey ? 'idle' : 'text_only';
+                    notifyHybridAiListeners();
+                }
+                return getHybridAiState(code);
+            })
+            .catch(() => getHybridAiState(code));
+    }
+
+    function precacheRoomNames(roomCode, houses, eventTitle = '') {
+        if (!hybridAiHostEnabled || typeof fetch !== 'function') {
+            return Promise.resolve(getHybridAiState(roomCode));
+        }
+        const code = String(roomCode || aiActiveRoomCode || '2026').trim();
+        aiActiveRoomCode = code;
+        const list = Array.isArray(houses) ? houses : [];
+        if (list.length === 0) return Promise.resolve(getHybridAiState(code));
+
+        aiPrecacheStatus = 'precaching';
+        notifyHybridAiListeners();
+
+        return fetch('/api/ai/precache-names', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                roomCode: code,
+                eventTitle: String(eventTitle || '').trim(),
+                houses: list.map((h) => ({
+                    id: h.id,
+                    name: h.name,
+                    shortName: h.shortName
+                }))
+            })
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (!json || !json.ok) return getHybridAiState(code);
+                aiHasGeminiKey = Boolean(json.hasGeminiKey);
+                const nextStatus = json.mode === 'text_only'
+                    ? 'text_only'
+                    : (Array.isArray(json.availableKeys) && json.availableKeys.length >= list.length * 3 ? 'ready' : 'precaching');
+                registerAiNameClips(code, json.availableKeys || [], nextStatus);
+                return getHybridAiState(code);
+            })
+            .catch(() => {
+                aiPrecacheStatus = 'text_only';
+                notifyHybridAiListeners();
+                return getHybridAiState(code);
+            });
+    }
+
+    // =========================================================================
+    // 8. נגן מוזיקת רקע (BGM), Crossfade כפול-ערוצים, Auto-DJ ו-Auto-Ducking
     // =========================================================================
     function ensureSecondaryBgmEl() {
         if (!bgmSecondaryEl && typeof document !== 'undefined') {
@@ -2070,6 +2365,7 @@
         }
 
         loadAutoDjPrefs();
+        loadHybridAiPrefs();
         resizeCanvases();
         bindBgmFilePicker();
         updateMasterMuteUI();
@@ -2111,6 +2407,19 @@
         pickNoRepeatClip,
         playHostFromBag,
         playHouseVoice,
+        playHybridHouseVoice,
+        getHybridHouseVoiceQueueItem,
+        playAiCommentaryClip,
+        precacheRoomNames,
+        refreshAiStatus,
+        registerAiNameClips,
+        hasAiNameClip,
+        getHybridAiState,
+        setHybridAiHostEnabled,
+        toggleHybridAiHost,
+        isHybridAiHostEnabled: () => hybridAiHostEnabled,
+        onHybridAiChange,
+
         playVoiceQueue,
         clearVoiceQueue,
         fadeOutHostVoice,

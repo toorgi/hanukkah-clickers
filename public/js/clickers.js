@@ -1,16 +1,14 @@
 /* ============================================================================
-   המרוץ לאור - משפחת תורג'מן (מהדורת אולפן פרימיום v3.7 – פעימה 2)
-   מנוע קליקרים, תזמון חכם, תור קריינות מגוון (No-Repeat), עקיצות AI ובועות שפריץ: public/js/clickers.js
+   המרוץ לאור - מהדורת אולפן פרימיום (v4.5 – שלב 3: שדרן AI היברידי, /register ו-Outbox)
+   מנוע קליקרים, תזמון חכם, תור קריינות מגוון (No-Repeat), שדרן AI ובועות שפריץ: public/js/clickers.js
    חושף את האובייקט הגלובלי: window.ClickerHub
 
    כולל:
    1. תזמון דינמי חכם לשאלות ולתשובות ארוכות (computeQuestionTimings) + סנכרון חו"ל
-   2. שילוב מלא של שקי הערבוב ללא חזרה (No-Repeat Bag – v3.7):
-      - תמונת קהל בחשיפת תשובה: crowd_only_one, crowd_all_right, crowd_split ו-correct_regular
-      - זירוזים קצרים ב-5 שנ׳ אחרונות (hurry) כשנותרו 1–2 בתים ורק כשתור הקריינות פנוי
-      - גיוון מעברים ואווירת סלון (next_round), פתיחת קליקרים (clickers_open), נעילה מלאה (all_locked) ופספוס (miss_all)
-      - דרמה בצמרת הטבלה (leader_missed / leader_runaway) עם cooldown של 2 שאלות
-   3. בועות הצבעה "משפריצות" באקראיות ב-16 אזורי שוליים בטוחים + מעקב לובי + WebRTC
+   2. שדרן AI היברידי (v4.5): הכנת שמות קבוצות ברקע, השמעת שמות אישיים ב-0ms
+      (עם Fallback מלא ל-30 קובצי houses/ הקיימים) ופרשנות AI חיה ברגעי שיא ומהפך
+   3. קישור הרשמה עצמית לאורחים (/register/:roomCode) + תמיכה ב-Multi-Room ו-Outbox Queue
+   4. בועות הצבעה "משפריצות" באקראיות ב-16 אזורי שוליים בטוחים + מעקב לובי + WebRTC
    ============================================================================ */
 
 (function () {
@@ -79,6 +77,8 @@
         revealedOptionsSet: new Set(),
         varietyQuestionCounter: 0,
         lastLeaderDramaQuestion: -10,
+        lastAiCommentaryQuestion: -10,
+        aiPrecacheRequestedRoom: '',
 
         onlinePlayers: [],
         lobby: null,
@@ -294,6 +294,100 @@
         if (banner) {
             banner.classList.add('hidden');
         }
+    }
+
+    function showAiCommentaryBanner(text, subtitle = '🤖 שדרן ה-AI החי • פרשנות בזמן אמת', autoHideMs = 4800) {
+        const cleanText = String(text || '').trim();
+        if (!cleanText) return;
+        const banner = document.getElementById('aiRoastBanner');
+        const iconEl = document.getElementById('aiRoastIcon');
+        const titleEl = document.getElementById('aiRoastTitle');
+        const textEl = document.getElementById('aiRoastText');
+        if (!banner) return;
+
+        if (state.roastBannerTimer) {
+            clearTimeout(state.roastBannerTimer);
+            state.roastBannerTimer = null;
+        }
+
+        if (iconEl) iconEl.textContent = '🤖🎙️';
+        if (titleEl) titleEl.textContent = subtitle;
+        if (textEl) textEl.textContent = cleanText;
+
+        banner.classList.remove('hidden');
+
+        if (autoHideMs > 0) {
+            state.roastBannerTimer = setTimeout(() => {
+                hideAiRoastBanner();
+            }, autoHideMs);
+        }
+    }
+
+    function precacheRoomNamesIfNeeded(force = false) {
+        const audio = getAudio();
+        const data = getData();
+        if (!audio || !data || typeof audio.precacheRoomNames !== 'function') return;
+        if (typeof audio.isHybridAiHostEnabled === 'function' && !audio.isHybridAiHostEnabled()) return;
+
+        const roomCode = getRoomCode();
+        if (!force && state.aiPrecacheRequestedRoom === roomCode) return;
+
+        const branding = typeof data.getEventBranding === 'function' ? data.getEventBranding() : null;
+        const isCommercial = Boolean(branding && branding.commercialMode);
+        const houses = data.getHouses();
+
+        // בחדר הראשי של משפחת תורג׳מן יש 30 הקלטות אולפן קבועות; בחדרים מסחריים מכינים שמות AI ברקע!
+        if (!force && !isCommercial && roomCode === '2026') {
+            if (typeof audio.refreshAiStatus === 'function') {
+                audio.refreshAiStatus(roomCode);
+            }
+            return;
+        }
+
+        state.aiPrecacheRequestedRoom = roomCode;
+        audio.precacheRoomNames(roomCode, houses, branding ? branding.eventTitle : '');
+    }
+
+    function triggerLiveAiCommentary(payload = {}, options = {}) {
+        const audio = getAudio();
+        const data = getData();
+        if (!audio || typeof fetch !== 'function') return Promise.resolve(null);
+        if (!options.force && typeof audio.isHybridAiHostEnabled === 'function' && !audio.isHybridAiHostEnabled()) {
+            return Promise.resolve(null);
+        }
+
+        const branding = data && typeof data.getEventBranding === 'function' ? data.getEventBranding() : null;
+        const reqBody = Object.assign({
+            roomCode: getRoomCode(),
+            eventTitle: branding ? branding.eventTitle : 'ערב הטריוויה',
+            withVoice: true
+        }, payload || {});
+
+        return fetch('/api/ai/live-commentary', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(reqBody)
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (!json || !json.ok || !json.text) return null;
+                const label = json.hasVoice
+                    ? '🤖🎙️ שדרן ה-AI החי • פרשנות בזמן אמת'
+                    : '🤖 שדרן ה-AI החי • הערת ביניים';
+
+                if (json.hasVoice && json.audioUrl && typeof audio.playAiCommentaryClip === 'function') {
+                    audio.playAiCommentaryClip(json.audioUrl, {
+                        interrupt: options.interrupt === true,
+                        visualFallbackMs: 4200,
+                        onStart: () => showAiCommentaryBanner(json.text, label, 0),
+                        onEnd: () => hideAiRoastBanner()
+                    });
+                } else {
+                    showAiCommentaryBanner(json.text, label, 4600);
+                }
+                return json;
+            })
+            .catch(() => null);
     }
 
     // =========================================================================
@@ -1319,7 +1413,35 @@
                 }
             }
             showToast(`🏢 נפתח חדר משחק מבודד חדש #${state.roomCode}!`);
+            precacheRoomNamesIfNeeded(true);
             renderModalContents();
+            return;
+        }
+
+        if (msg.type === 'AI_NAMES_READY') {
+            const audio = getAudio();
+            if (audio && typeof audio.registerAiNameClips === 'function') {
+                audio.registerAiNameClips(msg.roomCode || getRoomCode(), msg.availableKeys || [], 'ready');
+            }
+            if (Number(msg.newlyGenerated || 0) > 0) {
+                showToast(`🤖 שדרן ה-AI הכין ${msg.cachedClips || msg.newlyGenerated} קליפי שמות לחדר!`);
+            }
+            return;
+        }
+
+        if (msg.type === 'SYNC_STATE') {
+            if (msg.roomCode) {
+                state.roomCode = String(msg.roomCode);
+            }
+            if (Array.isArray(msg.onlinePlayers)) {
+                state.onlinePlayers = msg.onlinePlayers;
+                updateOverseasUI();
+            }
+            if (msg.lobby) {
+                state.lobby = msg.lobby;
+                updateLobbyHeaderAndModalUI();
+            }
+            precacheRoomNamesIfNeeded(false);
             return;
         }
 
@@ -2107,12 +2229,14 @@
 
         // צילום מצב המוביל בטבלה לפני חלוקת הנקודות לזיהוי דרמה בצמרת (v3.7)
         let preLeaderId = null;
+        let preLeaderName = '';
         let preLeaderScore = 0;
         let preLeaderGap = 0;
         if (data && typeof data.getSortedHousesSnapshot === 'function') {
             const preSorted = data.getSortedHousesSnapshot();
             if (preSorted.length > 0 && Number(preSorted[0].score || 0) > 0) {
                 preLeaderId = Number(preSorted[0].id);
+                preLeaderName = String(preSorted[0].shortName || preSorted[0].name || '');
                 preLeaderScore = Number(preSorted[0].score || 0);
                 preLeaderGap = preSorted.length > 1
                     ? Math.max(0, preLeaderScore - Number(preSorted[1].score || 0))
@@ -2347,11 +2471,10 @@
                 voiceQueue.push({ folder: 'host', key: hostKey || 'host_reveal_winner_1', gapMs: 220 });
 
                 if (settings.houseVoicesEnabled !== false && topWinner && topWinner.houseId) {
-                    voiceQueue.push({
-                        folder: 'houses',
-                        key: `h${topWinner.houseId}_fast`,
-                        gapMs: 260
-                    });
+                    const hybridItem = typeof audio.getHybridHouseVoiceQueueItem === 'function'
+                        ? audio.getHybridHouseVoiceQueueItem(getRoomCode(), topWinner.houseId, 'fast', { gapMs: 260 })
+                        : { folder: 'houses', key: `h${topWinner.houseId}_fast`, gapMs: 260 };
+                    if (hybridItem) voiceQueue.push(hybridItem);
                 }
             } else {
                 audio.playSfx('wrong');
@@ -2366,14 +2489,22 @@
 
             if (roastCandidate) {
                 data.markHouseRoasted(roastCandidate.houseId);
-                voiceQueue.push({
-                    folder: 'houses',
-                    key: `h${roastCandidate.houseId}_roast`,
-                    visualFallbackMs: 4200,
-                    gapMs: 240,
-                    onStart: () => showAiRoastBanner(roastCandidate),
-                    onEnd: () => hideAiRoastBanner()
-                });
+                const roastItem = typeof audio.getHybridHouseVoiceQueueItem === 'function'
+                    ? audio.getHybridHouseVoiceQueueItem(getRoomCode(), roastCandidate.houseId, 'roast', {
+                        visualFallbackMs: 4200,
+                        gapMs: 240,
+                        onStart: () => showAiRoastBanner(roastCandidate),
+                        onEnd: () => hideAiRoastBanner()
+                    })
+                    : {
+                        folder: 'houses',
+                        key: `h${roastCandidate.houseId}_roast`,
+                        visualFallbackMs: 4200,
+                        gapMs: 240,
+                        onStart: () => showAiRoastBanner(roastCandidate),
+                        onEnd: () => hideAiRoastBanner()
+                    };
+                if (roastItem) voiceQueue.push(roastItem);
             } else if (leaderDramaClip) {
                 state.lastLeaderDramaQuestion = state.varietyQuestionCounter;
                 voiceQueue.push({
@@ -2381,6 +2512,36 @@
                     key: leaderDramaClip,
                     gapMs: 220
                 });
+            }
+
+            // פרשן AI חי ברגעי שיא (v4.5: מהפך בצמרת / שליפת בזק < 1.8 שנ׳ / רצף 3+)
+            if (!isPoll && !roastCandidate && winners.length > 0 && typeof audio.isHybridAiHostEnabled === 'function' && audio.isHybridAiHostEnabled()) {
+                const sinceLastAi = state.varietyQuestionCounter - state.lastAiCommentaryQuestion;
+                const postSortedNow = data && typeof data.getSortedHousesSnapshot === 'function'
+                    ? data.getSortedHousesSnapshot()
+                    : [];
+                const postLeaderNow = postSortedNow[0] || null;
+                const postRunnerNow = postSortedNow[1] || null;
+                const isUpsetNow = Boolean(preLeaderId && postLeaderNow && Number(postLeaderNow.id) !== preLeaderId);
+                const topW = winners[0];
+                const isUltraFast = Boolean(topW && Number(topW.elapsedMs || 9999) <= 1800);
+                const isHotStreak = Boolean(topW && Number(topW.streak || 0) >= 3);
+
+                if (isUpsetNow || (sinceLastAi >= 3 && (isUltraFast || isHotStreak)) || sinceLastAi >= 5) {
+                    state.lastAiCommentaryQuestion = state.varietyQuestionCounter;
+                    const eventType = isUpsetNow ? 'upset' : isHotStreak ? 'streak' : 'fast_king';
+                    triggerLiveAiCommentary({
+                        eventType,
+                        winnerName: topW ? (topW.houseShortName || topW.houseName) : '',
+                        leaderName: postLeaderNow ? (postLeaderNow.shortName || postLeaderNow.name) : '',
+                        prevLeaderName: isUpsetNow ? preLeaderName : (postRunnerNow ? (postRunnerNow.shortName || postRunnerNow.name) : ''),
+                        elapsedSec: topW ? topW.elapsedSec : '',
+                        streak: topW ? Number(topW.streak || 0) : 0,
+                        gap: postLeaderNow && postRunnerNow
+                            ? Math.max(0, Number(postLeaderNow.score || 0) - Number(postRunnerNow.score || 0))
+                            : 0
+                    }, { interrupt: false });
+                }
             }
 
             if (voiceQueue.length > 0 && typeof audio.playVoiceQueue === 'function') {
@@ -2639,27 +2800,40 @@
         return `${base}/play?pin=${encodeURIComponent(pin)}`;
     }
 
+    function buildRegisterShareUrl() {
+        const base = getServerUrl().replace(/\/+$/, '');
+        const code = getRoomCode();
+        return `${base}/register/${encodeURIComponent(code)}`;
+    }
+
     function buildQrImageUrl(url) {
         const target = url || buildOverseasShareUrl();
         return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(target)}`;
     }
 
-    function copyOverseasLink() {
-        const url = buildOverseasShareUrl();
+    function copyTextSafe(text, successMsg) {
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(url).then(() => {
-                    showToast('📋 הקישור לחו״ל (/play) הועתק ללוח!');
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast(successMsg);
                 }).catch(() => {
-                    fallbackCopyUrl(url);
+                    fallbackCopyUrl(text, successMsg);
                 });
                 return;
             }
         } catch (err) {}
-        fallbackCopyUrl(url);
+        fallbackCopyUrl(text, successMsg);
     }
 
-    function fallbackCopyUrl(text) {
+    function copyOverseasLink() {
+        copyTextSafe(buildOverseasShareUrl(), '📋 הקישור לחו״ל (/play) הועתק ללוח!');
+    }
+
+    function copyRegisterLink() {
+        copyTextSafe(buildRegisterShareUrl(), '📲 קישור ההרשמה העצמית לאורחים (/register) הועתק לוואטסאפ!');
+    }
+
+    function fallbackCopyUrl(text, successMsg = '📋 הקישור הועתק ללוח!') {
         try {
             const ta = document.createElement('textarea');
             ta.value = text;
@@ -2670,7 +2844,7 @@
             ta.select();
             document.execCommand('copy');
             document.body.removeChild(ta);
-            showToast('📋 הקישור לחו״ל (/play) הועתק ללוח!');
+            showToast(successMsg);
         } catch (err) {
             showToast('🔗 העתק ידנית את הקישור משדה הכתובת');
         }
@@ -2805,6 +2979,9 @@
 
         const playUrlInput = document.getElementById('overseasPlayUrlInput');
         if (playUrlInput) playUrlInput.value = shareUrl;
+
+        const regUrlInput = document.getElementById('registerShareUrlInput');
+        if (regUrlInput) regUrlInput.value = buildRegisterShareUrl();
 
         const qrImg = document.getElementById('overseasQrImg');
         if (qrImg) qrImg.src = buildQrImageUrl(shareUrl);
@@ -2954,6 +3131,7 @@
         getBuzzerWinner: () => state.buzzerWinner,
         getCurrentTimings: () => state.currentTimings,
         buildOverseasShareUrl,
+        buildRegisterShareUrl,
         buildQrImageUrl,
 
         setStudioMood,
@@ -2967,6 +3145,9 @@
         spawnOverseasCheerBubble,
         showAiRoastBanner,
         hideAiRoastBanner,
+        showAiCommentaryBanner,
+        precacheRoomNamesIfNeeded,
+        triggerLiveAiCommentary,
 
         getStopwatchSVGMarkup,
         startQuestionFlow,
@@ -3001,6 +3182,7 @@
         openModal,
         closeModal,
         copyOverseasLink,
+        copyRegisterLink,
         saveAndConnect,
         savePhoneMappings,
         simulateVote

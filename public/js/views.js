@@ -1,5 +1,5 @@
 /* ============================================================================
-   המרוץ לאור - מהדורת אולפן פרימיום (v4.1 – פעימה 2ב: תצוגות חגים, שמחות וקבוצות גמישות 2–20)
+   המרוץ לאור - מהדורת אולפן פרימיום (v4.5 – שלב 4: שדרן AI היברידי + הרשמה עצמית בלובי)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
@@ -64,7 +64,10 @@
         podiumFullyRevealed: false,
 
         // מצב טקס התודה והסיום (v3.6)
-        finaleCeremonyActive: false
+        finaleCeremonyActive: false,
+
+        // מצב ברקוד QR בלובי ('play' לאחים בחו"ל | 'register' להרשמה עצמית של אורחים)
+        lobbyQrMode: 'play'
     };
 
     // =========================================================================
@@ -167,6 +170,58 @@
         if (count <= 6) return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
         if (count <= 8) return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
         return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5';
+    }
+
+    /**
+     * עוזר שדרן AI היברידי (v4.5): מחזיר קליפ AI מוכן מראש לשם הקבוצה (0ms השהיה)
+     * או נופל אוטומטית לקובץ audio/houses/h{id}_{variant}.mp3 הקיים.
+     */
+    function getHybridHouseQueueItemSafe(houseId, variant = 'win', extra = {}) {
+        const audio = getAudio();
+        const clickers = getClickers();
+        const roomCode = (clickers && typeof clickers.getRoomCode === 'function') ? clickers.getRoomCode() : '2026';
+        if (audio && typeof audio.getHybridHouseVoiceQueueItem === 'function') {
+            return audio.getHybridHouseVoiceQueueItem(roomCode, houseId, variant, extra);
+        }
+        return Object.assign({ folder: 'houses', key: `h${houseId}_${variant}` }, extra || {});
+    }
+
+    function getHybridAiLobbyBadgeText() {
+        const audio = getAudio();
+        if (!audio || typeof audio.getHybridAiState !== 'function') return '';
+        const st = audio.getHybridAiState();
+        if (!st.enabled) return '🤖 שדרן AI: מושהה';
+        if (st.status === 'ready') return `🤖 שדרן AI שמות: מוכן (${st.cachedCount}) ✅`;
+        if (st.status === 'precaching') return '🤖 שדרן AI: מכין שמות ברקע... ⏳';
+        return '🤖 שדרן AI: מצב היברידי';
+    }
+
+    function toggleLobbyQrMode() {
+        viewState.lobbyQrMode = viewState.lobbyQrMode === 'register' ? 'play' : 'register';
+        const clickers = getClickers();
+        const qrImg = document.getElementById('lobbyQrImg');
+        const qrLabel = document.getElementById('lobbyQrLabel');
+        const qrToggleBtn = document.getElementById('lobbyQrToggleBtn');
+        const info = getPhoneDisplayParts();
+
+        const isReg = viewState.lobbyQrMode === 'register';
+        const targetUrl = clickers
+            ? (isReg && typeof clickers.buildRegisterShareUrl === 'function'
+                ? clickers.buildRegisterShareUrl()
+                : clickers.buildOverseasShareUrl())
+            : '';
+
+        if (qrImg && clickers && targetUrl) {
+            qrImg.src = clickers.buildQrImageUrl(targetUrl);
+        }
+        if (qrLabel) {
+            qrLabel.innerHTML = isReg
+                ? 'סרקו ל-/register<br>הרשמת טלפון<br>תוך 10 שנ׳!'
+                : `סרקו ל-/play<br>קליקר + וידאו<br>קוד: ${info.pin}`;
+        }
+        if (qrToggleBtn) {
+            qrToggleBtn.textContent = isReg ? 'החלף ל-QR חו״ל' : 'החלף ל-QR הרשמה';
+        }
     }
 
     function clearPodiumTimers() {
@@ -486,6 +541,9 @@
         if (clickers) {
             clickers.setStudioMood('lobby');
             clickers.requestLobbyRefresh();
+            if (typeof clickers.precacheRoomNamesIfNeeded === 'function') {
+                clickers.precacheRoomNamesIfNeeded(false);
+            }
         }
         triggerAutoDjScene('lobby');
 
@@ -496,8 +554,14 @@
         const totalHouses = lobby ? lobby.totalHouses : (data ? data.getHouses().length : 10);
         const totalPhonesOnline = getLobbyConnectedPhonesTotal(lobby);
         const info = getPhoneDisplayParts();
-        const shareUrl = clickers ? clickers.buildOverseasShareUrl() : 'https://hanukkah-clickers.onrender.com/play';
+        const isRegQr = viewState.lobbyQrMode === 'register';
+        const shareUrl = clickers
+            ? (isRegQr && typeof clickers.buildRegisterShareUrl === 'function'
+                ? clickers.buildRegisterShareUrl()
+                : clickers.buildOverseasShareUrl())
+            : 'https://hanukkah-clickers.onrender.com/play';
         const qrSrc = clickers ? clickers.buildQrImageUrl(shareUrl) : '';
+        const aiBadgeText = getHybridAiLobbyBadgeText();
         const lobbyGridCols = getLobbyGridColsClass(totalHouses);
         const homeBtnLabel = branding.preset.layout === 'menorah'
             ? '🕎 כולם מוכנים – עוברים לחנוכייה! ⬅️'
@@ -508,7 +572,7 @@
         container.innerHTML = `
             <div class="question-stage-card w-full h-full max-w-7xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
 
-                <!-- באנר התחברות עליון בולט (טלפון כשר + חו"ל /play + QR) -->
+                <!-- באנר התחברות עליון בולט (טלפון כשר + חו"ל /play + הרשמה עצמית /register + QR) -->
                 <div class="rounded-2xl bg-gradient-to-l from-emerald-950/75 via-slate-950/90 to-cyan-950/70 border-2 border-amber-400/50 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div class="flex-1 min-w-[260px] space-y-1.5 text-right">
                         <div class="flex flex-wrap items-center gap-2">
@@ -518,9 +582,14 @@
                             <span id="lobbyConnectedCounter" class="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-display font-black text-xs sm:text-sm">
                                 מחוברים כעת: ${connectedCount} / ${totalHouses} בתים • ☎️ ${totalPhonesOnline} טלפונים על הקו
                             </span>
+                            ${aiBadgeText ? `
+                                <span id="lobbyAiStatusBadge" class="px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-200 font-black text-[11px]">
+                                    ${escapeHtml(aiBadgeText)}
+                                </span>
+                            ` : ''}
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-3 pt-0.5">
+                        <div class="flex flex-wrap items-center gap-2.5 pt-0.5">
                             <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-black/75 border-2 border-emerald-400/75 shadow">
                                 <span class="text-lg">☎️</span>
                                 <span class="text-xs sm:text-sm font-black text-emerald-200">חייגו עכשיו:</span>
@@ -528,7 +597,7 @@
                                 <span class="font-display font-black text-sm sm:text-xl text-emerald-300">• שלוחה <span class="js-ext-display">${info.ext}</span></span>
                             </div>
 
-                            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-black/75 border border-cyan-400/65 text-xs sm:text-sm font-black text-cyan-200">
+                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/75 border border-cyan-400/65 text-xs sm:text-sm font-black text-cyan-200">
                                 <span>✈️ חו״ל:</span>
                                 <span dir="ltr" class="text-white">/play</span>
                                 <span>• PIN: <strong class="text-yellow-300">${info.pin}</strong></span>
@@ -536,14 +605,28 @@
                                     📋 העתק
                                 </button>
                             </div>
+
+                            <button onclick="ClickerHub.copyRegisterLink()"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/65 text-sky-200 text-xs font-black transition"
+                                    title="העתק קישור הרשמה עצמית לוואטסאפ כדי שאורחים ימפו את הטלפון שלהם לבד">
+                                <span>📲 הרשמה עצמית (/register)</span>
+                            </button>
                         </div>
                     </div>
 
                     ${qrSrc ? `
                         <div class="hidden sm:flex items-center gap-2 bg-white p-1.5 rounded-xl shadow-lg shrink-0">
-                            <img src="${qrSrc}" alt="QR לחו״ל" class="w-16 h-16 block rounded">
-                            <div class="text-right text-[10px] font-black text-slate-900 leading-tight pl-1">
-                                סרקו ל-/play<br>קליקר + וידאו<br>קוד: ${info.pin}
+                            <img id="lobbyQrImg" src="${qrSrc}" alt="QR לחיבור מהיר" class="w-16 h-16 block rounded">
+                            <div class="text-right text-[10px] font-black text-slate-900 leading-tight pl-1 flex flex-col gap-1">
+                                <div id="lobbyQrLabel">
+                                    ${isRegQr
+                                        ? 'סרקו ל-/register<br>הרשמת טלפון<br>תוך 10 שנ׳!'
+                                        : `סרקו ל-/play<br>קליקר + וידאו<br>קוד: ${info.pin}`}
+                                </div>
+                                <button id="lobbyQrToggleBtn" type="button" onclick="GameViews.toggleLobbyQrMode()"
+                                        class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 text-[9px] font-black hover:bg-slate-800 transition">
+                                    ${isRegQr ? 'החלף ל-QR חו״ל' : 'החלף ל-QR הרשמה'}
+                                </button>
                             </div>
                         </div>
                     ` : ''}
@@ -596,6 +679,12 @@
         const unmappedWrap = document.getElementById('lobbyUnmappedContainer');
         if (unmappedWrap) {
             unmappedWrap.innerHTML = buildLobbyUnmappedHtml(lobby);
+        }
+
+        const aiBadge = document.getElementById('lobbyAiStatusBadge');
+        if (aiBadge) {
+            const txt = getHybridAiLobbyBadgeText();
+            if (txt) aiBadge.textContent = txt;
         }
 
         setHeaderBadge(`🏠 לובי חיבורים (${lobby.connectedCount}/${lobby.totalHouses} מחוברים)`);
@@ -1789,7 +1878,8 @@
                 audio.burstConfetti(110);
                 const queue = [{ folder: 'host', key: 'host_grade_100', gapMs: 180 }];
                 if (houseId && settings.houseVoicesEnabled !== false) {
-                    queue.push({ folder: 'houses', key: `h${houseId}_win` });
+                    const winItem = getHybridHouseQueueItemSafe(houseId, 'win');
+                    if (winItem) queue.push(winItem);
                 }
                 audio.playVoiceQueue(queue, { interrupt: true });
             } else if (grade === 70) {
@@ -1803,13 +1893,12 @@
                     const roast = data.getHouseRoastInfo(houseId);
                     if (roast) {
                         data.markHouseRoasted(houseId);
-                        queue.push({
-                            folder: 'houses',
-                            key: `h${houseId}_roast`,
+                        const roastItem = getHybridHouseQueueItemSafe(houseId, 'roast', {
                             visualFallbackMs: 4000,
                             onStart: () => { if (clickers) clickers.showAiRoastBanner(roast); },
                             onEnd: () => { if (clickers) clickers.hideAiRoastBanner(); }
                         });
+                        if (roastItem) queue.push(roastItem);
                     }
                 }
                 audio.playVoiceQueue(queue, { interrupt: true });
@@ -2169,7 +2258,8 @@
                     const playWinQueue = () => {
                         const queue = [{ folder: 'host', key: 'host_wheel_win', gapMs: 180 }];
                         if (winner.houseId && settings.houseVoicesEnabled !== false) {
-                            queue.push({ folder: 'houses', key: `h${winner.houseId}_win` });
+                            const winItem = getHybridHouseQueueItemSafe(winner.houseId, 'win');
+                            if (winItem) queue.push(winItem);
                         }
                         audio.playVoiceQueue(queue, { interrupt: true });
                     };
@@ -2408,7 +2498,8 @@
             if (analytics.leaderChanged) {
                 const queue = [{ folder: 'host', key: 'host_upset_alert', gapMs: 220 }];
                 if (analytics.newLeader && settings.houseVoicesEnabled !== false) {
-                    queue.push({ folder: 'houses', key: `h${analytics.newLeader.id}_win` });
+                    const leaderWin = getHybridHouseQueueItemSafe(analytics.newLeader.id, 'win');
+                    if (leaderWin) queue.push(leaderWin);
                 }
                 audio.playVoiceQueue(queue, { interrupt: true });
             } else {
@@ -2569,7 +2660,8 @@
 
             const queue = [{ folder: 'host', key: 'host_podium_1', gapMs: 220 }];
             if (houseVoicesOn && first) {
-                queue.push({ folder: 'houses', key: `h${first.id}_win` });
+                const firstItem = getHybridHouseQueueItemSafe(first.id, 'win');
+                if (firstItem) queue.push(firstItem);
             }
             audio.playVoiceQueue(queue, { interrupt: true });
         }
@@ -2616,7 +2708,8 @@
 
                 const queue = [{ folder: 'host', key: 'host_podium_1', gapMs: 220 }];
                 if (houseVoicesOn && first) {
-                    queue.push({ folder: 'houses', key: `h${first.id}_win` });
+                    const firstItem = getHybridHouseQueueItemSafe(first.id, 'win');
+                    if (firstItem) queue.push(firstItem);
                 }
                 audio.playVoiceQueue(queue, { interrupt: true });
             }
@@ -2638,7 +2731,8 @@
             if (hostOn && audio) {
                 const queue = [{ folder: 'host', key: 'host_podium_2', gapMs: 220 }];
                 if (houseVoicesOn && second) {
-                    queue.push({ folder: 'houses', key: `h${second.id}_win` });
+                    const secondItem = getHybridHouseQueueItemSafe(second.id, 'win');
+                    if (secondItem) queue.push(secondItem);
                 }
                 audio.playVoiceQueue(queue, {
                     interrupt: true,
@@ -2657,7 +2751,8 @@
             if (hostOn && audio) {
                 const queue = [{ folder: 'host', key: 'host_podium_3', gapMs: 220 }];
                 if (houseVoicesOn && third) {
-                    queue.push({ folder: 'houses', key: `h${third.id}_win` });
+                    const thirdItem = getHybridHouseQueueItemSafe(third.id, 'win');
+                    if (thirdItem) queue.push(thirdItem);
                 }
                 audio.playVoiceQueue(queue, {
                     interrupt: true,
@@ -2959,6 +3054,7 @@
         cleanup,
         renderLobby,
         updateLobbyUI,
+        toggleLobbyQrMode,
         renderHome,
         renderQuizStage,
         renderBuzzerStage,

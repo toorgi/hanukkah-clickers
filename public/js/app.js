@@ -1,5 +1,5 @@
 /* ============================================================================
-   המרוץ לאור - מהדורת אולפן פרימיום (v4.1 – פעימה 2ג: מיתוג אירועים ולוח ניקוד גמיש 2–20)
+   המרוץ לאור - מהדורת אולפן פרימיום (v4.5 – שלב 7: חיבור שדרן AI היברידי לבמאי)
    מנהל המשחק הראשי, 8 עולמות הצבע, שולחן הבמאי וקיצורי מקלדת: public/js/app.js
    חושף את האובייקט הגלובלי: window.GameApp
 
@@ -7,7 +7,7 @@
    1. תיקון פתיחת השידור: host_welcome.mp3 מתנגן במלואו מבלי להיחתך בכניסה ללובי/חנוכייה!
    2. 8 עולמות צבע יוקרתיים במעבר חלק בין שלבים 1–8 + פודיום 24K + כרזת כניסה קולנועית (מוקפאת ב-P)
    3. מיתוג דינמי מלא (syncEventBrandingUI) + לוח ניקוד גמיש ל-2 עד 20 קבוצות/בתים (v4.1)
-   4. מגירת "🎛️ שולחן הבמאי" (מקש B) + מתג Clean TV Mode + מתג עקיצות AI + עקיצה ידנית
+   4. מגירת "🎛️ שולחן הבמאי" (מקש B) + מתג Clean TV Mode + מתג שדרן AI היברידי ופרשנות חיה (v4.5)
    5. כפתור ומנגנון עצור/המשך תוכנית גלובלי (P / Pause) המקפיא שעון, שמע, קיצורי התקדמות ושרת
    6. מנוע קיצורי מקלדת מלא למנחה:
       P, M, B, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?/H, Esc
@@ -37,6 +37,7 @@
         globalFrozen: false,
         drawerOpen: false,
         autoDjBound: false,
+        hybridAiBound: false,
         bumperActive: false,
         bumperTimer: null,
         bumperOnFinish: null
@@ -314,6 +315,7 @@
         if (next) {
             syncDrawerTogglesUI();
             syncAutoDjUI();
+            syncHybridAiUI();
         }
     }
 
@@ -343,6 +345,87 @@
         return next;
     }
 
+    function syncHybridAiUI(stateOverride) {
+        const audio = getAudio();
+        const st = stateOverride || (audio && typeof audio.getHybridAiState === 'function' ? audio.getHybridAiState() : null);
+        if (!st) return;
+
+        const btn = document.getElementById('hybridAiQuickToggleBtn');
+        const lbl = document.getElementById('hybridAiQuickToggleLabel');
+        const pill = document.getElementById('hybridAiQuickStatusPill');
+
+        if (btn) {
+            btn.className = st.enabled
+                ? 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 text-xs font-black transition'
+                : 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-400 text-xs font-black opacity-75 transition';
+        }
+        if (lbl) {
+            lbl.textContent = st.enabled ? 'שדרן AI היברידי: פעיל' : 'שדרן AI היברידי: מושהה';
+        }
+        if (pill) {
+            if (!st.enabled) {
+                pill.textContent = 'מושהה';
+            } else if (st.status === 'ready') {
+                pill.textContent = `מוכן (${st.cachedCount})`;
+            } else if (st.status === 'precaching') {
+                pill.textContent = 'מכין שמות...';
+            } else {
+                pill.textContent = 'היברידי';
+            }
+        }
+    }
+
+    function bindHybridAiControls() {
+        if (appState.hybridAiBound) {
+            syncHybridAiUI();
+            return;
+        }
+        appState.hybridAiBound = true;
+
+        const audio = getAudio();
+        if (audio && typeof audio.onHybridAiChange === 'function') {
+            audio.onHybridAiChange((st) => syncHybridAiUI(st));
+        }
+        syncHybridAiUI();
+    }
+
+    function toggleHybridAiQuick() {
+        const audio = getAudio();
+        if (!audio || typeof audio.toggleHybridAiHost !== 'function') return false;
+        const next = audio.toggleHybridAiHost();
+        syncHybridAiUI();
+        return next;
+    }
+
+    function triggerManualAiCommentary() {
+        const data = getData();
+        const clickers = getClickers();
+        if (!clickers || typeof clickers.triggerLiveAiCommentary !== 'function') {
+            showToast('ℹ️ שדרן ה-AI החי עדיין נטען...');
+            return;
+        }
+
+        toggleDirectorDrawer(false);
+        const sorted = data && typeof data.getSortedHousesSnapshot === 'function'
+            ? data.getSortedHousesSnapshot()
+            : [];
+        const leader = sorted[0] || null;
+        const runnerUp = sorted[1] || null;
+        const gap = leader && runnerUp
+            ? Math.max(0, Number(leader.score || 0) - Number(runnerUp.score || 0))
+            : 0;
+        const eventType = gap > 0 && gap <= 25 ? 'close_race' : 'fast_king';
+
+        showToast('🤖🎙️ שדרן ה-AI מנסח פרשנות חיה על הצמרת...');
+        clickers.triggerLiveAiCommentary({
+            eventType,
+            winnerName: leader ? (leader.shortName || leader.name) : '',
+            leaderName: leader ? (leader.shortName || leader.name) : '',
+            prevLeaderName: runnerUp ? (runnerUp.shortName || runnerUp.name) : '',
+            gap
+        }, { force: true, interrupt: true });
+    }
+
     function triggerManualRoast() {
         const data = getData();
         const audio = getAudio();
@@ -354,8 +437,20 @@
         if (!roast) return;
 
         data.markHouseRoasted(roast.houseId);
+        const roomCode = (clickers && typeof clickers.getRoomCode === 'function') ? clickers.getRoomCode() : '2026';
 
-        if (audio && typeof audio.playHouseVoice === 'function') {
+        if (audio && typeof audio.playHybridHouseVoice === 'function') {
+            audio.playHybridHouseVoice(roomCode, roast.houseId, 'roast', {
+                interrupt: true,
+                visualFallbackMs: 4400,
+                onStart: () => {
+                    if (clickers) clickers.showAiRoastBanner(roast);
+                },
+                onEnd: () => {
+                    if (clickers) clickers.hideAiRoastBanner();
+                }
+            });
+        } else if (audio && typeof audio.playHouseVoice === 'function') {
             audio.playHouseVoice(roast.houseId, 'roast', {
                 interrupt: true,
                 visualFallbackMs: 4400,
@@ -1347,6 +1442,7 @@
         if (clickers && typeof clickers.init === 'function') clickers.init();
 
         bindAutoDjControls();
+        bindHybridAiControls();
         bindGlobalShortcuts();
         renderScoreboard();
         goHome();
@@ -1380,10 +1476,14 @@
         toggleDirectorDrawer,
         toggleCleanTvMode,
         toggleAiRoastsQuick,
+        toggleHybridAiQuick,
         syncDrawerTogglesUI,
         syncAutoDjUI,
+        syncHybridAiUI,
         bindAutoDjControls,
+        bindHybridAiControls,
         triggerManualRoast,
+        triggerManualAiCommentary,
         startFinaleCeremony,
         playSingleThanksClip,
         setGlobalFreeze,

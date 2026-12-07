@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>הרשמה מהירה למשחק הקליקרים 📲</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- גופנים עבריים פרימיום התואמים לשפת האולפן -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800;900&family=Rubik:wght@700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Heebo', system-ui, sans-serif;
+            background: linear-gradient(165deg, #02040a 0%, #070e21 50%, #0b1634 85%, #030611 100%);
+            color: #f8fafc;
+            min-height: 100dvh;
+            overflow-x: hidden;
+        }
+
+        .font-display {
+            font-family: 'Rubik', 'Heebo', sans-serif;
+        }
+
+        .studio-glow {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 80% 42% at 50% 0%, rgba(251, 191, 36, 0.16), transparent 65%),
+                radial-gradient(ellipse 55% 38% at 15% 88%, rgba(56, 189, 248, 0.14), transparent 68%),
+                radial-gradient(ellipse 55% 38% at 85% 88%, rgba(16, 185, 129, 0.12), transparent 68%);
+        }
+
+        .glass-card {
+            background: linear-gradient(155deg, rgba(10, 15, 32, 0.95), rgba(16, 24, 48, 0.9));
+            border: 1.5px solid rgba(251, 191, 36, 0.36);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(18px);
+        }
+
+        .house-card-btn {
+            transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .house-card-btn:active {
+            transform: scale(0.97);
+        }
+
+        .house-card-selected {
+            border-color: #fde047 !important;
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.16)) !important;
+            box-shadow: 0 0 22px rgba(251, 191, 36, 0.35);
+        }
+
+        .pop-in {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.92) translateY(12px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex flex-col select-none">
+    <div class="studio-glow" aria-hidden="true"></div>
+
+    <!-- הודעת טוסט צפה (ללא alert) -->
+    <div id="regToast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
+
+    <main class="relative z-10 flex-1 flex items-center justify-center p-4">
+        <div class="glass-card rounded-3xl w-full max-w-lg p-5 sm:p-7 space-y-5 pop-in">
+
+            <!-- כותרת עליונה -->
+            <header class="text-center space-y-2">
+                <div id="regHeaderIcon" class="text-5xl drop-shadow">📲🎉</div>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <span class="px-3 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/60 text-sky-200 font-black text-xs">
+                        הרשמה מהירה תוך 10 שניות
+                    </span>
+                    <span id="regRoomCodeBadge" class="px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-yellow-200 font-display font-black text-xs">
+                        חדר #----
+                    </span>
+                </div>
+                <h1 id="regEventTitle" class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
+                    טוען את פרטי האירוע...
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 font-bold leading-relaxed">
+                    בחרו את הקבוצה או המשפחה שלכם והזינו את מספר הטלפון שממנו תחייגו במשחק (ניתן להזין עד 2 טלפונים לזוג).
+                </p>
+            </header>
+
+            <!-- שלב בחירת קוד חדר ידנית (מופיע רק אם נכנסו ל-/register ללא קוד חדר או שהחדר לא נמצא) -->
+            <section id="roomLookupSection" class="hidden rounded-2xl bg-slate-900/90 border border-amber-400/50 p-4 space-y-3">
+                <div class="text-xs sm:text-sm font-black text-amber-200 text-center">
+                    הזינו את קוד המשחק שקיבלתם מהמארח (4 ספרות):
+                </div>
+                <div class="flex items-center gap-2">
+                    <input id="manualRoomInput" type="text" maxlength="12" dir="ltr" placeholder="2026"
+                           onkeydown="if(event.key==='Enter'){RegisterApp.loadManualRoom();}"
+                           class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/75 border border-amber-400/60 text-yellow-200 font-display font-black text-center text-lg tracking-widest focus:outline-none">
+                    <button type="button" onclick="RegisterApp.loadManualRoom()"
+                            class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow transition">
+                        המשך ⬅️
+                    </button>
+                </div>
+            </section>
+
+            <!-- מצב טעינה -->
+            <div id="loadingState" class="py-8 text-center space-y-2">
+                <div class="text-3xl animate-spin inline-block">⏳</div>
+                <div class="text-sm font-bold text-slate-300">מתחבר לחדר המשחק...</div>
+            </div>
+
+            <!-- טופס ההרשמה הראשי -->
+            <form id="registerForm" class="hidden space-y-5" onsubmit="RegisterApp.submitRegistration(event)">
+                <!-- 1. בחירת קבוצה / משפחה -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-xs font-black">
+                        <span class="text-amber-300">1. בחרו את הקבוצה / הבית שלכם:</span>
+                        <span id="housesCountHint" class="text-slate-400"></span>
+                    </div>
+                    <div id="housesGrid" class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5"></div>
+                </div>
+
+                <!-- 2. הזנת 1–2 מספרי טלפון לזוג -->
+                <div class="space-y-3">
+                    <div class="space-y-1">
+                        <label for="phone1Input" class="block text-xs font-black text-emerald-300">
+                            2. מספר טלפון ראשי (חובה — כשר או סמארטפון):
+                        </label>
+                        <input id="phone1Input" type="tel" inputmode="tel" dir="ltr" required
+                               placeholder="052-1234567"
+                               class="w-full px-4 py-3 rounded-xl bg-slate-950 border-2 border-slate-700 focus:border-emerald-400 text-white font-display font-black text-lg tracking-wider text-center focus:outline-none">
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="phone2Input" class="block text-xs font-black text-sky-300">
+                            3. מספר טלפון נוסף לבן/בת הזוג (אופציונלי):
+                        </label>
+                        <input id="phone2Input" type="tel" inputmode="tel" dir="ltr"
+                               placeholder="054-7654321 (לא חובה)"
+                               class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-400 text-slate-100 font-display font-bold text-base tracking-wider text-center focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- הודעת שגיאה מובנית -->
+                <div id="formErrorBox" class="hidden rounded-xl bg-rose-950/90 border border-rose-500 px-3.5 py-2.5 text-center text-xs sm:text-sm font-black text-rose-200"></div>
+
+                <button id="submitBtn" type="submit"
+                        class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-emerald-400 via-teal-300 to-emerald-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-lg shadow-xl transition">
+                    ✅ שייך טלפון והירשם למשחק!
+                </button>
+
+                <div class="text-center text-[11px] font-bold text-slate-400">
+                    🔒 המספר שלכם נשמר בפרטיות מלאה לצורך זיהוי הקליקרים באירוע זה בלבד.
+                </div>
+            </form>
+
+            <!-- מסך אישור הצלחה -->
+            <section id="successView" class="hidden text-center space-y-4 pop-in">
+                <div class="text-6xl animate-bounce">🎉✅</div>
+                <div class="space-y-1">
+                    <h2 class="font-display font-black text-2xl sm:text-3xl text-emerald-300">
+                        נרשמתם בהצלחה!
+                    </h2>
+                    <p id="successSummaryText" class="text-sm sm:text-base font-bold text-white leading-relaxed"></p>
+                </div>
+
+                <!-- כרטיס הוראות חיוג למשחק -->
+                <div class="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400/70 p-4 space-y-2.5">
+                    <div class="text-xs font-black text-emerald-200">☎️ כשמתחילים לשחק — חייגו מהטלפון שרשמתם:</div>
+                    <div id="successDialNumber" dir="ltr" class="font-display font-black text-3xl text-yellow-300 tracking-wide">
+                        077-532-9536
+                    </div>
+                    <div id="successDialExt" class="font-display font-black text-base text-emerald-200">
+                        שלוחה 7
+                    </div>
+                    <a id="directDialLink" href="tel:0775329536"
+                       class="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-black text-base shadow transition">
+                        📞 חייג עכשיו לקו המשחק
+                    </a>
+                </div>
+
+                <!-- כפתורי המשך -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <a id="goToPlayLink" href="/play"
+                       class="py-2.5 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-200 font-black text-xs sm:text-sm transition">
+                        ✈️ משחקים מהאינטרנט? ל-/play
+                    </a>
+                    <button type="button" onclick="RegisterApp.registerAnother()"
+                            class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm transition">
+                        ➕ רשום טלפון נוסף
+                    </button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        /* ====================================================================
+           לוגיקת דף ההרשמה העצמית לאורחים (/register/:roomCode – v4.5)
+           ==================================================================== */
+        (function () {
+            'use strict';
+
+            const PRESET_ICONS = {
+                hanukkah: '🕎📲',
+                sheva_brachot: '🥂📲',
+                birthday_barmitzvah: '🎂📲',
+                holidays: '🍷📲',
+                gibush_corporate: '🏆📲'
+            };
+
+            const state = {
+                roomCode: '',
+                roomInfo: null,
+                selectedHouseId: null,
+                submitting: false,
+                toastTimer: null
+            };
+
+            function escapeHtml(str) {
+                return String(str == null ? '' : str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function showToast(msg) {
+                const el = document.getElementById('regToast');
+                if (!el) return;
+                el.textContent = msg;
+                el.classList.remove('hidden');
+                if (state.toastTimer) clearTimeout(state.toastTimer);
+                state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+            }
+
+            function showFormError(msg) {
+                const box = document.getElementById('formErrorBox');
+                if (!box) return;
+                if (!msg) {
+                    box.classList.add('hidden');
+                    box.textContent = '';
+                    return;
+                }
+                box.textContent = msg;
+                box.classList.remove('hidden');
+            }
+
+            function detectRoomCodeFromUrl() {
+                try {
+                    const match = /^\/register\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
+                    if (match && match[1]) return match[1].trim();
+                    const params = new URLSearchParams(window.location.search || '');
+                    const qRoom = (params.get('room') || params.get('roomCode') || '').replace(/[^0-9A-Za-z_-]/g, '').trim();
+                    return qRoom.slice(0, 12);
+                } catch (err) {
+                    return '';
+                }
+            }
+
+            function renderHousesGrid() {
+                const grid = document.getElementById('housesGrid');
+                const hint = document.getElementById('housesCountHint');
+                if (!grid || !state.roomInfo) return;
+
+                const houses = Array.isArray(state.roomInfo.houses) ? state.roomInfo.houses : [];
+                if (hint) hint.textContent = `${houses.length} קבוצות`;
+
+                grid.innerHTML = houses.map((h) => {
+                    const isSel = Number(h.id) === Number(state.selectedHouseId);
+                    const countTag = Number(h.phonesCount || 0) > 0
+                        ? `<span class="text-[10px] font-black text-emerald-300">📱 ${h.phonesCount} רשומים</span>`
+                        : '<span class="text-[10px] font-bold text-slate-400">טרם נרשמו</span>';
+
+                    return `
+                        <button type="button" onclick="RegisterApp.selectHouse(${h.id})"
+                                class="house-card-btn ${isSel ? 'house-card-selected' : ''} rounded-xl p-2.5 bg-slate-900/90 border border-slate-700 text-right flex items-center gap-2">
+                            <span class="text-2xl shrink-0">${h.icon || '🏠'}</span>
+                            <div class="min-w-0 flex-1 leading-tight">
+                                <div class="font-display font-black text-xs sm:text-sm text-white truncate">${escapeHtml(h.name)}</div>
+                                <div>${countTag}</div>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            function selectHouse(houseId) {
+                state.selectedHouseId = Number(houseId);
+                showFormError('');
+                renderHousesGrid();
+            }
+
+            async function loadRoomInfo(roomCode) {
+                const code = String(roomCode || '').trim();
+                const loadingEl = document.getElementById('loadingState');
+                const lookupEl = document.getElementById('roomLookupSection');
+                const formEl = document.getElementById('registerForm');
+                const successEl = document.getElementById('successView');
+
+                if (successEl) successEl.classList.add('hidden');
+
+                if (!code) {
+                    if (loadingEl) loadingEl.classList.add('hidden');
+                    if (formEl) formEl.classList.add('hidden');
+                    if (lookupEl) lookupEl.classList.remove('hidden');
+                    document.getElementById('regEventTitle').textContent = 'הרשמה למשחק הקליקרים';
+                    return;
+                }
+
+                state.roomCode = code;
+                if (loadingEl) loadingEl.classList.remove('hidden');
+                if (lookupEl) lookupEl.classList.add('hidden');
+                if (formEl) formEl.classList.add('hidden');
+
+                try {
+                    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/public-info`);
+                    const json = await res.json();
+                    if (!res.ok || !json || !json.ok) {
+                        throw new Error((json && json.error) || 'חדר המשחק לא נמצא');
+                    }
+
+                    state.roomInfo = json;
+                    document.getElementById('regRoomCodeBadge').textContent = `חדר #${json.roomCode}`;
+                    document.getElementById('regEventTitle').textContent = json.hostTitle || `אירוע #${json.roomCode}`;
+                    document.getElementById('regHeaderIcon').textContent = PRESET_ICONS[json.eventPreset] || '📲🎉';
+
+                    if (!state.selectedHouseId && Array.isArray(json.houses) && json.houses.length > 0) {
+                        state.selectedHouseId = Number(json.houses[0].id);
+                    }
+
+                    renderHousesGrid();
+                    if (loadingEl) loadingEl.classList.add('hidden');
+                    if (formEl) formEl.classList.remove('hidden');
+                } catch (err) {
+                    if (loadingEl) loadingEl.classList.add('hidden');
+                    if (lookupEl) lookupEl.classList.remove('hidden');
+                    document.getElementById('regEventTitle').textContent = 'חדר המשחק לא נמצא';
+                    document.getElementById('regRoomCodeBadge').textContent = `קוד: ${code}`;
+                    showToast(`⚠️ ${err.message}`);
+                }
+            }
+
+            function loadManualRoom() {
+                const inp = document.getElementById('manualRoomInput');
+                const val = (inp ? inp.value : '').replace(/[^0-9A-Za-z_-]/g, '').trim();
+                if (!val) {
+                    showToast('⚠️ נא להזין קוד משחק');
+                    return;
+                }
+                loadRoomInfo(val);
+            }
+
+            async function submitRegistration(event) {
+                if (event) event.preventDefault();
+                if (state.submitting) return;
+
+                showFormError('');
+                if (!state.selectedHouseId) {
+                    showFormError('נא לבחור קבוצה / בית מהרשימה למעלה.');
+                    return;
+                }
+
+                const phone1 = (document.getElementById('phone1Input')?.value || '').trim();
+                const phone2 = (document.getElementById('phone2Input')?.value || '').trim();
+                const digits1 = phone1.replace(/\D/g, '');
+                if (digits1.length < 7) {
+                    showFormError('נא להזין מספר טלפון תקין (לפחות 7 ספרות).');
+                    return;
+                }
+
+                state.submitting = true;
+                const btn = document.getElementById('submitBtn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = '⏳ שומר ומשייך ללובי...';
+                }
+
+                try {
+                    const res = await fetch(`/api/rooms/${encodeURIComponent(state.roomCode)}/register-phone`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            houseId: state.selectedHouseId,
+                            phone1,
+                            phone2
+                        })
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json || !json.ok) {
+                        throw new Error((json && json.error) || 'שגיאה בשמירת הטלפון');
+                    }
+
+                    // הצגת מסך הצלחה עם מספר החיוג הישיר
+                    const formEl = document.getElementById('registerForm');
+                    const successEl = document.getElementById('successView');
+                    if (formEl) formEl.classList.add('hidden');
+                    if (successEl) successEl.classList.remove('hidden');
+
+                    const countLabel = json.addedCount > 1 ? `${json.addedCount} טלפונים שויכו` : 'מספר הטלפון שויך';
+                    document.getElementById('successSummaryText').textContent =
+                        `${countLabel} בהצלחה ל-"${json.houseName}" — כבר מופיעים בלובי של המארח!`;
+
+                    const cleanDial = String(json.phoneNumber || '077-532-9536').replace(/[^0-9+]/g, '');
+                    document.getElementById('successDialNumber').textContent = json.phoneNumber || '077-532-9536';
+                    document.getElementById('successDialExt').textContent = `שלוחה ${json.phoneExt || '7'}`;
+                    document.getElementById('directDialLink').href = `tel:${cleanDial}`;
+                    document.getElementById('goToPlayLink').href = `/play/${encodeURIComponent(state.roomCode)}`;
+
+                    showToast('✅ נרשמתם בהצלחה למשחק!');
+                } catch (err) {
+                    showFormError(err.message || 'שגיאה בשליחת הטופס – נסו שוב.');
+                } finally {
+                    state.submitting = false;
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = '✅ שייך טלפון והירשם למשחק!';
+                    }
+                }
+            }
+
+            function registerAnother() {
+                document.getElementById('phone1Input').value = '';
+                document.getElementById('phone2Input').value = '';
+                showFormError('');
+                loadRoomInfo(state.roomCode);
+            }
+
+            // אתחול אוטומטי בטעינת הדף
+            const detected = detectRoomCodeFromUrl();
+            loadRoomInfo(detected || '2026');
+
+            window.RegisterApp = {
+                selectHouse,
+                loadManualRoom,
+                submitRegistration,
+                registerAnother
+            };
+        })();
+    </script>
+</body>
+</html>
