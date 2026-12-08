@@ -1,18 +1,15 @@
 /* ============================================================================
-   המרוץ לאור - מהדורת אולפן פרימיום (v4.5 – שלב 4: שדרן AI היברידי + הרשמה עצמית בלובי)
+   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v5.0 – שלב 4: טייס אוטומטי וקהל גדול)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
    כולל:
-   1. מסך הלובי החי הייעודי ("מי כבר מחובר?"): 10 כרטיסי בתים בזמן אמת
-      (טלפון כשר 077-532-9536 שלוחה 7 + אחים בחו"ל /play + וידאו), QR ושיוך מהיר
-   2. שדרוג v3.9 ללוח השאלות: מצב פוקוס נקי (שורת כותרת אחת, כפתורים שקטים,
-      10 נקודות אור LED, מסגרת Phase Glow, תאימות צבעים 1–4 וכרטיסי זרקור)
-   3. מד התקדמות מנצנץ ("פתיל האור") עם כוכב-ראש, חלקיקי נצנצים ואבני דרך (⚡/💖)
-   4. שדרוג v3.9 למסך הזוכים הענק: פריסת 3 קומות נקייה ללא גלילה (באנר תשובה
-      מאוחד, פודיום מהירות לשלישייה + שורת צ'יפים ל-4–10, וגרף עמודות לסקרי פרגון)
-   5. חנוכייה מלכותית 3D עם Parallax, נר 3 (באזזר), נר 7 (גלגל), נר 8 (נועה),
-      מצעד המהפכים, פודיום מדורג משורשר, טקס תודה לאבא ואמא וחיבור מלא ל-Auto-DJ
+   1. מסך הלובי החי הייעודי: שני ערוצים במקביל (שלט סמארטפון /play + טלפון כשר)
+      + תצוגה אוטומטית לקהל גדול/יחידים (קיר שחקנים חי בסגנון קהוט עד 250 משתתפים!)
+   2. לוח השאלות הממוקד (v3.9+v5.0): נקודות LED לקבוצות (2–20) ומד מילוי נקי לקהל גדול
+   3. מד התקדמות מנצנץ ("פתיל האור") + מסך זוכים ב-3 קומות ללא גלילה
+   4. מעבר אוטומטי חלק בין שלבים בטייס אוטומטי מלא (ללא במאי!) + Top 10 במצעד ובפודיום
+   5. מצב הצצה מבוקר (DEMO): סימון שלבים נעולים והפניה חלקה לפתיחת אירוע מלא
    ============================================================================ */
 
 (function () {
@@ -66,8 +63,12 @@
         // מצב טקס התודה והסיום (v3.6)
         finaleCeremonyActive: false,
 
-        // מצב ברקוד QR בלובי ('play' לאחים בחו"ל | 'register' להרשמה עצמית של אורחים)
-        lobbyQrMode: 'play'
+        // מצב ברקוד QR בלובי ('play' לשלט סמארטפון/חו"ל | 'register' להרשמה עצמית לכשרים)
+        lobbyQrMode: 'play',
+
+        // v5.0: טיימר מעבר אוטומטי בין שלבים בסיום מצעד המהפכים (טייס אוטומטי מלא)
+        stageAutoAdvanceTimer: null,
+        stageAutoAdvanceSec: 0
     };
 
     // =========================================================================
@@ -173,6 +174,50 @@
     }
 
     /**
+     * v5.0: מזהה האם החדר במצב יחידים / קהל גדול (מעל 20 משתתפים או מצב individuals)
+     */
+    function isCrowdModeSafe(lobbyOverride = null) {
+        const data = getData();
+        if (lobbyOverride && lobbyOverride.participantMode === 'individuals') return true;
+        if (lobbyOverride && Number(lobbyOverride.totalHouses || 0) > 20) return true;
+        if (data && typeof data.isIndividualsMode === 'function' && data.isIndividualsMode()) return true;
+        if (data && data.getHouses().length > 20) return true;
+        return false;
+    }
+
+    function clearStageAutoAdvance() {
+        if (viewState.stageAutoAdvanceTimer) {
+            clearInterval(viewState.stageAutoAdvanceTimer);
+            viewState.stageAutoAdvanceTimer = null;
+        }
+        viewState.stageAutoAdvanceSec = 0;
+    }
+
+    function cancelStageAutoAdvance() {
+        clearStageAutoAdvance();
+        const badge = document.getElementById('stageAutoAdvanceBadge');
+        if (badge) {
+            badge.innerHTML = '<span>⏸️ מעבר אוטומטי נעצר – לחצו כשמוכנים להמשיך</span>';
+        }
+    }
+
+    function openStageSafe(stageId) {
+        const data = getData();
+        const app = getApp();
+        if (data && typeof data.isStageAllowedInPreview === 'function' && !data.isStageAllowedInPreview(stageId)) {
+            if (app && typeof app.showDemoUpgradeModal === 'function') {
+                app.showDemoUpgradeModal();
+            } else if (app && typeof app.showToast === 'function') {
+                app.showToast('🔒 שלב זה פתוח באירוע המלא! במצב הצצה ניתן לשחק 3 שאלות בשלב 1.');
+            }
+            return;
+        }
+        if (app && typeof app.openStage === 'function') {
+            app.openStage(stageId);
+        }
+    }
+
+    /**
      * עוזר שדרן AI היברידי (v4.5): מחזיר קליפ AI מוכן מראש לשם הקבוצה (0ms השהיה)
      * או נופל אוטומטית לקובץ audio/houses/h{id}_{variant}.mp3 הקיים.
      */
@@ -216,11 +261,11 @@
         }
         if (qrLabel) {
             qrLabel.innerHTML = isReg
-                ? 'סרקו ל-/register<br>הרשמת טלפון<br>תוך 10 שנ׳!'
-                : `סרקו ל-/play<br>קליקר + וידאו<br>קוד: ${info.pin}`;
+                ? 'סרקו ל-/register<br>רישום טלפון כשר<br>תוך 10 שנ׳!'
+                : `סרקו ל-/play<br>שלט סמארטפון חי<br>קוד: ${info.pin}`;
         }
         if (qrToggleBtn) {
-            qrToggleBtn.textContent = isReg ? 'החלף ל-QR חו״ל' : 'החלף ל-QR הרשמה';
+            qrToggleBtn.textContent = isReg ? 'החלף ל-QR שלט' : 'החלף ל-QR כשרים';
         }
     }
 
@@ -264,6 +309,7 @@
             viewState.wheelRafId = null;
         }
         stopWheelTaskTimer();
+        clearStageAutoAdvance();
         clearPodiumTimers();
         hideFinaleOverlayUI();
         viewState.wheelSpinning = false;
@@ -498,6 +544,58 @@
         }).join('');
     }
 
+    /**
+     * v5.0: קיר שחקנים חי וצבעוני (בסגנון קהוט) למצב יחידים / קהל גדול (20–250 משתתפים)
+     */
+    function buildCrowdLobbyWallHtml(lobby) {
+        const data = getData();
+        const fallbackHouses = data ? data.getHouses() : [];
+        const list = (lobby && Array.isArray(lobby.housesStatus) && lobby.housesStatus.length)
+            ? lobby.housesStatus
+            : fallbackHouses.map((h) => ({
+                houseId: h.id,
+                name: h.name,
+                shortName: h.shortName,
+                icon: h.icon,
+                color: h.color,
+                status: 'connected',
+                phoneConnected: false,
+                webConnected: true
+            }));
+
+        if (list.length === 0) {
+            return `
+                <div class="w-full h-full flex flex-col items-center justify-center text-center py-6 space-y-2">
+                    <div class="text-5xl animate-bounce">📱🏟️</div>
+                    <div class="font-display font-black text-xl sm:text-2xl text-yellow-200">
+                        מצב קהל גדול פתוח (עד 250 משתתפים במקביל!)
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-slate-300 max-w-xl">
+                        בעלי סמארטפון סורקים את הברקוד ל-<code>/play</code>, מקלידים את שמם ונכנסים ישר לשלט! בעלי טלפון כשר נרשמים ב-<code>/register</code> או מחייגים ישירות.
+                    </p>
+                </div>
+            `;
+        }
+
+        const visible = list.slice(0, 120);
+        const hiddenCount = Math.max(0, list.length - visible.length);
+
+        return `
+            ${visible.map((p) => {
+                const isOnline = p.status === 'connected';
+                const chIcon = p.phoneConnected ? '☎️' : '📱';
+                return `
+                    <span class="crowd-player-chip ${isOnline ? '' : 'opacity-65'}" style="--chip-color:${p.color || '#38bdf8'};">
+                        <span>${p.icon || '🌟'}</span>
+                        <span class="truncate max-w-[140px]">${escapeHtml(p.shortName || p.name)}</span>
+                        <span class="text-[11px] opacity-80">${chIcon}</span>
+                    </span>
+                `;
+            }).join('')}
+            ${hiddenCount > 0 ? `<span class="crowd-player-chip" style="--chip-color:#fbbf24;">+${hiddenCount} שחקנים נוספים! 🔥</span>` : ''}
+        `;
+    }
+
     function buildLobbyUnmappedHtml(lobby) {
         const data = getData();
         const houses = data ? data.getHouses() : [];
@@ -550,6 +648,7 @@
         const lobby = clickers ? clickers.getLobbyData() : null;
         const data = getData();
         const branding = getBrandingSafe();
+        const isCrowd = isCrowdModeSafe(lobby);
         const connectedCount = lobby ? lobby.connectedCount : 0;
         const totalHouses = lobby ? lobby.totalHouses : (data ? data.getHouses().length : 10);
         const totalPhonesOnline = getLobbyConnectedPhonesTotal(lobby);
@@ -561,26 +660,32 @@
                 : clickers.buildOverseasShareUrl())
             : 'https://hanukkah-clickers.onrender.com/play';
         const qrSrc = clickers ? clickers.buildQrImageUrl(shareUrl) : '';
-        const aiBadgeText = getHybridAiLobbyBadgeText();
+        const aiBadgeText = isCrowd ? '' : getHybridAiLobbyBadgeText();
         const lobbyGridCols = getLobbyGridColsClass(totalHouses);
         const homeBtnLabel = branding.preset.layout === 'menorah'
             ? '🕎 כולם מוכנים – עוברים לחנוכייה! ⬅️'
-            : `${branding.preset.icon} כולם מוכנים – עוברים למסך האירוע! ⬅️`;
+            : `${branding.preset.icon} כולם מוכנים – מתחילים את האירוע! ⬅️`;
 
-        setHeaderBadge(`🏠 לובי חיבורים (${connectedCount}/${totalHouses} מחוברים)`);
+        const counterText = isCrowd
+            ? `🏟️ נרשמו/מחוברים כעת: ${Math.max(connectedCount, totalHouses)} שחקנים • ☎️ ${totalPhonesOnline} בטלפון כשר`
+            : `מחוברים כעת: ${connectedCount} / ${totalHouses} קבוצות • ☎️ ${totalPhonesOnline} טלפונים על הקו`;
+
+        setHeaderBadge(isCrowd
+            ? `🏟️ לובי קהל גדול (${Math.max(connectedCount, totalHouses)} שחקנים)`
+            : `🏠 לובי חיבורים (${connectedCount}/${totalHouses} מחוברים)`);
 
         container.innerHTML = `
             <div class="question-stage-card w-full h-full max-w-7xl rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
 
-                <!-- באנר התחברות עליון בולט (טלפון כשר + חו"ל /play + הרשמה עצמית /register + QR) -->
+                <!-- באנר התחברות עליון: הפרדה ברורה בין שלט סמארטפון (/play) לטלפון כשר (/yemot) -->
                 <div class="rounded-2xl bg-gradient-to-l from-emerald-950/75 via-slate-950/90 to-cyan-950/70 border-2 border-amber-400/50 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div class="flex-1 min-w-[260px] space-y-1.5 text-right">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow">
-                                🏠 לובי התארגנות חי
+                                ${isCrowd ? '🏟️ לובי קהל גדול (עד 250 שחקנים)' : '🏠 לובי התארגנות חי'}
                             </span>
                             <span id="lobbyConnectedCounter" class="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-display font-black text-xs sm:text-sm">
-                                מחוברים כעת: ${connectedCount} / ${totalHouses} בתים • ☎️ ${totalPhonesOnline} טלפונים על הקו
+                                ${counterText}
                             </span>
                             ${aiBadgeText ? `
                                 <span id="lobbyAiStatusBadge" class="px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-200 font-black text-[11px]">
@@ -590,26 +695,26 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2.5 pt-0.5">
-                            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-black/75 border-2 border-emerald-400/75 shadow">
-                                <span class="text-lg">☎️</span>
-                                <span class="text-xs sm:text-sm font-black text-emerald-200">חייגו עכשיו:</span>
-                                <span dir="ltr" class="font-display font-black text-xl sm:text-3xl text-yellow-300 tracking-wide js-phone-display">${info.phone}</span>
-                                <span class="font-display font-black text-sm sm:text-xl text-emerald-300">• שלוחה <span class="js-ext-display">${info.ext}</span></span>
-                            </div>
-
-                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/75 border border-cyan-400/65 text-xs sm:text-sm font-black text-cyan-200">
-                                <span>✈️ חו״ל:</span>
+                            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-black/75 border-2 border-cyan-400/75 text-xs sm:text-sm font-black text-cyan-100 shadow">
+                                <span>📱 סמארטפון (אולם/חו״ל):</span>
                                 <span dir="ltr" class="text-white">/play</span>
-                                <span>• PIN: <strong class="text-yellow-300">${info.pin}</strong></span>
+                                <span>• קוד: <strong class="text-yellow-300">${info.pin}</strong></span>
                                 <button onclick="ClickerHub.copyOverseasLink()" class="px-2 py-0.5 rounded-lg bg-cyan-400 text-slate-950 text-[11px] font-black hover:bg-cyan-300 transition">
                                     📋 העתק
                                 </button>
                             </div>
 
+                            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-black/75 border-2 border-emerald-400/75 shadow">
+                                <span class="text-base">☎️</span>
+                                <span class="text-xs sm:text-sm font-black text-emerald-200">טלפון כשר:</span>
+                                <span dir="ltr" class="font-display font-black text-lg sm:text-2xl text-yellow-300 tracking-wide js-phone-display">${info.phone}</span>
+                                <span class="font-display font-black text-xs sm:text-base text-emerald-300">• שלוחה <span class="js-ext-display">${info.ext}</span></span>
+                            </div>
+
                             <button onclick="ClickerHub.copyRegisterLink()"
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/65 text-sky-200 text-xs font-black transition"
-                                    title="העתק קישור הרשמה עצמית לוואטסאפ כדי שאורחים ימפו את הטלפון שלהם לבד">
-                                <span>📲 הרשמה עצמית (/register)</span>
+                                    title="העתק קישור הרשמה מוקדמת לוואטסאפ לבעלי טלפון כשר">
+                                <span>📲 רישום כשרים (/register)</span>
                             </button>
                         </div>
                     </div>
@@ -620,12 +725,12 @@
                             <div class="text-right text-[10px] font-black text-slate-900 leading-tight pl-1 flex flex-col gap-1">
                                 <div id="lobbyQrLabel">
                                     ${isRegQr
-                                        ? 'סרקו ל-/register<br>הרשמת טלפון<br>תוך 10 שנ׳!'
-                                        : `סרקו ל-/play<br>קליקר + וידאו<br>קוד: ${info.pin}`}
+                                        ? 'סרקו ל-/register<br>רישום טלפון כשר<br>תוך 10 שנ׳!'
+                                        : `סרקו ל-/play<br>שלט סמארטפון חי<br>קוד: ${info.pin}`}
                                 </div>
                                 <button id="lobbyQrToggleBtn" type="button" onclick="GameViews.toggleLobbyQrMode()"
                                         class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 text-[9px] font-black hover:bg-slate-800 transition">
-                                    ${isRegQr ? 'החלף ל-QR חו״ל' : 'החלף ל-QR הרשמה'}
+                                    ${isRegQr ? 'החלף ל-QR שלט' : 'החלף ל-QR כשרים'}
                                 </button>
                             </div>
                         </div>
@@ -634,19 +739,19 @@
 
                 <div id="lobbyUnmappedContainer">${buildLobbyUnmappedHtml(lobby)}</div>
 
-                <div id="lobbyHousesGrid" class="grid ${lobbyGridCols} gap-2.5 flex-1 min-h-0 content-center overflow-y-auto pr-0.5">
-                    ${buildLobbyHouseCardsHtml(lobby)}
+                <div id="lobbyHousesGrid" class="${isCrowd ? 'crowd-players-wall flex-1 min-h-0' : `grid ${lobbyGridCols} gap-2.5 flex-1 min-h-0 content-center overflow-y-auto pr-0.5`}">
+                    ${isCrowd ? buildCrowdLobbyWallHtml(lobby) : buildLobbyHouseCardsHtml(lobby)}
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-400/20 shrink-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="ClickerHub.toggleVideoPip(true)"
                                 class="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-200 font-black text-xs sm:text-sm transition">
-                            🎥 פתח וידאו חי עם חו״ל (V)
+                            🎥 וידאו חי לחו״ל (V)
                         </button>
                         <button onclick="ClickerHub.openModal()"
                                 class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 font-black text-xs sm:text-sm transition">
-                            📱 ערוך מיפוי מספרי טלפון
+                            📱 ניהול טלפונים
                         </button>
                         <button onclick="ClickerHub.requestLobbyRefresh(); GameApp.showToast('🔄 מרענן סטטוס חיבורים...');"
                                 class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs sm:text-sm transition">
@@ -668,12 +773,21 @@
         const grid = document.getElementById('lobbyHousesGrid');
         if (!grid) return;
 
-        grid.innerHTML = buildLobbyHouseCardsHtml(lobby);
+        const isCrowd = isCrowdModeSafe(lobby);
+        if (isCrowd) {
+            grid.className = 'crowd-players-wall flex-1 min-h-0';
+            grid.innerHTML = buildCrowdLobbyWallHtml(lobby);
+        } else {
+            grid.className = `grid ${getLobbyGridColsClass(lobby.totalHouses || 10)} gap-2.5 flex-1 min-h-0 content-center overflow-y-auto pr-0.5`;
+            grid.innerHTML = buildLobbyHouseCardsHtml(lobby);
+        }
 
         const counter = document.getElementById('lobbyConnectedCounter');
         if (counter) {
             const totalPhonesOnline = getLobbyConnectedPhonesTotal(lobby);
-            counter.textContent = `מחוברים כעת: ${lobby.connectedCount} / ${lobby.totalHouses} בתים • ☎️ ${totalPhonesOnline} טלפונים על הקו`;
+            counter.textContent = isCrowd
+                ? `🏟️ נרשמו/מחוברים כעת: ${Math.max(lobby.connectedCount || 0, lobby.totalHouses || 0)} שחקנים • ☎️ ${totalPhonesOnline} בטלפון כשר`
+                : `מחוברים כעת: ${lobby.connectedCount} / ${lobby.totalHouses} קבוצות • ☎️ ${totalPhonesOnline} טלפונים על הקו`;
         }
 
         const unmappedWrap = document.getElementById('lobbyUnmappedContainer');
@@ -687,13 +801,15 @@
             if (txt) aiBadge.textContent = txt;
         }
 
-        setHeaderBadge(`🏠 לובי חיבורים (${lobby.connectedCount}/${lobby.totalHouses} מחוברים)`);
+        setHeaderBadge(isCrowd
+            ? `🏟️ לובי קהל גדול (${Math.max(lobby.connectedCount || 0, lobby.totalHouses || 0)} שחקנים)`
+            : `🏠 לובי חיבורים (${lobby.connectedCount}/${lobby.totalHouses} מחוברים)`);
     }
 
     // =========================================================================
-    // 5. מסך הבית: החנוכייה המלכותית התלת-ממדית עם Parallax
+    // 5. מסך הבית: החנוכייה המלכותית התלת-ממדית עם Parallax + נעילת DEMO
     // =========================================================================
-    function buildCandleMarkup(stage, isLit) {
+    function buildCandleMarkup(stage, isLit, isLockedDemo = false) {
         const cleanTitle = String(stage.title || '')
             .replace(' (קליקרים!)', '')
             .replace(' (+ באזזר!)', '');
@@ -707,14 +823,15 @@
                     </div>
                 </div>
             `
-            : `<div class="h-9 flex items-end justify-center pb-1 text-slate-500 text-xs font-black">•</div>`;
+            : `<div class="h-9 flex items-end justify-center pb-1 text-slate-500 text-xs font-black">${isLockedDemo ? '🔒' : '•'}</div>`;
 
         return `
-            <button onclick="GameApp.openStage(${stage.id})"
-                    class="menorah-candle-btn group focus:outline-none"
-                    title="נר ${stage.id}: ${escapeHtml(stage.title)}">
+            <button onclick="GameViews.openStageSafe(${stage.id})"
+                    class="menorah-candle-btn group focus:outline-none ${isLockedDemo ? 'stage-locked-demo' : ''}"
+                    title="נר ${stage.id}: ${escapeHtml(stage.title)}${isLockedDemo ? ' (פתוח בגרסה המלאה)' : ''}">
                 ${flameHtml}
                 <div class="menorah-candle-body w-14 sm:w-[76px] md:w-[88px] h-28 sm:h-36 flex flex-col items-center justify-between py-2 px-1 ${isLit ? 'menorah-candle-lit' : 'menorah-candle-unlit'}">
+                    ${isLockedDemo ? '<span class="demo-lock-pill">🔒 מלא</span>' : ''}
                     <span class="relative z-10 text-xl sm:text-2xl drop-shadow">${stage.icon}</span>
                     <span class="relative z-10 font-display text-xs sm:text-sm font-black ${isLit ? 'text-slate-950' : 'text-amber-300'}">נר ${stage.id}</span>
                     <span class="relative z-10 text-[10px] sm:text-[11px] leading-tight font-extrabold text-center line-clamp-2 ${isLit ? 'text-slate-950' : 'text-slate-100'}">
@@ -728,7 +845,7 @@
         `;
     }
 
-    function buildFestiveStageCardMarkup(stage, isLit, branding) {
+    function buildFestiveStageCardMarkup(stage, isLit, branding, isLockedDemo = false) {
         const cleanTitle = String(stage.title || '')
             .replace(' (קליקרים!)', '')
             .replace(' (+ באזזר!)', '');
@@ -736,13 +853,14 @@
         const doneTag = branding.preset.stageDoneTag || 'הושלם ✓';
 
         return `
-            <button onclick="GameApp.openStage(${stage.id})"
-                    class="group relative rounded-2xl p-3.5 sm:p-4 text-right border-2 transition-all duration-200 hover:-translate-y-1 hover:scale-[1.02] active:scale-95 focus:outline-none flex flex-col justify-between gap-2 overflow-hidden ${
+            <button onclick="GameViews.openStageSafe(${stage.id})"
+                    class="group relative rounded-2xl p-3.5 sm:p-4 text-right border-2 transition-all duration-200 hover:-translate-y-1 hover:scale-[1.02] active:scale-95 focus:outline-none flex flex-col justify-between gap-2 overflow-hidden ${isLockedDemo ? 'stage-locked-demo' : ''} ${
                         isLit
                             ? 'bg-gradient-to-br from-amber-400/25 via-yellow-500/15 to-slate-900/95 border-yellow-300/80 shadow-[0_0_24px_rgba(251,191,36,0.28)]'
                             : 'bg-slate-900/85 hover:bg-slate-800/90 border-slate-700/80 hover:border-amber-400/70 shadow-lg'
                     }"
-                    title="${escapeHtml(unitName)} ${stage.id}: ${escapeHtml(stage.title)}">
+                    title="${escapeHtml(unitName)} ${stage.id}: ${escapeHtml(stage.title)}${isLockedDemo ? ' (פתוח באירוע המלא)' : ''}">
+                ${isLockedDemo ? '<span class="demo-lock-pill">🔒 פתוח באירוע המלא</span>' : ''}
                 <div class="flex items-center justify-between gap-2">
                     <span class="px-2.5 py-0.5 rounded-lg text-xs font-display font-black ${
                         isLit ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-amber-300 border border-slate-700'
@@ -755,10 +873,10 @@
                     ${escapeHtml(cleanTitle)}
                 </div>
                 <div class="flex items-center justify-between text-[11px] font-black pt-1 border-t border-white/10">
-                    <span class="${isLit ? 'text-emerald-300' : 'text-slate-400'}">
-                        ${isLit ? doneTag : `${branding.preset.unitIcon} לחצו לפתיחה`}
+                    <span class="${isLockedDemo ? 'text-amber-300' : isLit ? 'text-emerald-300' : 'text-slate-400'}">
+                        ${isLockedDemo ? '🔒 לפתיחה בפורטל' : isLit ? doneTag : `${branding.preset.unitIcon} לחצו לפתיחה`}
                     </span>
-                    <span class="text-amber-300 opacity-80 group-hover:opacity-100">⬅️</span>
+                    <span class="text-amber-300 opacity-80 group-hover:opacity-100">${isLockedDemo ? '🔒' : '⬅️'}</span>
                 </div>
             </button>
         `;
@@ -813,14 +931,18 @@
         const info = getPhoneDisplayParts();
         const branding = getBrandingSafe();
         const isMenorah = branding.preset.layout === 'menorah';
+        const isPreview = typeof data.isPreviewOnly === 'function' && data.isPreviewOnly();
+        const isStageLocked = (id) => isPreview && typeof data.isStageAllowedInPreview === 'function' && !data.isStageAllowedInPreview(id);
         const unitName = branding.stageUnitName || 'נר';
         const unitPlural = branding.stageUnitPlural || 'נרות';
         const actionVerb = branding.preset.stageActionVerb || 'הדליקו';
 
-        const nextUnlit = stages.find((s) => !data.isCandleLit(s.id));
-        const shamashLabel = nextUnlit
-            ? `${actionVerb} ${unitName} ${nextUnlit.id}!`
-            : 'לפודיום המנצחים!';
+        const nextUnlit = stages.find((s) => !data.isCandleLit(s.id) && !isStageLocked(s.id));
+        const shamashLabel = isPreview
+            ? '▶️ התחל הצצה (3 שאלות)!'
+            : nextUnlit
+                ? `${actionVerb} ${unitName} ${nextUnlit.id}!`
+                : 'לפודיום המנצחים!';
         const shamashRoleTitle = branding.commercialMode
             ? branding.preset.shamashTitle
             : `השמש של ${branding.honoreeName}`;
@@ -847,7 +969,7 @@
 
                         <div class="relative z-10 flex items-end justify-center gap-1 sm:gap-2 md:gap-3">
                             <div class="flex items-end gap-1 sm:gap-2 md:gap-3">
-                                ${rightCandles.map((s) => buildCandleMarkup(s, data.isCandleLit(s.id))).join('')}
+                                ${rightCandles.map((s) => buildCandleMarkup(s, data.isCandleLit(s.id), isStageLocked(s.id))).join('')}
                             </div>
 
                             <button onclick="GameApp.triggerNoaAction()"
@@ -871,7 +993,7 @@
                             </button>
 
                             <div class="flex items-end gap-1 sm:gap-2 md:gap-3">
-                                ${leftCandles.map((s) => buildCandleMarkup(s, data.isCandleLit(s.id))).join('')}
+                                ${leftCandles.map((s) => buildCandleMarkup(s, data.isCandleLit(s.id), isStageLocked(s.id))).join('')}
                             </div>
                         </div>
 
@@ -904,7 +1026,7 @@
                     </div>
 
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-                        ${stages.map((s) => buildFestiveStageCardMarkup(s, data.isCandleLit(s.id), branding)).join('')}
+                        ${stages.map((s) => buildFestiveStageCardMarkup(s, data.isCandleLit(s.id), branding, isStageLocked(s.id))).join('')}
                     </div>
                 </div>
             `;
@@ -919,11 +1041,17 @@
                             <span>•</span>
                             <span>${litCount}/${stages.length} ${escapeHtml(unitPlural)}</span>
                         </span>
-                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-emerald-100 text-xs sm:text-sm font-black">
-                            <span>☎️ קו המשחק:</span>
-                            <span dir="ltr" class="text-yellow-300 js-phone-display">${info.phone}</span>
-                            <span>(שלוחה <span class="js-ext-display">${info.ext}</span>)</span>
-                        </span>
+                        ${isPreview ? `
+                            <a href="/portal" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs sm:text-sm font-black shadow hover:brightness-110 transition">
+                                👀 מצב הצצה חי (3 שאלות פתוחות) • 🚀 פתח אירוע מלא
+                            </a>
+                        ` : `
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-emerald-100 text-xs sm:text-sm font-black">
+                                <span>☎️ קו המשחק:</span>
+                                <span dir="ltr" class="text-yellow-300 js-phone-display">${info.phone}</span>
+                                <span>(שלוחה <span class="js-ext-display">${info.ext}</span>)</span>
+                            </span>
+                        `}
                     </div>
                     <h1 class="font-display font-black text-2xl sm:text-4xl lg:text-5xl text-transparent bg-clip-text bg-gradient-to-l ${branding.preset.accentClass} drop-shadow">
                         ${mainHeadingText}
@@ -963,7 +1091,19 @@
         if (!data) return;
 
         const houses = data.getHouses();
+        const total = Math.max(1, houses.length);
         const lockedIds = new Set((Array.isArray(votes) ? votes : []).map((v) => Number(v.houseId)));
+
+        // v5.0: במצב קהל גדול / יחידים מעדכנים מד מילוי נקי במקום 100 נקודות LED
+        const crowdFill = document.getElementById('crowdAnswerFill');
+        const crowdTxt = document.getElementById('crowdAnswerCountText');
+        if (crowdFill || crowdTxt) {
+            const pct = Math.min(100, Math.round((lockedIds.size / total) * 100));
+            if (crowdFill) crowdFill.style.width = `${pct}%`;
+            if (crowdTxt) crowdTxt.textContent = `${lockedIds.size}/${houses.length} (${pct}%)`;
+            return;
+        }
+
         const unlockedHouses = houses.filter((h) => !lockedIds.has(Number(h.id)));
         const showWaiting = lockedIds.size > 0 && unlockedHouses.length >= 1 && unlockedHouses.length <= 2;
 
@@ -1033,6 +1173,7 @@
         const isTwist = !isPoll && !isGolden && Number(item.points || 0) >= 30;
         const houses = data.getHouses();
         const totalHouses = houses.length;
+        const isCrowd = isCrowdModeSafe();
 
         // חישוב זמן קריאה ומענה חכם לפי אורך השאלה ו-4 התשובות
         const timings = typeof data.computeQuestionTimings === 'function'
@@ -1095,13 +1236,24 @@
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <!-- נקודות אור מינימליסטיות (LED Dots) לכל הקבוצות (2–20) -->
-                        <div class="hidden sm:inline-flex items-center gap-2">
-                            <div class="led-dots-bar" aria-label="סטטוס נעילת ${totalHouses} הקבוצות">
-                                ${houses.map((h) => `<span id="houseLedDot_${h.id}" class="led-house-dot" style="--dot-color:${h.color || '#34d399'};" title="${escapeHtml(h.shortName)}"></span>`).join('')}
+                        ${isCrowd ? `
+                            <!-- מד מילוי נקי לקהל גדול (20–250 משתתפים) -->
+                            <div class="hidden sm:inline-flex crowd-answer-meter" aria-label="מד הצבעות קהל גדול">
+                                <span class="text-[11px] font-black text-emerald-300">🏟️ ענו:</span>
+                                <div class="crowd-answer-track">
+                                    <div id="crowdAnswerFill" class="crowd-answer-fill" style="width:0%;"></div>
+                                </div>
+                                <span id="crowdAnswerCountText" class="text-[11px] font-display font-black text-yellow-200 tabular-nums">0/${totalHouses} (0%)</span>
                             </div>
-                            <span id="waitingLastHousesBadge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[11px] animate-pulse shrink-0"></span>
-                        </div>
+                        ` : `
+                            <!-- נקודות אור מינימליסטיות (LED Dots) לכל הקבוצות (2–20) -->
+                            <div class="hidden sm:inline-flex items-center gap-2">
+                                <div class="led-dots-bar" aria-label="סטטוס נעילת ${totalHouses} הקבוצות">
+                                    ${houses.map((h) => `<span id="houseLedDot_${h.id}" class="led-house-dot" style="--dot-color:${h.color || '#34d399'};" title="${escapeHtml(h.shortName)}"></span>`).join('')}
+                                </div>
+                                <span id="waitingLastHousesBadge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[11px] animate-pulse shrink-0"></span>
+                            </div>
+                        `}
 
                         <span id="liveVotesBadge" class="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-emerald-400/40 text-emerald-300 font-black text-xs tabular-nums">
                             📞 0/${totalHouses}
@@ -2524,10 +2676,20 @@
         }
 
         const fastest = analytics.fastestRecord;
+        const isCrowd = sorted.length > 20 || isCrowdModeSafe();
+        const displaySorted = isCrowd ? sorted.slice(0, 10) : sorted;
+        const isPreview = typeof data.isPreviewOnly === 'function' && data.isPreviewOnly();
+        const autopilotStageSec = (!isPreview && settings.autoFlow !== false && settings.autoAdvanceStages !== false)
+            ? Math.max(0, Number(settings.stageSummaryAutoSec ?? 10))
+            : 0;
+
         const doneStatusText = branding.preset.layout === 'menorah'
             ? `🕯️ נר ${stage.id} הודלק בהצלחה!`
             : `${branding.preset.unitIcon} ${escapeHtml(unitName)} ${stage.id} הושלם בהצלחה!`;
         const homeReturnLabel = branding.preset.layout === 'menorah' ? '🏠 חזרה לחנוכייה' : '🏠 חזרה למסך האירוע';
+        const summaryHeading = isCrowd
+            ? `📊 מצעד המהפכים – עשרת המובילים (מתוך ${sorted.length} משתתפים!)`
+            : `📊 מצעד המהפכים – טבלת ${sorted.length} הקבוצות!`;
 
         container.innerHTML = `
             <div class="question-stage-card ${analytics.leaderChanged ? 'question-stage-golden' : ''} w-full h-full max-w-6xl rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
@@ -2538,7 +2700,7 @@
                             ${analytics.leaderChanged ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white animate-pulse">🔥 מהפך בצמרת הלוח!</span>' : ''}
                         </div>
                         <h2 class="font-display font-black text-2xl sm:text-4xl text-yellow-200 leading-tight">
-                            📊 מצעד המהפכים – טבלת ${sorted.length} הקבוצות!
+                            ${summaryHeading}
                         </h2>
                     </div>
 
@@ -2556,14 +2718,14 @@
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2 flex-1 min-h-0 content-center overflow-y-auto pr-1">
-                    ${sorted.map((h, idx) => {
+                    ${displaySorted.map((h, idx) => {
                         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
                         const targetPct = Math.max(8, Math.round((h.score / maxScore) * 100));
                         const ch = analytics.rankChanges[h.id] || { deltaRank: 0, scoreGained: 0 };
                         const climbedBadge = ch.deltaRank > 0
                             ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-[10px] font-black">🚀 +${ch.deltaRank} מקומות!</span>`
                             : ch.scoreGained > 0
-                                ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-black">+${ch.scoreGained} בנר</span>`
+                                ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-black">+${ch.scoreGained} בשלב</span>`
                                 : '';
 
                         return `
@@ -2589,11 +2751,25 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-1 shrink-0">
+                    ${autopilotStageSec > 0 ? `
+                        <div id="stageAutoAdvanceBadge" class="autopilot-countdown-pill">
+                            <span id="stageAutoAdvanceText">✈️ טייס אוטומטי: ממשיכים בעוד ${autopilotStageSec} שנ׳...</span>
+                            <button type="button" onclick="GameViews.cancelStageAutoAdvance()"
+                                    class="px-2 py-0.5 rounded-full bg-black/30 hover:bg-black/50 text-xs font-black transition">
+                                ⏸️ עצור
+                            </button>
+                        </div>
+                    ` : ''}
                     <button onclick="GameApp.goHome()"
                             class="px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-black text-sm sm:text-base transition">
                         ${homeReturnLabel}
                     </button>
-                    ${nextStageId ? `
+                    ${isPreview ? `
+                        <a href="/portal"
+                           class="gold-sheen px-7 py-2.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition">
+                            🚀 אהבתם? פתחו את האירוע המלא שלכם!
+                        </a>
+                    ` : nextStageId ? `
                         <button onclick="GameApp.openStage(${nextStageId})"
                                 class="gold-sheen px-7 py-2.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition">
                             ${branding.preset.unitIcon} ${escapeHtml(branding.preset.stageActionVerb)} ${escapeHtml(unitName)} ${nextStageId} ⬅️
@@ -2614,6 +2790,27 @@
                 bar.style.width = w;
             });
         }, 120);
+
+        // v5.0: טייס אוטומטי מלא – מעבר חלק אוטומטי לשלב הבא בלי שאף אחד יקום מהספה!
+        if (autopilotStageSec > 0) {
+            clearStageAutoAdvance();
+            viewState.stageAutoAdvanceSec = autopilotStageSec;
+            viewState.stageAutoAdvanceTimer = setInterval(() => {
+                if (isGloballyFrozen()) return;
+                viewState.stageAutoAdvanceSec -= 1;
+                const txtEl = document.getElementById('stageAutoAdvanceText');
+                if (viewState.stageAutoAdvanceSec <= 0) {
+                    clearStageAutoAdvance();
+                    const app = getApp();
+                    if (app) {
+                        if (nextStageId) app.openStage(nextStageId);
+                        else app.openPodium();
+                    }
+                } else if (txtEl) {
+                    txtEl.textContent = `✈️ טייס אוטומטי: ממשיכים בעוד ${viewState.stageAutoAdvanceSec} שנ׳...`;
+                }
+            }, 1000);
+        }
     }
 
     // =========================================================================
@@ -2954,7 +3151,8 @@
         const first = sorted[0];
         const second = sorted[1];
         const third = sorted[2];
-        const rest = sorted.slice(3);
+        const rest = sorted.slice(3, 10);
+        const extraCrowdCount = Math.max(0, sorted.length - 10);
         const branding = getBrandingSafe();
         const homeReturnLabel = branding.preset.layout === 'menorah' ? '🏠 חזרה לחנוכייה' : '🏠 חזרה למסך האירוע';
 
@@ -3015,6 +3213,11 @@
                             <div class="font-display font-black text-sm text-amber-300">${h.score} נק׳</div>
                         </div>
                     `).join('')}
+                    ${extraCrowdCount > 0 ? `
+                        <div class="col-span-full text-center text-xs font-black text-sky-300 pt-0.5">
+                            🏟️ ועוד ${extraCrowdCount} משתתפים אלופים שלקחו חלק בערב!
+                        </div>
+                    ` : ''}
                 </div>
 
                 <div class="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
@@ -3055,6 +3258,8 @@
         renderLobby,
         updateLobbyUI,
         toggleLobbyQrMode,
+        openStageSafe,
+        cancelStageAutoAdvance,
         renderHome,
         renderQuizStage,
         renderBuzzerStage,

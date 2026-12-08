@@ -1,16 +1,14 @@
 /* ============================================================================
-   המרוץ לאור - מהדורת אולפן פרימיום (v4.5 – שלב 5: אשף יצירת משחק ב-AI ב-60 שנ׳)
-   קובץ עורך ההגדרות, המיתוג, הקבוצות, אשף ה-AI והשאלות: public/js/editor.js
+   אור האירוע / המרוץ לאור - מהדורת אולפן פרימיום (v5.0 – שלב 7: טייס אוטומטי וקהל גדול)
+   קובץ עורך ההגדרות, המיתוג, הקבוצות (2–250), אשף ה-AI והשאלות: public/js/editor.js
    חושף את האובייקט הגלובלי: window.QuestionEditor
 
    כולל:
-   1. לשונית "🎉 אירוע, מיתוג וקבוצות (2–20)": בחירת 5 ערכות אירועים לכל השנה,
-      עריכת כותרות, מצב מסחרי נקי, העלאת לוגו אישי (עם דחיסה חכמה ב-Canvas),
-      וניהול קבוצות גמיש מ-2 ועד 20 (הוספה, עריכה, מחיקה, קיצורי כמות ושחזור)
-   2. לשונית "🧙‍♂️ אשף AI (60 שנ׳)": יצירת משחק שלם (שאלות, סיטואציות, סקרים,
-      תעודות ומשימות גלגל) דרך POST /api/ai/generate-game והטמעה מיידית לעריכה
-   3. לשונית "⏱️ תזמונים, טלפון וסאונד": שעוני עצר, מספר טלפון ושלוחה, PIN,
-      מיקסר עוצמות BGM/מנחה, שדרן AI היברידי, קישור Meet גיבוי וכל מתגי ההתנהגות
+   1. לשונית "🎉 אירוע, תאורה ומשתתפים": בחירת 5 ערכות אירועים, 3 מצבי תאורה,
+      מעבר בין מצב קבוצות (2–20) למצב יחידים/קהל גדול (עד 250 משתתפים!) ולוגו אישי
+   2. לשונית "🧙‍♂️ אשף AI (60 שנ׳)": יצירת משחק שלם דרך POST /api/ai/generate-game
+   3. לשונית "✈️ טייס אוטומטי, טלפון וסאונד": 3 פרופילי טייס אוטומטי למשפחה,
+      מעבר שלבים אוטומטי, מיקסר BGM/מנחה, שדרן AI היברידי, PIN וגיבוי Meet
    4. לשונית "📝 עריכת שאלות (שלבים 1–7)": עריכה חיה עם שמירה אוטומטית
    ============================================================================ */
 
@@ -278,7 +276,74 @@
         updateLogoPreviewUI(editorState.draftLogoDataUrl);
 
         renderEventPresetsGrid();
+        syncParticipantModeUI();
         renderEventHousesList();
+    }
+
+    // =========================================================================
+    // 3A. חיווט מעבר בין מצב קבוצות (2–20) למצב יחידים / קהל גדול (עד 250) - v5.0
+    // =========================================================================
+    function syncParticipantModeUI() {
+        const data = getData();
+        if (!data) return;
+
+        const isIndiv = typeof data.isIndividualsMode === 'function'
+            ? data.isIndividualsMode()
+            : (data.getSettings().participantMode === 'individuals');
+
+        const btnTeams = document.getElementById('btnModeTeams');
+        const btnIndiv = document.getElementById('btnModeIndividuals');
+        const indivNotice = document.getElementById('individualsModeNotice');
+        const teamsSection = document.getElementById('teamsEditorSection');
+        const badgeEl = document.getElementById('eventHousesCountBadge');
+
+        if (btnTeams) {
+            btnTeams.className = !isIndiv
+                ? 'text-right p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 shadow-[0_0_16px_rgba(16,185,129,0.28)] transition space-y-0.5'
+                : 'text-right p-3 rounded-2xl border-2 border-slate-700 bg-slate-950/80 hover:border-emerald-400/60 transition space-y-0.5';
+        }
+        if (btnIndiv) {
+            btnIndiv.className = isIndiv
+                ? 'text-right p-3 rounded-2xl border-2 border-sky-400 bg-sky-500/20 shadow-[0_0_16px_rgba(56,189,248,0.28)] transition space-y-0.5'
+                : 'text-right p-3 rounded-2xl border-2 border-slate-700 bg-slate-950/80 hover:border-sky-400/70 transition space-y-0.5';
+        }
+        if (indivNotice) {
+            indivNotice.classList.toggle('hidden', !isIndiv);
+        }
+        if (teamsSection) {
+            teamsSection.classList.toggle('hidden', isIndiv);
+        }
+        if (badgeEl) {
+            const count = data.getHouses().length;
+            badgeEl.textContent = isIndiv
+                ? `🏟️ יחידים (${count} רשומים / עד ${data.MAX_INDIVIDUALS || 250})`
+                : `${count} קבוצות`;
+        }
+    }
+
+    function setParticipantModeUI(mode) {
+        const data = getData();
+        const audio = getAudio();
+        const app = getApp();
+        const clickers = getClickers();
+        if (!data || typeof data.setParticipantMode !== 'function') return;
+
+        const nextMode = data.setParticipantMode(mode);
+        editorState.dirtyEventOrHouses = true;
+        syncParticipantModeUI();
+        renderEventHousesList();
+
+        if (clickers && typeof clickers.syncStateToServer === 'function') {
+            clickers.syncStateToServer();
+        }
+        if (app && typeof app.renderScoreboard === 'function') {
+            app.renderScoreboard();
+        }
+        if (audio) audio.playSfx('click');
+
+        showToast(nextMode === 'individuals'
+            ? '🏟️ מצב קהל גדול / יחידים (עד 250 משתתפים) הופעל!'
+            : '🏠 מצב קבוצות / משפחות (2–20) הופעל!');
     }
 
     function handleLogoFileSelect(inputEl) {
@@ -347,11 +412,14 @@
         const data = getData();
         if (!listEl || !data) return;
 
+        const isIndiv = typeof data.isIndividualsMode === 'function' && data.isIndividualsMode();
         const houses = data.getHouses();
         const canRemove = houses.length > (data.MIN_HOUSES || 2);
 
         if (badgeEl) {
-            badgeEl.textContent = `${houses.length} קבוצות`;
+            badgeEl.textContent = isIndiv
+                ? `🏟️ יחידים (${houses.length} רשומים / עד ${data.MAX_INDIVIDUALS || 250})`
+                : `${houses.length} קבוצות`;
         }
 
         listEl.innerHTML = houses.map((h, idx) => `
@@ -762,6 +830,8 @@
         if (hostValEl) hostValEl.textContent = `${hostPct}%`;
 
         setChk('settingAutoFlow', s.autoFlow !== false);
+        setChk('settingAutoAdvanceStages', s.autoAdvanceStages !== false);
+        setVal('settingStageSummaryAutoSec', s.stageSummaryAutoSec ?? 10);
         setChk('settingGiantWinner', s.giantWinnerEnabled !== false);
         setChk('settingHostVoice', s.hostVoiceEnabled !== false);
         setChk('settingAutoBuzzer', s.autoBuzzer !== false);
@@ -770,11 +840,41 @@
         setChk('settingAiRoasts', s.aiRoastsEnabled !== false);
         setChk('settingStageBumper', s.stageBumperEnabled !== false);
 
+        syncAutopilotPresetButtonsUI(s.autopilotPreset || 'energetic');
+
         const audio = getAudio();
         const hybridOn = audio && typeof audio.isHybridAiHostEnabled === 'function'
             ? audio.isHybridAiHostEnabled()
             : true;
         setChk('settingHybridAiHost', hybridOn);
+    }
+
+    function syncAutopilotPresetButtonsUI(activePresetId) {
+        const activeId = String(activePresetId || 'energetic');
+        document.querySelectorAll('#autopilotPresetsGrid [data-autopilot-preset]').forEach((btn) => {
+            const key = btn.getAttribute('data-autopilot-preset');
+            const isSelected = key === activeId;
+            btn.className = isSelected
+                ? 'text-right p-3 rounded-2xl border-2 border-amber-300 bg-amber-400/20 shadow-[0_0_16px_rgba(251,191,36,0.28)] transition space-y-1'
+                : 'text-right p-3 rounded-2xl border-2 border-slate-700 bg-slate-900/90 hover:border-emerald-400/60 transition space-y-1';
+        });
+    }
+
+    function selectAutopilotPreset(presetId) {
+        const data = getData();
+        const audio = getAudio();
+        if (!data || typeof data.applyAutopilotPreset !== 'function') return;
+
+        data.applyAutopilotPreset(presetId);
+        loadTimingsTab();
+        if (audio) audio.playSfx('click');
+
+        const labels = {
+            energetic: '✈️ פרופיל "טייס אוטומטי קצבי" הופעל (7 שנ׳ קריאה • 10 שנ׳ מענה • מעבר שלבים אוטומטי)!',
+            relaxed: '🌿 פרופיל "משפחתי רגוע" הופעל (10 שנ׳ קריאה • 15 שנ׳ מענה • מעבר רגוע)!',
+            manual: '👆 פרופיל "שליטה ידנית" הופעל (מעבר לפי Enter או שלט-הספה)!'
+        };
+        showToast(labels[presetId] || '✈️ פרופיל הטייס האוטומטי עודכן!');
     }
 
     function saveTimings() {
@@ -814,6 +914,8 @@
             bgmVolume: bgmVol,
             hostVolume: hostVol,
             autoFlow: getChk('settingAutoFlow'),
+            autoAdvanceStages: getChk('settingAutoAdvanceStages'),
+            stageSummaryAutoSec: Math.max(0, Math.min(30, getNum('settingStageSummaryAutoSec', 10))),
             giantWinnerEnabled: getChk('settingGiantWinner'),
             hostVoiceEnabled: hostVoiceOn,
             autoBuzzer: getChk('settingAutoBuzzer'),
@@ -1223,9 +1325,9 @@
         openModal,
         closeModal,
         switchTab,
-
-        // לשונית 0: אירוע, מיתוג וקבוצות (2–20)
+        // לשונית 0: אירוע, מיתוג ומשתתפים (2–20 קבוצות או עד 250 יחידים)
         selectEventPreset,
+        setParticipantModeUI,
         handleLogoFileSelect,
         clearCustomLogo,
         updateHouseField,
@@ -1240,7 +1342,8 @@
         applyWizardGameToEditor,
         clearAiWizardPreview,
 
-        // לשונית 1: תזמונים וסאונד
+        // לשונית 1: טייס אוטומטי, תזמונים וסאונד
+        selectAutopilotPreset,
         saveTimings,
         resetTimings,
 

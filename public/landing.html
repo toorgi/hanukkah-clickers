@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>אולפן הקליקרים החי 🎙️ משחק טריוויה טלוויזיוני לכל אירוע (כשר + חו״ל + AI)</title>
+    <title>אור האירוע ✨ משחק קליקרים טלוויזיוני לכל שמחה (כשר + סמארטפון + עד 250 משתתפים)</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -23,14 +23,16 @@
             scroll-behavior: smooth;
         }
 
+        /* תאורת ברירת מחדל v5.0: מוארת, חגיגית ומזמינה (שמנת-זהב-כחול רויאל) */
         html, body {
             margin: 0;
             padding: 0;
             font-family: 'Heebo', system-ui, sans-serif;
-            background: linear-gradient(168deg, #02040a 0%, #060d1f 42%, #0b1633 78%, #030611 100%);
-            color: #f8fafc;
+            background: linear-gradient(170deg, #fffdf8 0%, #f6f0e2 46%, #eaf0fc 100%);
+            color: #0f172a;
             min-height: 100dvh;
             overflow-x: hidden;
+            transition: background 0.35s ease, color 0.3s ease;
         }
 
         .font-display {
@@ -43,16 +45,65 @@
             pointer-events: none;
             z-index: 0;
             background:
-                radial-gradient(ellipse 80% 42% at 50% -6%, rgba(251, 191, 36, 0.18), transparent 64%),
-                radial-gradient(ellipse 50% 38% at 10% 75%, rgba(56, 189, 248, 0.14), transparent 68%),
-                radial-gradient(ellipse 50% 38% at 90% 85%, rgba(16, 185, 129, 0.12), transparent 68%);
+                radial-gradient(ellipse 84% 44% at 50% -6%, rgba(251, 191, 36, 0.32), transparent 64%),
+                radial-gradient(ellipse 52% 40% at 10% 78%, rgba(56, 189, 248, 0.22), transparent 68%),
+                radial-gradient(ellipse 52% 40% at 90% 84%, rgba(16, 185, 129, 0.16), transparent 68%);
         }
 
         .glass-card {
-            background: linear-gradient(155deg, rgba(9, 14, 30, 0.94), rgba(15, 23, 46, 0.88));
-            border: 1.5px solid rgba(251, 191, 36, 0.28);
-            box-shadow: 0 20px 52px rgba(0, 0, 0, 0.72);
-            backdrop-filter: blur(18px);
+            background: rgba(255, 255, 255, 0.94);
+            border: 1.5px solid rgba(217, 119, 6, 0.28);
+            box-shadow: 0 14px 38px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(14px);
+        }
+
+        .landing-header {
+            background: rgba(255, 253, 248, 0.92);
+            border-bottom: 1px solid rgba(217, 119, 6, 0.24);
+        }
+
+        .hero-dark-accent {
+            background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+            color: #ffffff;
+            border: 2px solid #f59e0b;
+            box-shadow: 0 22px 54px rgba(30, 58, 138, 0.24);
+        }
+
+        /* מצב אולפן כהה חלופי בלחיצה על 🌙 */
+        body.landing-studio-dark {
+            background: linear-gradient(165deg, #0d2154 0%, #163580 50%, #0f2459 100%);
+            color: #f8fafc;
+        }
+
+        body.landing-studio-dark .landing-header {
+            background: rgba(9, 18, 44, 0.92);
+            border-color: rgba(253, 224, 71, 0.28);
+        }
+
+        body.landing-studio-dark .glass-card {
+            background: linear-gradient(155deg, rgba(13, 26, 62, 0.92), rgba(20, 38, 86, 0.88));
+            border-color: rgba(253, 224, 71, 0.34);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+            color: #f8fafc;
+        }
+
+        body.landing-studio-dark .text-slate-600,
+        body.landing-studio-dark .text-slate-700 {
+            color: #cbd5e1 !important;
+        }
+
+        body.landing-studio-dark .text-slate-900 {
+            color: #f8fafc !important;
+        }
+
+        body.landing-studio-dark .text-blue-900 {
+            color: #fde047 !important;
+        }
+
+        body.landing-studio-dark .landing-footer {
+            background: rgba(6, 13, 32, 0.96);
+            border-color: rgba(253, 224, 71, 0.22);
+            color: #cbd5e1;
         }
 
         .gold-sheen {
@@ -67,7 +118,7 @@
             left: -135%;
             width: 65%;
             height: 150%;
-            background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.42) 50%, transparent 80%);
+            background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.48) 50%, transparent 80%);
             transform: skewX(-22deg);
             animation: goldSweep 4.2s ease-in-out infinite;
             pointer-events: none;
@@ -87,10 +138,10 @@
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
-        .demo-opt-1 { background: linear-gradient(145deg, rgba(37, 99, 235, 0.85), rgba(30, 64, 175, 0.9)); border-color: #60a5fa; }
-        .demo-opt-2 { background: linear-gradient(145deg, rgba(5, 150, 105, 0.85), rgba(6, 95, 70, 0.9)); border-color: #34d399; }
-        .demo-opt-3 { background: linear-gradient(145deg, rgba(217, 119, 6, 0.85), rgba(180, 83, 9, 0.9)); border-color: #fcd34d; }
-        .demo-opt-4 { background: linear-gradient(145deg, rgba(225, 29, 72, 0.85), rgba(159, 18, 57, 0.9)); border-color: #fb7185; }
+        .demo-opt-1 { background: linear-gradient(145deg, #2563eb, #1e40af); border-color: #93c5fd; }
+        .demo-opt-2 { background: linear-gradient(145deg, #059669, #065f46); border-color: #6ee7b7; }
+        .demo-opt-3 { background: linear-gradient(145deg, #d97706, #92400e); border-color: #fde68a; }
+        .demo-opt-4 { background: linear-gradient(145deg, #e11d48, #9f1239); border-color: #fda4af; }
     </style>
 </head>
 <body class="flex flex-col">
@@ -100,222 +151,235 @@
     <div id="landingToast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
 
     <!-- =====================================================================
-         1. סרגל ניווט עליון
+         1. סרגל ניווט עליון מואר ומזמין
          ===================================================================== -->
-    <header class="relative z-30 sticky top-0 bg-slate-950/88 backdrop-blur-xl border-b border-amber-400/20 shadow-xl">
+    <header class="landing-header relative z-30 sticky top-0 backdrop-blur-xl shadow-sm">
         <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <a href="#top" class="flex items-center gap-2.5">
-                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-lg shrink-0">
-                    🎙️
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-md shrink-0">
+                    ✨
                 </div>
                 <div class="leading-tight">
-                    <div class="font-display font-black text-base sm:text-lg text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
-                        אולפן הקליקרים החי
+                    <div class="font-display font-black text-base sm:text-xl text-blue-900">
+                        אור האירוע
                     </div>
-                    <div class="text-[11px] font-bold text-slate-400">טלפון כשר • חו״ל בווידאו • שדרן AI</div>
+                    <div class="text-[11px] font-bold text-slate-600">טייס אוטומטי • כשר + סמארטפון • עד 250 משתתפים</div>
                 </div>
             </a>
 
-            <nav class="hidden md:flex items-center gap-5 text-xs sm:text-sm font-bold text-slate-300">
-                <a href="#features" class="hover:text-amber-300 transition">יתרונות</a>
-                <a href="#events" class="hover:text-amber-300 transition">אירועים</a>
-                <a href="#demo" class="hover:text-amber-300 transition">דמו חי</a>
-                <a href="#pricing" class="hover:text-amber-300 transition">חבילות ומחירים</a>
-                <a href="#faq" class="hover:text-amber-300 transition">שאלות נפוצות</a>
+            <nav class="hidden md:flex items-center gap-5 text-xs sm:text-sm font-extrabold text-slate-700">
+                <a href="#how" class="hover:text-amber-600 transition">איך זה עובד?</a>
+                <a href="#features" class="hover:text-amber-600 transition">יתרונות</a>
+                <a href="#demo" class="hover:text-amber-600 transition">הצצה חיה</a>
+                <a href="#pricing" class="hover:text-amber-600 transition">חבילות ומחירים</a>
+                <a href="#faq" class="hover:text-amber-600 transition">שאלות נפוצות</a>
             </nav>
 
             <div class="flex items-center gap-2 shrink-0">
-                <a href="#demo" class="hidden sm:inline-flex px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-400/50 text-cyan-200 font-black text-xs transition">
-                    🎮 נסה דמו חי
+                <button id="landingThemeBtn" type="button" onclick="LandingDemo.toggleTheme()"
+                        class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-400/60 text-slate-900 font-black text-xs transition"
+                        title="החלף תאורה בהירה / אולפן">
+                    🌙 אולפן
+                </button>
+                <a href="/studio?room=DEMO" target="_blank" rel="noopener noreferrer"
+                   class="hidden sm:inline-flex px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-amber-300 font-black text-xs transition">
+                    👀 הצצה חיה
                 </a>
-                <a href="/portal" class="gold-sheen px-4 py-2 rounded-xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-xs sm:text-sm shadow-lg transition">
-                    🚀 פתח אירוע עכשיו
+                <a href="/portal" class="gold-sheen px-4 py-2 rounded-xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-105 text-slate-950 font-display font-black text-xs sm:text-sm shadow-md transition">
+                    🚀 התחל עכשיו
                 </a>
             </div>
         </div>
     </header>
 
     <!-- =====================================================================
-         2. מסך פתיחה מרכזי (Hero)
+         2. מסך פתיחה מרכזי (Hero מואר וחד)
          ===================================================================== -->
-    <section id="top" class="relative z-10 max-w-7xl mx-auto px-4 pt-12 pb-14 sm:pt-16 sm:pb-20 text-center space-y-7">
-        <div class="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/15 border border-amber-300/50 text-amber-200 text-xs sm:text-sm font-black">
-            <span>✨ חדש v4.5:</span>
-            <span>שדרן AI שמכריז את שמות האורחים בזמן אמת + קו כשר ללא פרסומות!</span>
+    <section id="top" class="relative z-10 max-w-7xl mx-auto px-4 pt-10 pb-12 sm:pt-14 sm:pb-16 text-center space-y-6">
+        <div class="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border border-amber-400/70 text-amber-900 text-xs sm:text-sm font-black shadow-sm">
+            <span>✈️ חדש v5.0:</span>
+            <span>טייס אוטומטי מלא למשפחה + שלט חי לסמארטפון + עד 250 משתתפים במקביל!</span>
         </div>
 
-        <h1 class="font-display font-black text-4xl sm:text-6xl lg:text-7xl leading-tight max-w-5xl mx-auto">
-            הפכו כל שמחה ל<span class="text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">שעשועון טלוויזיה חי</span> — בלי מזוודות ובלי שלטים!
+        <h1 class="font-display font-black text-4xl sm:text-6xl lg:text-7xl leading-tight max-w-5xl mx-auto text-slate-900">
+            הפכו כל שמחה ל<span class="text-transparent bg-clip-text bg-gradient-to-l from-blue-800 via-indigo-700 to-amber-600">שעשועון טלוויזיה חי</span> — וכולם משחקים יחד על הספה!
         </h1>
 
-        <p class="text-base sm:text-xl text-slate-300 font-bold max-w-3xl mx-auto leading-relaxed">
-            המערכת היחידה בישראל שמשלבת <strong class="text-white">קליקרים בכל טלפון כשר</strong> (בלי פרסומות וב-0 יחידות), <strong class="text-cyan-300">קליקר ווידאו חי לקרובים בחו״ל</strong>, <strong class="text-amber-300">אשף AI שבונה משחק שלם ב-60 שניות</strong> ושדרן אולפן חי שמזכיר את שמות המשפחות שלכם!
+        <p class="text-base sm:text-xl text-slate-700 font-bold max-w-3xl mx-auto leading-relaxed">
+            בלי מזוודת שלטים ובלי שמישהו יישב לבד ליד הלפטופ:
+            <strong class="text-blue-900">שלט חי בכל סמארטפון</strong> (בלי לחייג!),
+            <strong class="text-emerald-700">קליקר בכל טלפון כשר</strong> (ללא פרסומות),
+            <strong class="text-amber-700">אשף AI שבונה משחק שלם ב-60 שניות</strong>
+            ו<strong class="text-blue-900">טייס אוטומטי</strong> שמריץ את כל הערב לבד!
         </p>
 
         <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <a href="/portal"
-               class="gold-sheen w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-lg sm:text-xl shadow-2xl transition">
-                🚀 פתח חדר אירוע עכשיו (מ-249 ₪)
+               class="gold-sheen w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-105 active:scale-95 text-slate-950 font-display font-black text-lg sm:text-xl shadow-xl transition">
+                🚀 פתח את האירוע שלך עם Google (מ-249 ₪)
             </a>
             <a href="#demo"
-               class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border-2 border-cyan-400/60 text-cyan-200 font-display font-black text-base sm:text-lg shadow-xl transition">
-                🎮 שחק 3 שאלות דמו בחינם!
+               class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-blue-900 hover:bg-blue-800 border-2 border-amber-400/70 text-yellow-200 font-display font-black text-base sm:text-lg shadow-lg transition">
+                👀 הצצה חיה לאולפן (3 שאלות בחינם!)
             </a>
         </div>
 
-        <!-- פס אמון ומדדים -->
+        <!-- פס מדדים -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-4xl mx-auto pt-4">
-            <div class="glass-card rounded-2xl p-3.5 text-center">
-                <div class="font-display font-black text-2xl sm:text-3xl text-yellow-300">2–20</div>
-                <div class="text-xs font-bold text-slate-300">קבוצות / שולחנות במקביל</div>
+            <div class="glass-card rounded-2xl p-4 text-center">
+                <div class="font-display font-black text-2xl sm:text-3xl text-blue-900">2–250</div>
+                <div class="text-xs font-bold text-slate-600">קבוצות בסלון או קהל ענק באולם</div>
             </div>
-            <div class="glass-card rounded-2xl p-3.5 text-center">
-                <div class="font-display font-black text-2xl sm:text-3xl text-emerald-300">60 שנ׳</div>
-                <div class="text-xs font-bold text-slate-300">ליצירת משחק שלם ב-AI</div>
+            <div class="glass-card rounded-2xl p-4 text-center">
+                <div class="font-display font-black text-2xl sm:text-3xl text-emerald-700">✈️ 100%</div>
+                <div class="text-xs font-bold text-slate-600">טייס אוטומטי + שלט-ספה ב-4 כפתורים</div>
             </div>
-            <div class="glass-card rounded-2xl p-3.5 text-center">
-                <div class="font-display font-black text-2xl sm:text-3xl text-cyan-300">0 ₪</div>
-                <div class="text-xs font-bold text-slate-300">משלוחים, פיקדון או שלטים אבודים</div>
+            <div class="glass-card rounded-2xl p-4 text-center">
+                <div class="font-display font-black text-2xl sm:text-3xl text-amber-600">60 שנ׳</div>
+                <div class="text-xs font-bold text-slate-600">בניית משחק אישי שלם ב-AI</div>
             </div>
-            <div class="glass-card rounded-2xl p-3.5 text-center">
-                <div class="font-display font-black text-2xl sm:text-3xl text-fuchsia-300">100%</div>
-                <div class="text-xs font-bold text-slate-300">תמיכה בטלפונים כשרים + חו״ל</div>
+            <div class="glass-card rounded-2xl p-4 text-center">
+                <div class="font-display font-black text-2xl sm:text-3xl text-indigo-700">📱 + ☎️</div>
+                <div class="text-xs font-bold text-slate-600">שלט בסמארטפון + כשר ללא פרסומות</div>
             </div>
         </div>
     </section>
 
     <!-- =====================================================================
-         3. 6 יתרונות הליבה (Features)
+         3. איך זה עובד ב-4 צעדים קלים (מהחיפוש ועד הפודיום!)
          ===================================================================== -->
-    <section id="features" class="relative z-10 max-w-7xl mx-auto px-4 py-12 space-y-8">
-        <div class="text-center space-y-2">
-            <span class="px-3.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-200 text-xs font-black">למה לשלם 500 ₪ על מזוודת שלטים?</span>
-            <h2 class="font-display font-black text-3xl sm:text-4xl text-white">כל מה שאולפן טלוויזיה אמיתי צריך — בדפדפן אחד</h2>
+    <section id="how" class="relative z-10 max-w-7xl mx-auto px-4 py-10 space-y-7">
+        <div class="text-center space-y-1.5">
+            <span class="px-3.5 py-1 rounded-full bg-blue-100 border border-blue-300 text-blue-900 text-xs font-black">5 דקות הכנה בצהריים • אפס התעסקות בערב</span>
+            <h2 class="font-display font-black text-3xl sm:text-4xl text-slate-900">איך מרימים ערב מטורף ב-4 צעדים פשוטים?</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="glass-card rounded-3xl p-5 space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-display font-black text-lg flex items-center justify-center shadow">1</div>
+                <h3 class="font-display font-black text-lg text-blue-900">כניסה מהירה ב-Google</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    פותחים חדר אישי בפורטל ומקבלים מיד מייל מסודר עם קוד החדר, ה-PIN וכל 4 הקישורים.
+                </p>
+            </div>
+            <div class="glass-card rounded-3xl p-5 space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-sky-500 text-white font-display font-black text-lg flex items-center justify-center shadow">2</div>
+                <h3 class="font-display font-black text-lg text-blue-900">בונים משחק ב-AI (60 שנ׳)</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    מזינים 4 סיפורים משפחתיים, בוחרים תאורה (<strong>☀️ אולם מואר</strong>) וקצב <strong>✈️ טייס אוטומטי</strong>.
+                </p>
+            </div>
+            <div class="glass-card rounded-3xl p-5 space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white font-display font-black text-lg flex items-center justify-center shadow">3</div>
+                <h3 class="font-display font-black text-lg text-blue-900">הודעה אחת לוואטסאפ</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    📱 סמארטפון סורק ל-<span dir="ltr" class="font-mono">/play</span> (שלט חי בלי לחייג!). ☎️ טלפון כשר נרשם תוך 10 שנ׳ ב-<span dir="ltr" class="font-mono">/register</span>.
+                </p>
+            </div>
+            <div class="glass-card rounded-3xl p-5 space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-display font-black text-lg flex items-center justify-center shadow">4</div>
+                <h3 class="font-display font-black text-lg text-blue-900">לוחצים פליי ויושבים לשחק!</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    המשחק זורם לבד עד הפודיום! צריכים הפסקת עוגה? עוצרים בלחיצה מ-<strong>🛋️ שלט-הספה</strong> בטלפון.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         4. 6 יתרונות הליבה (Features)
+         ===================================================================== -->
+    <section id="features" class="relative z-10 max-w-7xl mx-auto px-4 py-10 space-y-8">
+        <div class="text-center space-y-1.5">
+            <span class="px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-black">היתרון של אור האירוע מול מזוודת שלטים</span>
+            <h2 class="font-display font-black text-3xl sm:text-4xl text-slate-900">כל מה שאולפן טלוויזיה אמיתי צריך — בדפדפן אחד</h2>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <div class="glass-card rounded-3xl p-6 space-y-2.5">
-                <div class="text-4xl">☎️🔒</div>
-                <h3 class="font-display font-black text-xl text-amber-300">טלפונים כשרים ללא פרסומות</h3>
-                <p class="text-sm font-bold text-slate-300 leading-relaxed">
-                    כל אורח מחייג מהטלפון הכשר שלו, מקיש קוד חדר בן 4 ספרות ונכנס ישר לשקט של המשחק. תומך ב-2 טלפונים לזוג — הראשון שלוחץ נועל את הבית!
+                <div class="text-4xl">📱☎️</div>
+                <h3 class="font-display font-black text-xl text-blue-900">שלט לסמארטפון + טלפון כשר יחד!</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    בעלי סמארטפון מקבלים שלט צבעוני ומהיר על המסך (בלי לחייג ובלי רעשי הד), ובמקביל בעלי טלפון כשר מחייגים לקו נקי מפרסומות — כולם מתחרים יחד באותו חדר!
                 </p>
             </div>
 
             <div class="glass-card rounded-3xl p-6 space-y-2.5">
-                <div class="text-4xl">✈️🎥</div>
-                <h3 class="font-display font-black text-xl text-cyan-300">קליקר ווידאו חי לאחים בחו״ל</h3>
-                <p class="text-sm font-bold text-slate-300 leading-relaxed">
-                    יש אחים בארה״ב או אירופה? שולחים להם קישור `/play` — הם רואים את השאלות, לוחצים מהנייד, שולחים ד״שים למקרן ורואים את הסלון בווידאו חי מובנה!
+                <div class="text-4xl">🏟️🏆</div>
+                <h3 class="font-display font-black text-xl text-blue-900">ממשפחה אינטימית ועד 250 משתתפים!</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    בוחרים בקליק בין <strong>קבוצות/שולחנות (2–20)</strong> לבין <strong>מצב יחידים (עד 250 שחקנים כמו קהוט!)</strong> עם הצטרפות עצמית, <code>Top 10</code> במקרן ודירוג אישי בנייד.
+                </p>
+            </div>
+
+            <div class="glass-card rounded-3xl p-6 space-y-2.5">
+                <div class="text-4xl">✈️🛋️</div>
+                <h3 class="font-display font-black text-xl text-blue-900">טייס אוטומטי מלא + שלט-ספה</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    אף אחד לא "מתנדב להפעיל" ומפסיד את הכיף! המשחק רץ לבד משאלה לשאלה ומשלב לשלב, ומהספה יש לכם שלט מינימלי של 4 כפתורים בטלפון.
+                </p>
+            </div>
+
+            <div class="glass-card rounded-3xl p-6 space-y-2.5">
+                <div class="text-4xl">☀️🎭</div>
+                <h3 class="font-display font-black text-xl text-blue-900">3 מצבי תאורה חדה לכל אולם</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    כולל מצב <strong>☀️ אולם מואר</strong> מיוחד לאולמות שמחות, שבע ברכות ואירועי יום — כך שהשאלות והניקוד נראים חדים וברורים גם ממרחק 15 מטר!
                 </p>
             </div>
 
             <div class="glass-card rounded-3xl p-6 space-y-2.5">
                 <div class="text-4xl">🤖🎙️</div>
-                <h3 class="font-display font-black text-xl text-fuchsia-300">שדרן AI היברידי עם שמות אמיתיים</h3>
-                <p class="text-sm font-bold text-slate-300 leading-relaxed">
-                    שילוב מנצח של 65+ הקלטות אולפן חיות ונושמות יחד עם AI פרטני שמכריז את שמות המשפחות שלכם בזמן אמת ברגעי מהפך ושליפות בזק!
+                <h3 class="font-display font-black text-xl text-blue-900">אשף AI ב-60 שנ׳ + שדרן היברידי</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    ה-AI בונה לכם שאלות, סיטואציות, תעודות אוסקר ומשימות גלגל תוך דקה — והשדרן האולפני שלנו מכריז את שמות המנצחים וזורק פרשנות חיה ברגעי מהפך!
                 </p>
             </div>
 
             <div class="glass-card rounded-3xl p-6 space-y-2.5">
-                <div class="text-4xl">🧙‍♂️⚡</div>
-                <h3 class="font-display font-black text-xl text-emerald-300">אשף AI שבונה משחק ב-60 שניות</h3>
-                <p class="text-sm font-bold text-slate-300 leading-relaxed">
-                    מזינים 4 סיפורים משפחתיים או בדיחות על בעל השמחה — והמערכת מייצרת לכם שאלות טריוויה, סיטואציות, סקרי פרגון, תעודות אוסקר ומשימות גלגל לעריכה חופשית.
-                </p>
-            </div>
-
-            <div class="glass-card rounded-3xl p-6 space-y-2.5">
-                <div class="text-4xl">📲💬</div>
-                <h3 class="font-display font-black text-xl text-sky-300">הרשמה עצמית בוואטסאפ (/register)</h3>
-                <p class="text-sm font-bold text-slate-300 leading-relaxed">
-                    לא צריך להקליד ידנית 30 מספרי טלפון! שולחים קישור הרשמה לקבוצה המשפחתית, כל זוג בוחר קבוצה ומכניס טלפון תוך 10 שניות — והלובי מוכן אוטומטית.
-                </p>
-            </div>
-
-            <div class="glass-card rounded-3xl p-6 space-y-2.5">
-                <div class="text-4xl">🛡️☁️</div>
-                <h3 class="font-display font-black text-xl text-yellow-200">שרת חסין תקלות ובידוד חדרים</h3>
-                <p class="text-sm font-bold text-slate-300 leading-relaxed">
-                    כל אירוע רץ בחדר מבודד הרמטית עם גיבוי חי בענן ותור פעולות אוטומטי (`Outbox`) שממשיך חלק גם אם ה-Wi-Fi באולם קפץ לרגע.
+                <div class="text-4xl">✈️🎥</div>
+                <h3 class="font-display font-black text-xl text-blue-900">וידאו חי לאחים בחו״ל + מייל מסודר</h3>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                    קרובים בחו״ל? בלחיצה אחת הם פותחים וידאו חי מול האולם ומשחקים אתכם! ובכל הרשמה תקבלו מייל מסודר בעברית עם כל הקישורים וההסבר.
                 </p>
             </div>
         </div>
     </section>
 
     <!-- =====================================================================
-         4. מתאים לכל אירוע בשנה (Event Themes)
+         5. הצצה חיה מבוקרת (3 שאלות טעימה + חדר #DEMO אמיתי!)
          ===================================================================== -->
-    <section id="events" class="relative z-10 max-w-7xl mx-auto px-4 py-12 space-y-6">
-        <div class="text-center space-y-2">
-            <span class="px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-black">5 ערכות עיצוב מובנות + לוגו אישי</span>
-            <h2 class="font-display font-black text-3xl sm:text-4xl text-white">מנוע אחד — לכל השמחות והחגים של השנה</h2>
+    <section id="demo" class="relative z-10 max-w-5xl mx-auto px-4 py-10 space-y-6">
+        <div class="text-center space-y-1.5">
+            <span class="px-3.5 py-1 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-900 text-xs font-black">👀 הצצה חיה ומבוקרת — 3 שאלות טעימה בחינם</span>
+            <h2 class="font-display font-black text-3xl sm:text-4xl text-slate-900">טעמו את החוויה ממש עכשיו!</h2>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            <div class="glass-card rounded-2xl p-4 text-center space-y-1.5">
-                <div class="text-4xl">🥂</div>
-                <div class="font-display font-black text-base text-amber-200">שבע ברכות וחתונה</div>
-                <p class="text-xs font-bold text-slate-400">במת שבע הברכות, שאלות על החתן והכלה ותעודות מרגשות</p>
-            </div>
-            <div class="glass-card rounded-2xl p-4 text-center space-y-1.5">
-                <div class="text-4xl">🎂</div>
-                <div class="font-display font-black text-base text-sky-200">בר מצווה ויום הולדת</div>
-                <p class="text-xs font-bold text-slate-400">מסלול ציוני הדרך, גלגל משימות ופרגון לבעל השמחה</p>
-            </div>
-            <div class="glass-card rounded-2xl p-4 text-center space-y-1.5">
-                <div class="text-4xl">🕎</div>
-                <div class="font-display font-black text-base text-yellow-200">חנוכה – המרוץ לאור</div>
-                <p class="text-xs font-bold text-slate-400">חנוכייה תלת-ממדית נוצצת עם 8 נרות ופסקול לכל נר</p>
-            </div>
-            <div class="glass-card rounded-2xl p-4 text-center space-y-1.5">
-                <div class="text-4xl">🍷</div>
-                <div class="font-display font-black text-base text-emerald-200">חגי ישראל</div>
-                <p class="text-xs font-bold text-slate-400">פורים, פסח, סוכות וערבי חג לכל המשפחה המורחבת</p>
-            </div>
-            <div class="glass-card rounded-2xl p-4 text-center space-y-1.5">
-                <div class="text-4xl">🏆</div>
-                <div class="font-display font-black text-base text-cyan-200">שבת גיבוש ומוסדות</div>
-                <p class="text-xs font-bold text-slate-400">עד 20 קבוצות, העלאת לוגו ארגוני ופודיום אלופים</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- =====================================================================
-         5. אזור הדמו האינטראקטיבי החי (3 שאלות טעימה + חדר #DEMO אמיתי!)
-         ===================================================================== -->
-    <section id="demo" class="relative z-10 max-w-5xl mx-auto px-4 py-12 space-y-6">
-        <div class="text-center space-y-2">
-            <span class="px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-black">🎮 התנסות מיידית בחינם — בלי להירשם</span>
-            <h2 class="font-display font-black text-3xl sm:text-4xl text-white">טעמו את חוויית הקליקרים ממש כאן!</h2>
-        </div>
-
-        <div class="glass-card rounded-3xl p-5 sm:p-8 border-2 border-amber-400/50 space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-                <span id="demoProgressBadge" class="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm">
-                    שאלת דמו 1 מתוך 3
+        <div class="hero-dark-accent rounded-3xl p-5 sm:p-8 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/15">
+                <span id="demoProgressBadge" class="px-3.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm">
+                    שאלת הצצה 1 מתוך 3
                 </span>
-                <span id="demoScoreBadge" class="px-3 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 font-display font-black text-xs sm:text-sm">
-                    🏆 ניקוד דמו: 0 נק׳
+                <span id="demoScoreBadge" class="px-3.5 py-1 rounded-xl bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-display font-black text-xs sm:text-sm">
+                    🏆 ניקוד הצצה: 0 נק׳
                 </span>
             </div>
 
             <div id="demoQuestionContainer" class="space-y-4"></div>
 
-            <!-- כניסה גם לחדר הדמו האמיתי בשרת (#DEMO) -->
-            <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div class="text-xs sm:text-sm font-bold text-slate-300">
-                    רוצים לנסות את <strong class="text-amber-300">המערכת האמיתית</strong> בין מחשב לטלפון (מקרן + קליקר חי)?
+            <!-- כניסה לחדר ההצצה האמיתי בשרת (#DEMO – מוגבל ל-3 שאלות) -->
+            <div class="pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
+                <div class="text-xs sm:text-sm font-bold text-slate-200">
+                    רוצים להציץ ב<strong class="text-yellow-300">אולפן האמיתי</strong> בין מחשב לסמארטפון? (פתוח ל-3 שאלות הדגמה בלבד 🔒)
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="/?room=DEMO" target="_blank" rel="noopener noreferrer"
-                       class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow transition">
-                        🖥️ פתח מקרן #DEMO
+                    <a href="/studio?room=DEMO" target="_blank" rel="noopener noreferrer"
+                       class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow transition">
+                        🖥️ פתח הצצה באולפן (#DEMO)
                     </a>
                     <a href="/play/DEMO?pin=1234" target="_blank" rel="noopener noreferrer"
-                       class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-400/50 text-cyan-200 font-black text-xs sm:text-sm transition">
-                        📱 פתח קליקר #DEMO (PIN: 1234)
+                       class="px-4 py-2 rounded-xl bg-cyan-400/20 hover:bg-cyan-400/35 border border-cyan-300/60 text-cyan-100 font-black text-xs sm:text-sm transition">
+                        📱 פתח שלט סמארטפון (PIN: 1234)
                     </a>
                 </div>
             </div>
@@ -326,9 +390,9 @@
          6. חבילות ומחירים (Pricing)
          ===================================================================== -->
     <section id="pricing" class="relative z-10 max-w-6xl mx-auto px-4 py-12 space-y-8">
-        <div class="text-center space-y-2">
-            <span class="px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-black">שקיפות מלאה • תשלום חד-פעמי לאירוע</span>
-            <h2 class="font-display font-black text-3xl sm:text-4xl text-white">בחרו את החבילה שמתאימה לשמחה שלכם</h2>
+        <div class="text-center space-y-1.5">
+            <span class="px-3.5 py-1 rounded-full bg-amber-100 border border-amber-400 text-amber-900 text-xs font-black">שקיפות מלאה • תשלום חד-פעמי לאירוע</span>
+            <h2 class="font-display font-black text-3xl sm:text-4xl text-slate-900">בחרו את החבילה שמתאימה לשמחה שלכם</h2>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
@@ -336,35 +400,35 @@
             <div class="glass-card rounded-3xl p-6 flex flex-col justify-between gap-6">
                 <div class="space-y-4">
                     <div>
-                        <span class="text-xs font-black text-sky-300">🎉 חבילת סמארטפון וחו״ל</span>
-                        <h3 class="font-display font-black text-2xl text-white mt-1">אולפן Web חי</h3>
+                        <span class="text-xs font-black text-sky-700">📱 חבילת סמארטפון וחו״ל</span>
+                        <h3 class="font-display font-black text-2xl text-slate-900 mt-1">אולפן Web חי</h3>
                         <div class="mt-3 flex items-baseline gap-1">
-                            <span class="font-display font-black text-4xl text-sky-300">249 ₪</span>
-                            <span class="text-xs font-bold text-slate-400">/ לאירוע (48 שעות)</span>
+                            <span class="font-display font-black text-4xl text-blue-900">249 ₪</span>
+                            <span class="text-xs font-bold text-slate-600">/ לאירוע (48 שעות)</span>
                         </div>
                     </div>
-                    <ul class="space-y-2.5 text-sm font-bold text-slate-200">
-                        <li>✅ חדר משחק מבודד ל-48 שעות</li>
-                        <li>✅ עד 20 קבוצות ושחקנים ללא הגבלה ב-`/play`</li>
-                        <li>✅ וידאו ושמע דו-כיווני מובנה לקרובים בחו״ל</li>
-                        <li>✅ אשף AI לבניית משחק שלם ב-60 שניות</li>
-                        <li>✅ כל 5 ערכות האירועים + מוזיקת Auto-DJ</li>
+                    <ul class="space-y-2.5 text-sm font-bold text-slate-700">
+                        <li>✅ חדר משחק פרטי ומבודד ל-48 שעות</li>
+                        <li>✅ שלט חי בסמארטפון (<span dir="ltr" class="font-mono">/play</span>) ל-<strong>2–20 קבוצות או עד 250 יחידים!</strong></li>
+                        <li>✅ טייס אוטומטי מלא + שלט-ספה (<span dir="ltr" class="font-mono">/remote</span>)</li>
+                        <li>✅ וידאו חי לחו״ל + אשף AI לבניית משחק ב-60 שנ׳</li>
+                        <li>✅ 3 מצבי תאורה (כולל ☀️ אולם מואר) ומייל עם כל הקישורים</li>
                     </ul>
                 </div>
-                <a href="/portal" class="w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-display font-black text-center text-sm sm:text-base shadow transition">
-                    בחר חבילת Web ⬅️
+                <a href="/portal" class="w-full py-3 rounded-2xl bg-blue-900 hover:bg-blue-800 text-white font-display font-black text-center text-sm sm:text-base shadow transition">
+                    התחל עם חבילת Web ⬅️
                 </a>
             </div>
 
             <!-- חבילה 2: 499 ₪ (הכי פופולרית!) -->
-            <div class="glass-card rounded-3xl p-6 border-2 border-amber-400 shadow-[0_0_45px_rgba(251,191,36,0.28)] flex flex-col justify-between gap-6 relative">
+            <div class="hero-dark-accent rounded-3xl p-6 flex flex-col justify-between gap-6 relative">
                 <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-display font-black text-xs shadow-lg whitespace-nowrap">
                     👑 הכי פופולרי למשפחות ושמחות!
                 </div>
                 <div class="space-y-4 pt-1">
                     <div>
                         <span class="text-xs font-black text-amber-300">👑 חבילת אולפן פרימיום</span>
-                        <h3 class="font-display font-black text-2xl text-yellow-200 mt-1">כשר + חו״ל + שדרן AI</h3>
+                        <h3 class="font-display font-black text-2xl text-yellow-200 mt-1">כשר + סמארטפון + שדרן AI</h3>
                         <div class="mt-3 flex items-baseline gap-1">
                             <span class="font-display font-black text-5xl text-yellow-300">499 ₪</span>
                             <span class="text-xs font-bold text-slate-300">/ לאירוע (48 שעות)</span>
@@ -374,11 +438,11 @@
                         <li>✅ <strong>הכול מחבילת Web</strong>, ובנוסף:</li>
                         <li>✅ <strong>קו טלפון כשר ללא פרסומות</strong> (0 יחידות, עד 2 טלפונים לזוג)</li>
                         <li>✅ <strong>שדרן AI היברידי</strong> שמכריז את שמות הקבוצות בזמן אמת!</li>
-                        <li>✅ דף הרשמה עצמית לאורחים בוואטסאפ (`/register`)</li>
+                        <li>✅ דף הרשמה עצמית לכשרים בוואטסאפ (<span dir="ltr" class="font-mono">/register</span>)</li>
                         <li>✅ העלאת לוגו אישי + פודיום אלופים קולנועי</li>
                     </ul>
                 </div>
-                <a href="/portal" class="gold-sheen w-full py-3.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-center text-base sm:text-lg shadow-xl transition">
+                <a href="/portal" class="gold-sheen w-full py-3.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-105 text-slate-950 font-display font-black text-center text-base sm:text-lg shadow-xl transition">
                     🚀 פתח אולפן פרימיום עכשיו!
                 </a>
             </div>
@@ -387,22 +451,22 @@
             <div class="glass-card rounded-3xl p-6 flex flex-col justify-between gap-6">
                 <div class="space-y-4">
                     <div>
-                        <span class="text-xs font-black text-emerald-300">🏆 למפיקים, מוסדות ורכזי תרבות</span>
-                        <h3 class="font-display font-black text-2xl text-white mt-1">מנוי Pro שנתי</h3>
+                        <span class="text-xs font-black text-emerald-700">🏆 למפיקים, מוסדות ובתי ספר</span>
+                        <h3 class="font-display font-black text-2xl text-slate-900 mt-1">מנוי Pro שנתי</h3>
                         <div class="mt-3 flex items-baseline gap-1">
-                            <span class="font-display font-black text-4xl text-emerald-300">1,690 ₪</span>
-                            <span class="text-xs font-bold text-slate-400">/ לשנה שלמה</span>
+                            <span class="font-display font-black text-4xl text-emerald-700">1,690 ₪</span>
+                            <span class="text-xs font-bold text-slate-600">/ לשנה שלמה</span>
                         </div>
                     </div>
-                    <ul class="space-y-2.5 text-sm font-bold text-slate-200">
+                    <ul class="space-y-2.5 text-sm font-bold text-slate-700">
                         <li>✅ אירועים ללא הגבלה לאורך כל השנה</li>
-                        <li>✅ מיתוג מלא עם לוגו הארגון / בית הספר</li>
+                        <li>✅ תמיכה בקהל ענק של <strong>עד 250 משתתפים</strong> בכנס/מוסד</li>
+                        <li>✅ מיתוג מלא עם לוגו הארגון / הישיבה / בית הספר</li>
                         <li>✅ אפשרות לחיבור קו ימות המשיח פרטי של המוסד</li>
-                        <li>✅ תמיכה מלאה בשדרן AI היברידי ואשף משחקים</li>
-                        <li>✅ תמיכה מועדפת בוואטסאפ לפני אירועים גדולים</li>
+                        <li>✅ תמיכה מועדפת לפני אירועים גדולים</li>
                     </ul>
                 </div>
-                <a href="/portal" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-black text-center text-sm sm:text-base shadow transition">
+                <a href="/portal" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-black text-center text-sm sm:text-base shadow transition">
                     הצטרף למנוי Pro ⬅️
                 </a>
             </div>
@@ -412,49 +476,49 @@
     <!-- =====================================================================
          7. שאלות נפוצות (FAQ)
          ===================================================================== -->
-    <section id="faq" class="relative z-10 max-w-4xl mx-auto px-4 py-12 space-y-6">
-        <div class="text-center space-y-2">
-            <h2 class="font-display font-black text-3xl text-white">שאלות נפוצות</h2>
+    <section id="faq" class="relative z-10 max-w-4xl mx-auto px-4 py-10 space-y-5">
+        <div class="text-center">
+            <h2 class="font-display font-black text-3xl text-slate-900">שאלות נפוצות</h2>
         </div>
 
         <div class="space-y-3">
             <details class="glass-card rounded-2xl p-4 cursor-pointer group" open>
-                <summary class="font-display font-black text-base text-amber-200 flex items-center justify-between">
-                    <span>☎️ האם זה באמת עובד מכל טלפון כשר בלי אפליקציה?</span>
-                    <span class="text-slate-400 group-open:rotate-180 transition">⌄</span>
+                <summary class="font-display font-black text-base text-blue-900 flex items-center justify-between">
+                    <span>📱 האם בעלי סמארטפון צריכים לחייג כמו בטלפון כשר?</span>
+                    <span class="text-slate-500 group-open:rotate-180 transition">⌄</span>
                 </summary>
-                <p class="mt-2.5 text-sm font-bold text-slate-300 leading-relaxed">
-                    כן! האורחים מחייגים למספר רגיל, מקישים קוד משחק בן 4 ספרות ונשארים על קו שקט לחלוטין. בכל שאלה מקישים 1, 2, 3 או 4 בלוח המקשים של הטלפון הכשר — והתשובה קופצת על המקרן תוך שבריר שנייה!
+                <p class="mt-2.5 text-sm font-bold text-slate-600 leading-relaxed">
+                    ממש לא! בעלי סמארטפון סורקים את הברקוד או לוחצים על הקישור ב-<span dir="ltr" class="font-mono">/play</span> ומקבלים שלט קליקר צבעוני וחי ישר על המסך — בזמן שבעלי הטלפונים הכשרים מחייגים לקו המשחק, וכולם מתחרים יחד באותו חדר!
                 </p>
             </details>
 
             <details class="glass-card rounded-2xl p-4 cursor-pointer group">
-                <summary class="font-display font-black text-base text-amber-200 flex items-center justify-between">
-                    <span>✈️ איך משתתפים אחים או קרובים מחו״ל שאין להם מספר ישראלי?</span>
-                    <span class="text-slate-400 group-open:rotate-180 transition">⌄</span>
+                <summary class="font-display font-black text-base text-blue-900 flex items-center justify-between">
+                    <span>🏟️ כמה משתתפים יכולים לשחק במקביל? מתאים גם לבית ספר או שבת גיבוש גדולה?</span>
+                    <span class="text-slate-500 group-open:rotate-180 transition">⌄</span>
                 </summary>
-                <p class="mt-2.5 text-sm font-bold text-slate-300 leading-relaxed">
-                    שולחים להם את קישור ה-`/play` של האירוע שלכם. הם נכנסים מהדפדפן בטלפון או במחשב, רואים את השאלות והטיימר בזמן אמת, מצביעים באותה מהירות כמו באולם — ואפילו עולים לשיחת וידאו ושמע חיה ישירות מול המקרן!
+                <p class="mt-2.5 text-sm font-bold text-slate-600 leading-relaxed">
+                    בהחלט! ניתן לבחור בין <strong>מצב קבוצות (2–20 משפחות/שולחנות)</strong> לבין <strong>מצב יחידים / קהל גדול (עד 250 משתתפים במקביל!)</strong> — שבו כל שחקן נרשם לבד עם שמו הפרטי, המקרן מציג אוטומטית את ה-<code>Top 10</code>, וכל שחקן רואה אצלו בנייד את הדירוג האישי שלו.
                 </p>
             </details>
 
             <details class="glass-card rounded-2xl p-4 cursor-pointer group">
-                <summary class="font-display font-black text-base text-amber-200 flex items-center justify-between">
-                    <span>⏱️ כמה זמן לוקח להכין משחק שלם לאירוע שלנו?</span>
-                    <span class="text-slate-400 group-open:rotate-180 transition">⌄</span>
+                <summary class="font-display font-black text-base text-blue-900 flex items-center justify-between">
+                    <span>✈️ האם מישהו צריך לשבת ליד המחשב ולנהל את המשחק כל הערב?</span>
+                    <span class="text-slate-500 group-open:rotate-180 transition">⌄</span>
                 </summary>
-                <p class="mt-2.5 text-sm font-bold text-slate-300 leading-relaxed">
-                    בעזרת אשף ה-AI המובנה — פחות מ-60 שניות! כותבים כמה פרטים על בעל השמחה והמשפחה, מקבלים משחק מלא ומוכן, ואפשר לשנות או להוסיף כל שאלה בעורך הידידותי שלנו.
+                <p class="mt-2.5 text-sm font-bold text-slate-600 leading-relaxed">
+                    לא! בזכות מצב <strong>הטייס האוטומטי המלא</strong>, המארח לוחץ פליי בתחילת הערב ויושב לשחק עם כל המשפחה על הספה. ואם רוצים לעצור רגע לעוגה או לדלג — פותחים מהטלפון את <strong>שלט-הספה (<span dir="ltr" class="font-mono">/remote</span>)</strong> עם 4 כפתורים גדולים וברורים.
                 </p>
             </details>
 
             <details class="glass-card rounded-2xl p-4 cursor-pointer group">
-                <summary class="font-display font-black text-base text-amber-200 flex items-center justify-between">
-                    <span>📶 מה קורה אם האינטרנט באולם קופץ לרגע באמצע המשחק?</span>
-                    <span class="text-slate-400 group-open:rotate-180 transition">⌄</span>
+                <summary class="font-display font-black text-base text-blue-900 flex items-center justify-between">
+                    <span>📧 איך מקבלים את הקישורים וההוראות אחרי שנרשמים?</span>
+                    <span class="text-slate-500 group-open:rotate-180 transition">⌄</span>
                 </summary>
-                <p class="mt-2.5 text-sm font-bold text-slate-300 leading-relaxed">
-                    המקרן ממשיך לעבוד חלק (השעון, הקולות והמוזיקה רצים מקומית), תור ה-Outbox שומר כל פעולה ומסנכרן אוטומטית ברגע שהחיבור חוזר — וגם בשרת יש גיבוי חי שמשחזר הכול תוך חלקיק שנייה.
+                <p class="mt-2.5 text-sm font-bold text-slate-600 leading-relaxed">
+                    מיד בפתיחת אירוע בפורטל (אחרי התחברות מהירה ב-Google או במייל), נשלח אליכם מייל מסודר בעברית עם קוד החדר, ה-PIN, כל 4 הקישורים והסבר קצר של 3 צעדים — ובכל שאלה שירות הלקוחות שלנו זמין ב-<code>or.haerua.app@gmail.com</code>.
                 </p>
             </details>
         </div>
@@ -463,67 +527,83 @@
     <!-- =====================================================================
          8. פוטר תחתון
          ===================================================================== -->
-    <footer class="relative z-10 mt-auto border-t border-slate-800/90 bg-slate-950/90 py-8 px-4">
-        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-slate-400">
-            <div>🎙️ אולפן הקליקרים החי (v4.5 SaaS) • כל הזכויות שמורות</div>
+    <footer class="landing-footer relative z-10 mt-auto border-t border-amber-400/30 bg-white/85 py-8 px-4">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-slate-600">
+            <div>
+                ✨ <strong>אור האירוע (v5.0)</strong> • שירות לקוחות: <a href="mailto:or.haerua.app@gmail.com" class="text-blue-800 underline">or.haerua.app@gmail.com</a>
+            </div>
             <div class="flex flex-wrap items-center gap-4">
-                <a href="/portal" class="hover:text-amber-300 transition">🏢 אזור לקוחות (/portal)</a>
-                <a href="/?room=DEMO" class="hover:text-cyan-300 transition">🎮 דמו חי (#DEMO)</a>
-                <a href="/status" class="hover:text-emerald-300 transition">📡 סטטוס שרת</a>
-                <a href="/health" class="hover:text-sky-300 transition">💚 /health</a>
+                <a href="/portal" class="hover:text-amber-600 transition">🏢 אזור אישי (/portal)</a>
+                <a href="/studio?room=DEMO" class="hover:text-blue-700 transition">👀 הצצה חיה (#DEMO)</a>
+                <a href="/status" class="hover:text-emerald-700 transition">📡 סטטוס שרת</a>
             </div>
         </div>
     </footer>
 
     <script>
         /* ====================================================================
-           סימולטור דמו אינטראקטיבי של 3 שאלות בתוך דף הנחיתה (/landing)
+           סימולטור ההצצה (3 שאלות) + מתג תאורה בדף הנחיתה (/landing – v5.0)
            ==================================================================== */
         (function () {
             'use strict';
 
+            const THEME_KEY = 'or_haerua_landing_dark_v5';
+
             const DEMO_QUESTIONS = [
                 {
-                    tag: 'שאלת דמו 1/3 • חימום באולפן',
-                    question: 'מה היתרון הכי גדול של משחק קליקרים בטלפון הכשר של האורחים לעומת השכרת מזוודת שלטים?',
+                    tag: 'שאלת הצצה 1/3 • טייס אוטומטי ושני ערוצים',
+                    question: 'מה היתרון הכי גדול של אור האירוע לעומת השכרת מזוודת שלטים פיזית?',
                     options: [
-                        'אין משלוחים, אין טעינת שלטים, עובד גם מחו״ל בווידאו ועולה אותו מחיר!',
-                        'צריך לקנות 40 סוללות AAA לפני כל שבע ברכות',
-                        'אפשר לשחק רק אם יש 3 קבוצות בדיוק',
+                        'שלט חי בסמארטפון + קליקר בטלפון כשר + טייס אוטומטי שרץ לבד בלי במאי!',
+                        'צריך להטעין 40 שלטים ולהחליף סוללות לילה לפני האירוע',
+                        'אפשר לשחק רק עם 4 שחקנים בדיוק',
                         'חייבים להתקין אפליקציה כבדה בכל טלפון'
                     ],
                     correct: 0,
-                    explanation: 'בול! אפס לוגיסטיקה, 0 יחידות בטלפון הכשר, וידאו חי לחו״ל ושדרן AI שמכריז שמות!'
+                    explanation: 'בול! אפס לוגיסטיקה, שלט חי לסמארטפון, טלפון כשר ב-0 יחידות וכולם יושבים יחד על הספה!'
                 },
                 {
-                    tag: 'שאלת דמו 2/3 • שדרן AI היברידי',
-                    question: 'מה קורה כשהמשפחה שלכם עוקפת את המקום הראשון ב-1.2 שניות בלבד?',
+                    tag: 'שאלת הצצה 2/3 • קהל גדול כמו קהוט!',
+                    question: 'כמה משתתפים יכולים לשחק יחד במקביל באותו חדר באור האירוע?',
                     options: [
-                        'המסך נשאר שקט ולא קורה כלום',
-                        'השדרן ההיברידי מכריז בקול חי את שם המשפחה שלכם עם קונפטי ומוזיקת שיא!',
-                        'צריך להקליד ידנית את הניקוד באקסל',
-                        'המשחק עוצר ומבקש סיסמה'
+                        'עד 8 שחקנים בלבד',
+                        'מ-2 קבוצות משפחתיות בסלון ועד 250 משתתפים בודדים באולם גדול!',
+                        'רק מי שיושב באותו שולחן',
+                        'חייבים לחלק ל-3 קבוצות קבועות'
                     ],
                     correct: 1,
-                    explanation: 'בדיוק! 65+ הקלטות אולפן חיות + AI פרטני שמכיר את השמות האמיתיים של האורחים!'
+                    explanation: 'בדיוק! גם שבע ברכות משפחתי עם 8 קבוצות וגם כנס או בית ספר עם 200+ שחקנים ו-Top 10 חי!'
                 },
                 {
-                    tag: 'שאלת דמו 3/3 • 💖 סקר פרגון (+20 נק׳)',
-                    question: 'לאיזה אירוע קרוב הייתם הכי רוצים להרים את כולם עם אולפן הקליקרים החי?',
+                    tag: 'שאלת הצצה 3/3 • 💖 סקר פרגון (+20 נק׳)',
+                    question: 'לאיזו שמחה קרובה הייתם הכי רוצים להרים את כולם עם אור האירוע?',
                     options: [
                         '🥂 שבע ברכות / אירוסין / חתונה',
                         '🎂 יום הולדת / בר מצווה / יום נישואין',
                         '🕎 חנוכה או חג משפחתי מורחב',
-                        '🏆 שבת גיבוש / ערב צוות / מוסד חינוכי'
+                        '🏆 שבת גיבוש / ישיבה / בית ספר'
                     ],
-                    correct: -1, // סקר - כל התשובות מזכות בנקודות!
-                    explanation: 'איזו בחירה מעולה! בפורטל שלנו תוכלו לבחור את ערכת האירוע הזו ולבנות משחק ב-60 שניות!'
+                    correct: -1,
+                    explanation: 'בחירה נהדרת! בפורטל האישי תבנו משחק שלם לשמחה הזו תוך 60 שניות בעזרת אשף ה-AI!'
                 }
             ];
 
             let idx = 0;
             let score = 0;
             let answered = false;
+            let darkMode = false;
+
+            function applyThemeUI() {
+                document.body.classList.toggle('landing-studio-dark', darkMode);
+                const btn = document.getElementById('landingThemeBtn');
+                if (btn) btn.textContent = darkMode ? '☀️ בהיר' : '🌙 אולפן';
+            }
+
+            function toggleTheme() {
+                darkMode = !darkMode;
+                try { localStorage.setItem(THEME_KEY, darkMode ? '1' : '0'); } catch (e) {}
+                applyThemeUI();
+            }
 
             function renderDemoQuestion() {
                 const container = document.getElementById('demoQuestionContainer');
@@ -531,18 +611,18 @@
                 const scoreBadge = document.getElementById('demoScoreBadge');
                 if (!container) return;
 
-                if (scoreBadge) scoreBadge.textContent = `🏆 ניקוד דמו: ${score} נק׳`;
+                if (scoreBadge) scoreBadge.textContent = `🏆 ניקוד הצצה: ${score} נק׳`;
 
                 if (idx >= DEMO_QUESTIONS.length) {
-                    if (progBadge) progBadge.textContent = '🎉 סיום הדמו!';
+                    if (progBadge) progBadge.textContent = '🎉 סיום 3 שאלות ההצצה!';
                     container.innerHTML = `
                         <div class="text-center py-6 space-y-4 pop-in">
                             <div class="text-6xl animate-bounce">🏆🎉</div>
                             <h3 class="font-display font-black text-2xl sm:text-3xl text-yellow-200">
-                                אלופים! סיימתם את הדמו עם ${score} נקודות!
+                                אלופים! סיימתם את ההצצה עם ${score} נקודות!
                             </h3>
-                            <p class="text-sm sm:text-base font-bold text-slate-300 max-w-xl mx-auto">
-                                דמיינו את זה על המקרן באולם עם מוזיקת אולפן, קונפטי, טלפונים כשרים ושדרן חי שמכריז את השמות שלכם!
+                            <p class="text-sm sm:text-base font-bold text-slate-200 max-w-xl mx-auto">
+                                פתחו עכשיו חדר אירוע אישי עם Google, קבלו מייל מסודר עם כל הקישורים ובנו משחק מותאם אישית ב-60 שניות!
                             </p>
                             <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
                                 <a href="/portal"
@@ -551,7 +631,7 @@
                                 </a>
                                 <button type="button" onclick="LandingDemo.restart()"
                                         class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
-                                    ↺ שחק דמו שוב
+                                    ↺ שחק הצצה שוב
                                 </button>
                             </div>
                         </div>
@@ -561,7 +641,7 @@
 
                 const q = DEMO_QUESTIONS[idx];
                 answered = false;
-                if (progBadge) progBadge.textContent = `שאלת דמו ${idx + 1} מתוך ${DEMO_QUESTIONS.length}`;
+                if (progBadge) progBadge.textContent = `שאלת הצצה ${idx + 1} מתוך ${DEMO_QUESTIONS.length}`;
 
                 container.innerHTML = `
                     <div class="space-y-4 pop-in">
@@ -573,7 +653,7 @@
                             ${q.options.map((opt, oIdx) => `
                                 <button type="button" id="demoOptBtn_${oIdx}" onclick="LandingDemo.pick(${oIdx})"
                                         class="demo-opt-${oIdx + 1} rounded-2xl border-2 p-3.5 text-right flex items-center gap-3 hover:brightness-110 active:scale-95 transition shadow-lg">
-                                    <span class="w-8 h-8 rounded-xl bg-black/40 border border-white/30 flex items-center justify-center font-display font-black text-white shrink-0">
+                                    <span class="w-8 h-8 rounded-xl bg-black/40 border border-white/35 flex items-center justify-center font-display font-black text-white shrink-0">
                                         ${oIdx + 1}
                                     </span>
                                     <span class="font-display font-bold text-sm sm:text-base text-white leading-snug">${opt}</span>
@@ -592,19 +672,14 @@
                 const isPoll = q.correct === -1;
                 const isRight = isPoll || optIdx === q.correct;
 
-                if (isRight) {
-                    score += isPoll ? 20 : 25;
-                }
+                if (isRight) score += isPoll ? 20 : 25;
 
                 q.options.forEach((_, i) => {
                     const btn = document.getElementById(`demoOptBtn_${i}`);
                     if (!btn) return;
                     btn.disabled = true;
-                    if (!isPoll && i === q.correct) {
-                        btn.classList.add('ring-4', 'ring-yellow-300');
-                    } else if (i !== optIdx) {
-                        btn.classList.add('opacity-40');
-                    }
+                    if (!isPoll && i === q.correct) btn.classList.add('ring-4', 'ring-yellow-300');
+                    else if (i !== optIdx) btn.classList.add('opacity-40');
                 });
 
                 const fb = document.getElementById('demoFeedbackBox');
@@ -612,8 +687,8 @@
                     fb.classList.remove('hidden');
                     fb.className = `rounded-2xl p-4 border-2 text-right flex flex-wrap items-center justify-between gap-3 pop-in ${
                         isRight
-                            ? 'bg-emerald-950/75 border-emerald-400 text-emerald-100'
-                            : 'bg-rose-950/75 border-rose-400 text-rose-100'
+                            ? 'bg-emerald-950/85 border-emerald-400 text-emerald-100'
+                            : 'bg-rose-950/85 border-rose-400 text-rose-100'
                     }`;
                     fb.innerHTML = `
                         <div class="flex-1 min-w-[220px] space-y-0.5">
@@ -624,13 +699,13 @@
                         </div>
                         <button type="button" onclick="LandingDemo.next()"
                                 class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-black text-sm shadow transition shrink-0">
-                            ${idx === DEMO_QUESTIONS.length - 1 ? 'לסיכום הדמו 🏆' : 'לשאלה הבאה ⬅️'}
+                            ${idx === DEMO_QUESTIONS.length - 1 ? 'לסיכום ההצצה 🏆' : 'לשאלה הבאה ⬅️'}
                         </button>
                     `;
                 }
 
                 const scoreBadge = document.getElementById('demoScoreBadge');
-                if (scoreBadge) scoreBadge.textContent = `🏆 ניקוד דמו: ${score} נק׳`;
+                if (scoreBadge) scoreBadge.textContent = `🏆 ניקוד הצצה: ${score} נק׳`;
             }
 
             function next() {
@@ -644,8 +719,11 @@
                 renderDemoQuestion();
             }
 
+            try { darkMode = localStorage.getItem(THEME_KEY) === '1'; } catch (e) {}
+            applyThemeUI();
             renderDemoQuestion();
-            window.LandingDemo = { pick, next, restart };
+
+            window.LandingDemo = { pick, next, restart, toggleTheme };
         })();
     </script>
 </body>

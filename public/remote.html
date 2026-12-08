@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>אור האירוע 🛋️ שלט-ספה מינימלי (v5.0)</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- גופנים עבריים פרימיום -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800;900&family=Rubik:wght@700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Heebo', system-ui, sans-serif;
+            background: linear-gradient(165deg, #0d2154 0%, #163580 50%, #0f2459 100%);
+            color: #f8fafc;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            transition: background 0.35s ease, color 0.3s ease;
+        }
+
+        .font-display {
+            font-family: 'Rubik', 'Heebo', sans-serif;
+        }
+
+        .studio-glow {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(254, 240, 138, 0.28), transparent 64%),
+                radial-gradient(ellipse 58% 42% at 15% 88%, rgba(56, 189, 248, 0.24), transparent 68%),
+                radial-gradient(ellipse 58% 42% at 85% 88%, rgba(168, 85, 247, 0.2), transparent 68%);
+        }
+
+        .glass-panel {
+            background: linear-gradient(155deg, rgba(13, 26, 62, 0.92), rgba(20, 38, 86, 0.88));
+            border: 1.5px solid rgba(253, 224, 71, 0.42);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+            backdrop-filter: blur(16px);
+        }
+
+        /* מצב תאורה בהירה (☀️ אולם מואר) */
+        body.remote-daylight {
+            background: linear-gradient(168deg, #fffdf8 0%, #f5efe0 50%, #e8effc 100%);
+            color: #0f172a;
+        }
+
+        body.remote-daylight .studio-glow {
+            background:
+                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(251, 191, 36, 0.32), transparent 64%),
+                radial-gradient(ellipse 58% 42% at 15% 88%, rgba(56, 189, 248, 0.2), transparent 68%);
+        }
+
+        body.remote-daylight .glass-panel {
+            background: rgba(255, 255, 255, 0.94);
+            border-color: rgba(217, 119, 6, 0.4);
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12);
+            color: #0f172a;
+        }
+
+        body.remote-daylight .text-slate-300,
+        body.remote-daylight .text-slate-400 {
+            color: #475569 !important;
+        }
+
+        body.remote-daylight .remote-input {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+        }
+
+        body.remote-daylight .remote-hdr-title {
+            color: #0f172a !important;
+        }
+
+        /* 4 הכפתורים הגדולים של שלט-הספה */
+        .couch-btn {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, filter 0.2s ease;
+        }
+
+        .couch-btn:active {
+            transform: scale(0.95);
+        }
+
+        .couch-btn-pause {
+            background: linear-gradient(145deg, #d97706, #b45309);
+            border-color: #fde68a;
+            box-shadow: 0 14px 32px rgba(217, 119, 6, 0.36);
+        }
+
+        .couch-btn-resume {
+            background: linear-gradient(145deg, #10b981, #047857);
+            border-color: #6ee7b7;
+            box-shadow: 0 0 32px rgba(16, 185, 129, 0.55), 0 14px 32px rgba(5, 150, 105, 0.36);
+            animation: resumePulse 1.3s ease-in-out infinite alternate;
+        }
+
+        @keyframes resumePulse {
+            0%   { transform: scale(1); }
+            100% { transform: scale(1.025); }
+        }
+
+        .couch-btn-next {
+            background: linear-gradient(145deg, #2563eb, #1d4ed8);
+            border-color: #93c5fd;
+            box-shadow: 0 14px 32px rgba(37, 99, 235, 0.36);
+        }
+
+        .couch-btn-mute {
+            background: linear-gradient(145deg, #7c3aed, #5b21b6);
+            border-color: #ddd6fe;
+            box-shadow: 0 14px 32px rgba(124, 58, 237, 0.34);
+        }
+
+        .couch-btn-theme {
+            background: linear-gradient(145deg, #0891b2, #0e7490);
+            border-color: #a5f3fc;
+            box-shadow: 0 14px 32px rgba(8, 145, 178, 0.34);
+        }
+
+        .pop-in {
+            animation: popIn 0.34s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+        }
+
+        @keyframes popIn {
+            0%   { opacity: 0; transform: scale(0.92) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex flex-col select-none">
+    <div class="studio-glow" aria-hidden="true"></div>
+
+    <!-- טוסט צף לפידבק מיידי (ללא alert) -->
+    <div id="remoteToast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
+
+    <!-- =====================================================================
+         מסך 1: חיבור מהיר לשלט-הספה (מוצג רק אם חסר קוד חדר/PIN או שגיאה)
+         ===================================================================== -->
+    <section id="connectView" class="relative z-10 flex-1 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-5 pop-in">
+            <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-0.5 rounded-full bg-purple-500/25 border border-purple-300/60 text-purple-200 font-black text-xs">
+                    🛋️ שליטה מהספה • 4 כפתורים
+                </span>
+                <button id="connectThemeBtn" type="button" onclick="RemoteApp.toggleDaylight()"
+                        class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-amber-400/45 text-amber-200 text-xs font-black transition">
+                    ☀️ בהיר
+                </button>
+            </div>
+
+            <div class="text-center space-y-1.5">
+                <div class="text-5xl">🛋️🎛️</div>
+                <h1 class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-purple-300">
+                    שלט-ספה מינימלי
+                </h1>
+                <p class="text-xs sm:text-sm font-bold text-slate-300 leading-relaxed">
+                    עצרו לעוגה, דלגו שאלה או החליפו תאורה ישר מהטלפון — בלי לקום מהספה!
+                </p>
+            </div>
+
+            <form class="space-y-3.5" onsubmit="RemoteApp.connectSubmit(event)">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="remoteRoomInput" class="block text-xs font-black text-sky-300 mb-1">קוד חדר:</label>
+                        <input id="remoteRoomInput" type="text" maxlength="12" dir="ltr" required placeholder="2026"
+                               class="remote-input w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-white font-display font-black text-center text-lg tracking-widest focus:border-amber-400 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="remotePinInput" class="block text-xs font-black text-amber-300 mb-1">קוד PIN:</label>
+                        <input id="remotePinInput" type="tel" inputmode="numeric" maxlength="8" dir="ltr" required placeholder="2026"
+                               class="remote-input w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-amber-400/60 text-yellow-200 font-display font-black text-center text-lg tracking-widest focus:border-amber-300 focus:outline-none">
+                    </div>
+                </div>
+
+                <div id="connectErrorBox" class="hidden rounded-xl bg-rose-950/90 border border-rose-500 px-3.5 py-2 text-center text-xs font-black text-rose-200"></div>
+
+                <button type="submit"
+                        class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-display font-black text-lg shadow-xl transition">
+                    🔗 חבר שלט למסך האולפן!
+                </button>
+            </form>
+
+            <div class="text-center text-[11px] font-bold text-slate-400 pt-1 border-t border-slate-700/60">
+                סטטוס חיבור: <strong id="connectStatusText" class="text-amber-300">מתחבר לשרת...</strong>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         מסך 2: השלט המינימלי של 4 הכפתורים הגדולים
+         ===================================================================== -->
+    <section id="remoteView" class="relative z-10 hidden flex-1 flex-col min-h-screen max-w-lg w-full mx-auto p-3.5 sm:p-5 gap-3.5">
+
+        <!-- סרגל עליון: שם האירוע, סטטוס חי ומספר מחוברים -->
+        <header class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-2xl shrink-0">🛋️</span>
+                <div class="min-w-0 leading-tight">
+                    <div id="remEventTitle" class="remote-hdr-title font-display font-black text-sm sm:text-base text-white truncate">
+                        אור האירוע
+                    </div>
+                    <div class="flex items-center gap-1.5 text-[11px] font-bold">
+                        <span id="remConnDot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>
+                        <span id="remConnLabel" class="text-emerald-300">מחובר לאולפן</span>
+                        <span id="remRoomPill" class="px-1.5 py-0.5 rounded bg-purple-500/25 border border-purple-400/50 text-purple-200 text-[10px] font-black">#2026</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="remThemeBtn" type="button" onclick="RemoteApp.toggleDaylight()"
+                        class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/45 text-xs font-black" title="החלף תאורה">
+                    ☀️
+                </button>
+                <button type="button" onclick="RemoteApp.disconnectToForm()"
+                        class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-black" title="החלף חדר">
+                    ⚙️
+                </button>
+            </div>
+        </header>
+
+        <!-- כרטיס סטטוס חי של המסך הגדול -->
+        <div class="glass-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+            <div class="min-w-0 space-y-0.5">
+                <div class="text-[11px] font-black text-amber-300">📺 מצב המסך הגדול כעת:</div>
+                <div id="remLivePhaseText" class="font-display font-black text-sm sm:text-base text-white truncate">
+                    מוכן לשידור
+                </div>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/60 text-center shrink-0">
+                <div class="text-[10px] font-bold text-emerald-200 leading-none">מחוברים</div>
+                <div id="remConnectedCount" class="font-display font-black text-base text-yellow-300 leading-tight">0/10</div>
+            </div>
+        </div>
+
+        <!-- 4 הכפתורים הענקיים והברורים של שלט-הספה -->
+        <main class="flex-1 grid grid-cols-2 gap-3.5 content-center">
+            <!-- 1. עצור / המשך תוכנית -->
+            <button id="btnToggleFreeze" type="button" onclick="RemoteApp.sendCommand('toggle_freeze')"
+                    class="couch-btn couch-btn-pause rounded-3xl border-2 p-5 min-h-[148px] flex flex-col items-center justify-center gap-2 text-white text-center">
+                <span id="btnFreezeIcon" class="text-5xl drop-shadow">⏸️</span>
+                <span id="btnFreezeLabel" class="font-display font-black text-xl sm:text-2xl leading-tight">עצור תוכנית</span>
+                <span id="btnFreezeSub" class="text-xs font-bold opacity-90">הפסקת עוגה / צחוקים</span>
+            </button>
+
+            <!-- 2. צעד קדימה חכם (הבא / חשוף) -->
+            <button type="button" onclick="RemoteApp.sendCommand('next')"
+                    class="couch-btn couch-btn-next rounded-3xl border-2 p-5 min-h-[148px] flex flex-col items-center justify-center gap-2 text-white text-center">
+                <span class="text-5xl drop-shadow">⏭️</span>
+                <span class="font-display font-black text-xl sm:text-2xl leading-tight">הבא / המשך</span>
+                <span class="text-xs font-bold opacity-90">דלג או עבור שאלה</span>
+            </button>
+
+            <!-- 3. השתק / הפעל שמע -->
+            <button type="button" onclick="RemoteApp.sendCommand('toggle_mute')"
+                    class="couch-btn couch-btn-mute rounded-3xl border-2 p-5 min-h-[148px] flex flex-col items-center justify-center gap-2 text-white text-center">
+                <span class="text-5xl drop-shadow">🔊</span>
+                <span class="font-display font-black text-xl sm:text-2xl leading-tight">שמע / השתק</span>
+                <span class="text-xs font-bold opacity-90">מוזיקה ומנחה יחד</span>
+            </button>
+
+            <!-- 4. החלף תאורת אולם -->
+            <button type="button" onclick="RemoteApp.sendCommand('cycle_theme')"
+                    class="couch-btn couch-btn-theme rounded-3xl border-2 p-5 min-h-[148px] flex flex-col items-center justify-center gap-2 text-white text-center">
+                <span class="text-5xl drop-shadow">☀️</span>
+                <span class="font-display font-black text-xl sm:text-2xl leading-tight">תאורת מסך</span>
+                <span class="text-xs font-bold opacity-90">אולפן / בהיר / כהה</span>
+            </button>
+        </main>
+
+        <!-- שורת פקודות משניות עדינה + מעבר מהיר לשלט המשחק (/play) -->
+        <footer class="glass-panel rounded-2xl p-3 space-y-2.5 shrink-0">
+            <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="RemoteApp.sendCommand('prev')"
+                        class="py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-black text-xs transition active:scale-95">
+                    ➡️ שאלה קודמת
+                </button>
+                <button type="button" onclick="RemoteApp.sendCommand('skip_read')"
+                        class="py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-sky-500/45 text-sky-200 font-black text-xs transition active:scale-95">
+                    ⚡ פתח שעון
+                </button>
+                <button type="button" onclick="RemoteApp.sendCommand('reveal')"
+                        class="py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/45 text-emerald-200 font-black text-xs transition active:scale-95">
+                    🔓 חשוף תשובה
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-xs font-bold">
+                <span class="text-slate-400">רוצה גם לענות ולשחק מהטלפון?</span>
+                <a id="switchToPlayLink" href="/play"
+                   class="px-3 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/60 text-yellow-200 font-black transition">
+                    📱 לשלט המשחק (/play)
+                </a>
+            </div>
+        </footer>
+    </section>
+
+    <script>
+        /* ====================================================================
+           לוגיקת שלט-הספה המינימלי (/remote/:roomCode – v5.0)
+           ==================================================================== */
+        (function () {
+            'use strict';
+
+            const STORAGE_KEY = 'or_haerua_remote_v5';
+            const THEME_KEY = 'or_haerua_remote_daylight_v5';
+
+            const PHASE_LABELS = {
+                idle: '🏠 ממתין לבחירת שלב / לובי',
+                reading: '⏳ זמן קריאת השאלה',
+                answering: '📞 הקליקרים פתוחים – מצביעים!',
+                revealed: '✅ התשובה נחשפה (תוצאות)',
+                buzzer_waiting: '🚨 זירת באזזר פתוחה!',
+                buzzer_locked: '🚨 באזזר נתפס!',
+                podium: '🏆 טקס פודיום האלופים!'
+            };
+
+            const CMD_TOASTS = {
+                toggle_freeze: '⏸️ נשלחה פקודת עצירה / המשך!',
+                next: '⏭️ עובר לצעד הבא!',
+                prev: '➡️ חוזר לשאלה הקודמת',
+                toggle_mute: '🔊 החלפת השתקת שמע',
+                cycle_theme: '☀️ תאורת המסך הוחלפה!',
+                skip_read: '⚡ פותח שעון מענה מיד!',
+                reveal: '🔓 חושף תשובה כעת!'
+            };
+
+            const state = {
+                ws: null,
+                connected: false,
+                joined: false,
+                autoJoinAttempted: false,
+                roomCode: '2026',
+                pin: '2026',
+                hostTitle: 'אור האירוע',
+                showPaused: false,
+                phase: 'idle',
+                stageTitle: '',
+                connectedCount: 0,
+                totalHouses: 10,
+                daylightMode: false,
+                pingTimer: null,
+                reconnectTimer: null,
+                toastTimer: null,
+                audioCtx: null
+            };
+
+            function showToast(msg) {
+                const el = document.getElementById('remoteToast');
+                if (!el) return;
+                el.textContent = msg;
+                el.classList.remove('hidden');
+                if (state.toastTimer) clearTimeout(state.toastTimer);
+                state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+            }
+
+            function feedbackTap(freq = 760) {
+                try {
+                    if (navigator.vibrate) navigator.vibrate(25);
+                    if (!state.audioCtx) {
+                        const Ctx = window.AudioContext || window.webkitAudioContext;
+                        if (Ctx) state.audioCtx = new Ctx();
+                    }
+                    if (!state.audioCtx) return;
+                    if (state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+                    const now = state.audioCtx.currentTime;
+                    const osc = state.audioCtx.createOscillator();
+                    const gain = state.audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.connect(gain);
+                    gain.connect(state.audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
+                } catch (e) {}
+            }
+
+            function applyDaylightUI() {
+                document.body.classList.toggle('remote-daylight', state.daylightMode);
+                const b1 = document.getElementById('connectThemeBtn');
+                const b2 = document.getElementById('remThemeBtn');
+                if (b1) b1.textContent = state.daylightMode ? '🌙 אולפן' : '☀️ בהיר';
+                if (b2) b2.textContent = state.daylightMode ? '🌙' : '☀️';
+            }
+
+            function toggleDaylight() {
+                state.daylightMode = !state.daylightMode;
+                try { localStorage.setItem(THEME_KEY, state.daylightMode ? '1' : '0'); } catch (e) {}
+                applyDaylightUI();
+            }
+
+            function detectFromUrlAndStorage() {
+                try {
+                    state.daylightMode = localStorage.getItem(THEME_KEY) === '1';
+                    applyDaylightUI();
+
+                    const pathMatch = /^\/remote\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
+                    const params = new URLSearchParams(window.location.search || '');
+                    const urlRoom = (pathMatch && pathMatch[1]) || params.get('room') || params.get('roomCode') || '';
+                    const urlPin = params.get('pin') || '';
+
+                    const savedRaw = localStorage.getItem(STORAGE_KEY);
+                    if (savedRaw) {
+                        const saved = JSON.parse(savedRaw);
+                        if (saved.roomCode) state.roomCode = String(saved.roomCode);
+                        if (saved.pin) state.pin = String(saved.pin);
+                    }
+
+                    if (urlRoom) {
+                        state.roomCode = urlRoom.replace(/[^0-9A-Za-z_-]/g, '').slice(0, 12);
+                        if (!urlPin) {
+                            state.pin = state.roomCode.toUpperCase() === 'DEMO' ? '1234' : state.roomCode;
+                        }
+                    }
+                    if (urlPin) state.pin = urlPin.trim();
+
+                    const rInp = document.getElementById('remoteRoomInput');
+                    const pInp = document.getElementById('remotePinInput');
+                    if (rInp) rInp.value = state.roomCode;
+                    if (pInp) pInp.value = state.pin;
+
+                    // אם הקישור הגיע עם קוד חדר ו-PIN – נתחבר אוטומטית לשלט מיד
+                    state.autoJoinAttempted = Boolean(urlRoom && (urlPin || state.roomCode.toUpperCase() === 'DEMO'));
+                } catch (e) {}
+            }
+
+            function saveCreds() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        roomCode: state.roomCode,
+                        pin: state.pin
+                    }));
+                } catch (e) {}
+            }
+
+            function setConnUI(online) {
+                const statusTxt = document.getElementById('connectStatusText');
+                const dot = document.getElementById('remConnDot');
+                const lbl = document.getElementById('remConnLabel');
+
+                if (online) {
+                    if (statusTxt) {
+                        statusTxt.textContent = 'מחובר לשרת ✅';
+                        statusTxt.className = 'text-emerald-300 font-black';
+                    }
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+                    if (lbl) {
+                        lbl.textContent = 'מחובר לאולפן';
+                        lbl.className = 'text-emerald-300';
+                    }
+                } else {
+                    if (statusTxt) {
+                        statusTxt.textContent = 'מתחבר מחדש... ⏳';
+                        statusTxt.className = 'text-amber-300 font-black';
+                    }
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                    if (lbl) {
+                        lbl.textContent = 'מתחבר מחדש...';
+                        lbl.className = 'text-amber-300';
+                    }
+                }
+            }
+
+            function updateRemoteDashboardUI() {
+                const titleEl = document.getElementById('remEventTitle');
+                const pillEl = document.getElementById('remRoomPill');
+                const phaseEl = document.getElementById('remLivePhaseText');
+                const countEl = document.getElementById('remConnectedCount');
+                const playLink = document.getElementById('switchToPlayLink');
+
+                if (titleEl) titleEl.textContent = state.hostTitle || `אירוע #${state.roomCode}`;
+                if (pillEl) pillEl.textContent = `#${state.roomCode}`;
+                if (countEl) countEl.textContent = `${state.connectedCount}/${state.totalHouses}`;
+                if (playLink) {
+                    playLink.href = `/play/${encodeURIComponent(state.roomCode)}?pin=${encodeURIComponent(state.pin)}`;
+                }
+
+                if (phaseEl) {
+                    if (state.showPaused) {
+                        phaseEl.textContent = '⏸️ התוכנית בהפסקה קצרה (מוקפא)';
+                    } else {
+                        const basePhase = PHASE_LABELS[state.phase] || '🎬 האולפן פעיל';
+                        phaseEl.textContent = state.stageTitle ? `${basePhase} • ${state.stageTitle}` : basePhase;
+                    }
+                }
+
+                // עדכון כפתור העצירה / המשך בצבע בולט
+                const btnFreeze = document.getElementById('btnToggleFreeze');
+                const iconFreeze = document.getElementById('btnFreezeIcon');
+                const lblFreeze = document.getElementById('btnFreezeLabel');
+                const subFreeze = document.getElementById('btnFreezeSub');
+
+                if (btnFreeze) {
+                    btnFreeze.classList.toggle('couch-btn-resume', state.showPaused);
+                    btnFreeze.classList.toggle('couch-btn-pause', !state.showPaused);
+                }
+                if (iconFreeze) iconFreeze.textContent = state.showPaused ? '▶️' : '⏸️';
+                if (lblFreeze) lblFreeze.textContent = state.showPaused ? 'המשך תוכנית!' : 'עצור תוכנית';
+                if (subFreeze) subFreeze.textContent = state.showPaused ? 'המשחק מוקפא – לחצו להמשיך' : 'הפסקת עוגה / צחוקים';
+            }
+
+            function sendWs(payload) {
+                if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+                    try {
+                        state.ws.send(JSON.stringify(payload));
+                        return true;
+                    } catch (e) {}
+                }
+                return false;
+            }
+
+            function getWsUrl() {
+                const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const base = window.location.host
+                    ? `${proto}//${window.location.host}`
+                    : 'wss://hanukkah-clickers.onrender.com';
+                return `${base}/?room=${encodeURIComponent(state.roomCode || '2026')}`;
+            }
+
+            function connectWs() {
+                if (state.reconnectTimer) {
+                    clearTimeout(state.reconnectTimer);
+                    state.reconnectTimer = null;
+                }
+                if (state.ws) {
+                    try {
+                        state.ws.onclose = null;
+                        state.ws.close();
+                    } catch (e) {}
+                }
+
+                setConnUI(false);
+                try {
+                    const ws = new WebSocket(getWsUrl());
+                    state.ws = ws;
+
+                    ws.onopen = () => {
+                        state.connected = true;
+                        setConnUI(true);
+                        if (state.joined || state.autoJoinAttempted) {
+                            sendWs({
+                                type: 'JOIN_REMOTE',
+                                roomCode: state.roomCode,
+                                pin: state.pin
+                            });
+                        }
+                        if (state.pingTimer) clearInterval(state.pingTimer);
+                        state.pingTimer = setInterval(() => {
+                            sendWs({ type: 'PING', clientSentAt: Date.now() });
+                        }, 18000);
+                    };
+
+                    ws.onmessage = (evt) => {
+                        try {
+                            const msg = JSON.parse(evt.data);
+                            handleMessage(msg);
+                        } catch (e) {}
+                    };
+
+                    ws.onclose = () => {
+                        state.connected = false;
+                        setConnUI(false);
+                        if (state.pingTimer) {
+                            clearInterval(state.pingTimer);
+                            state.pingTimer = null;
+                        }
+                        state.reconnectTimer = setTimeout(connectWs, 2500);
+                    };
+
+                    ws.onerror = () => {
+                        state.connected = false;
+                        setConnUI(false);
+                    };
+                } catch (e) {
+                    state.reconnectTimer = setTimeout(connectWs, 3000);
+                }
+            }
+
+            function handleMessage(msg) {
+                if (!msg || !msg.type) return;
+
+                if (msg.type === 'REMOTE_ERROR') {
+                    state.joined = false;
+                    state.autoJoinAttempted = false;
+                    const errEl = document.getElementById('connectErrorBox');
+                    if (errEl) {
+                        errEl.textContent = msg.message || 'שגיאה בחיבור שלט-הספה';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                if (msg.type === 'REMOTE_OK' || msg.type === 'REMOTE_SYNC') {
+                    if (msg.type === 'REMOTE_OK') {
+                        state.joined = true;
+                        saveCreds();
+                        document.getElementById('connectErrorBox')?.classList.add('hidden');
+                        document.getElementById('connectView')?.classList.add('hidden');
+                        const rv = document.getElementById('remoteView');
+                        if (rv) {
+                            rv.classList.remove('hidden');
+                            rv.classList.add('flex');
+                        }
+                        showToast('🛋️ שלט-הספה מחובר ומוכן!');
+                    }
+
+                    if (msg.roomCode) state.roomCode = String(msg.roomCode);
+                    if (msg.hostTitle) state.hostTitle = String(msg.hostTitle);
+                    if (typeof msg.showPaused === 'boolean') state.showPaused = msg.showPaused;
+                    if (msg.phase) state.phase = String(msg.phase);
+                    if (typeof msg.stageTitle === 'string') state.stageTitle = msg.stageTitle;
+                    if (typeof msg.connectedCount === 'number') state.connectedCount = msg.connectedCount;
+                    if (typeof msg.totalHouses === 'number') state.totalHouses = msg.totalHouses;
+
+                    updateRemoteDashboardUI();
+                    return;
+                }
+
+                if (msg.type === 'REMOTE_ACK' && msg.command) {
+                    showToast(CMD_TOASTS[msg.command] || '✅ הפקודה בוצעה באולפן!');
+                }
+            }
+
+            function connectSubmit(event) {
+                if (event) event.preventDefault();
+                const rInp = document.getElementById('remoteRoomInput');
+                const pInp = document.getElementById('remotePinInput');
+                const errEl = document.getElementById('connectErrorBox');
+
+                const code = (rInp ? rInp.value : '').replace(/[^0-9A-Za-z_-]/g, '').trim();
+                const pin = (pInp ? pInp.value : '').trim();
+
+                if (!code || !pin) {
+                    if (errEl) {
+                        errEl.textContent = 'נא להזין קוד חדר וקוד PIN.';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                state.roomCode = code;
+                state.pin = pin;
+                if (errEl) errEl.classList.add('hidden');
+
+                if (!state.connected) {
+                    state.autoJoinAttempted = true;
+                    connectWs();
+                    return;
+                }
+
+                sendWs({
+                    type: 'JOIN_REMOTE',
+                    roomCode: state.roomCode,
+                    pin: state.pin
+                });
+            }
+
+            function sendCommand(command) {
+                if (!state.connected || !state.joined) {
+                    showToast('⏳ ממתין לחיבור מחדש לאולפן...');
+                    connectWs();
+                    return;
+                }
+                feedbackTap(command === 'toggle_freeze' ? 620 : 840);
+                sendWs({ type: 'REMOTE_CMD', command });
+            }
+
+            function disconnectToForm() {
+                state.joined = false;
+                state.autoJoinAttempted = false;
+                document.getElementById('remoteView')?.classList.add('hidden');
+                document.getElementById('remoteView')?.classList.remove('flex');
+                document.getElementById('connectView')?.classList.remove('hidden');
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && !state.connected) {
+                    connectWs();
+                }
+            });
+
+            detectFromUrlAndStorage();
+            connectWs();
+
+            window.RemoteApp = {
+                connectSubmit,
+                sendCommand,
+                disconnectToForm,
+                toggleDaylight
+            };
+        })();
+    </script>
+</body>
+</html>

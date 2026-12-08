@@ -1,14 +1,14 @@
 /* ============================================================================
-   המרוץ לאור - מהדורת אולפן פרימיום (v4.5 – שלב 3: שדרן AI היברידי, /register ו-Outbox)
+   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v5.0 – שלב 5: קהל גדול, DEMO ושלט-ספה)
    מנוע קליקרים, תזמון חכם, תור קריינות מגוון (No-Repeat), שדרן AI ובועות שפריץ: public/js/clickers.js
    חושף את האובייקט הגלובלי: window.ClickerHub
 
    כולל:
-   1. תזמון דינמי חכם לשאלות ולתשובות ארוכות (computeQuestionTimings) + סנכרון חו"ל
-   2. שדרן AI היברידי (v4.5): הכנת שמות קבוצות ברקע, השמעת שמות אישיים ב-0ms
-      (עם Fallback מלא ל-30 קובצי houses/ הקיימים) ופרשנות AI חיה ברגעי שיא ומהפך
-   3. קישור הרשמה עצמית לאורחים (/register/:roomCode) + תמיכה ב-Multi-Room ו-Outbox Queue
-   4. בועות הצבעה "משפריצות" באקראיות ב-16 אזורי שוליים בטוחים + מעקב לובי + WebRTC
+   1. תזמון דינמי חכם לשאלות ולתשובות ארוכות (computeQuestionTimings) + סנכרון חו"ל/אולם
+   2. תמיכה מלאה במצב יחידים / קהל גדול (עד 250 משתתפים!), מניעת Pre-Cache כבד מעל 20
+      והגנת הצפת בועות הצבעה כשעשרות משתתפים לוחצים יחד
+   3. קישורי שיתוף /play, /register ו-/remote + תמיכה ב-Multi-Room ו-Outbox Queue
+   4. מעקב מצב הצצה מבוקר (DEMO – 3 שאלות) וקליטת פקודות שלט-הספה (REMOTE_CMD)
    ============================================================================ */
 
 (function () {
@@ -17,6 +17,7 @@
     const CIRCLE_RADIUS = 46;
     const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
     const SIM_PHONE_PREFIX = '05999900';
+    const SIM_LARGE_PHONE_PREFIX = '059998';
 
     const RTC_CONFIG = {
         iceServers: [
@@ -94,6 +95,7 @@
         lastZoneByHouse: {},
         lastUsedZone: -1,
         lastDuplicateSfxAt: 0,
+        lastSplashBubbleAt: 0,
 
         stopwatchTimer: null,
         autoAdvanceTimer: null,
@@ -185,9 +187,16 @@
 
     function detectRoomCodeFromUrl() {
         try {
+            const pathMatch = /^\/studio\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
+            if (pathMatch && pathMatch[1]) {
+                return pathMatch[1].trim();
+            }
             const params = new URLSearchParams(window.location.search || '');
             const raw = (params.get('room') || params.get('roomCode') || '').replace(/[^0-9A-Za-z_-]/g, '').trim();
-            return raw.slice(0, 12);
+            if (raw) return raw.slice(0, 12);
+            const data = getData();
+            if (data && data.ACTIVE_ROOM_CODE) return String(data.ACTIVE_ROOM_CODE);
+            return '';
         } catch (err) {
             return '';
         }
@@ -211,7 +220,11 @@
     }
 
     function makeSimPhoneForHouse(houseId) {
-        return SIM_PHONE_PREFIX + String(houseId).padStart(2, '0');
+        const id = Number(houseId);
+        if (id >= 1 && id <= 99) {
+            return SIM_PHONE_PREFIX + String(id).padStart(2, '0');
+        }
+        return SIM_LARGE_PHONE_PREFIX + String(id).padStart(4, '0');
     }
 
     function resolveHouse(rawPhone, explicitHouseId) {
@@ -228,6 +241,12 @@
 
         if (clean.startsWith(SIM_PHONE_PREFIX) && clean.length === 10) {
             const simId = parseInt(clean.slice(-2), 10);
+            const simHouse = data.getHouseById(simId);
+            if (simHouse) return simHouse;
+        }
+
+        if (clean.startsWith(SIM_LARGE_PHONE_PREFIX) && clean.length === 10) {
+            const simId = parseInt(clean.slice(-4), 10);
             const simHouse = data.getHouseById(simId);
             if (simHouse) return simHouse;
         }
@@ -336,6 +355,11 @@
         const isCommercial = Boolean(branding && branding.commercialMode);
         const houses = data.getHouses();
 
+        // v5.0: מעל 20 שחקנים או במצב יחידים לא מריצים Pre-Cache כבד לכל השמות – עוברים להכרזות AI חיות למנצחים!
+        if ((typeof data.isIndividualsMode === 'function' && data.isIndividualsMode()) || houses.length > 20) {
+            return;
+        }
+
         // בחדר הראשי של משפחת תורג׳מן יש 30 הקלטות אולפן קבועות; בחדרים מסחריים מכינים שמות AI ברקע!
         if (!force && !isCommercial && roomCode === '2026') {
             if (typeof audio.refreshAiStatus === 'function') {
@@ -432,6 +456,15 @@
     function spawnVoteBubble(voteEntry) {
         const layer = document.getElementById('splashBubblesLayer');
         if (!layer || !voteEntry) return;
+
+        // v5.0: הגנת עומס לקהל גדול (20–250 משתתפים) – ריווח עדין למניעת הצפת DOM
+        const data = getData();
+        const isLargeCrowd = Boolean(data && (data.getHouses().length > 20 || (typeof data.isIndividualsMode === 'function' && data.isIndividualsMode())));
+        if (isLargeCrowd) {
+            const now = Date.now();
+            if (now - state.lastSplashBubbleAt < 240) return;
+            state.lastSplashBubbleAt = now;
+        }
 
         const zoneIdx = pickRandomSafeSplashZone(voteEntry.houseId);
         const houseColor = voteEntry.houseColor || '#fbbf24';
@@ -1210,6 +1243,7 @@
         const payload = {
             type: 'SYNC_GAME_STATE',
             roomCode: state.roomCode || undefined,
+            participantMode: settings.participantMode || 'teams',
             pin: settings.familyPin || '2026',
             phoneNumber: settings.phoneNumber || '077-532-9536',
             phoneExt: settings.phoneExt || '7',
@@ -1430,8 +1464,30 @@
         }
 
         if (msg.type === 'SYNC_STATE') {
+            const data = getData();
+            const app = getApp();
             if (msg.roomCode) {
                 state.roomCode = String(msg.roomCode);
+            }
+            if (data && typeof data.setRoomAccessState === 'function') {
+                data.setRoomAccessState({
+                    roomCode: msg.roomCode,
+                    paid: msg.paid,
+                    previewOnly: msg.previewOnly,
+                    maxPreviewQuestions: msg.maxPreviewQuestions,
+                    participantMode: msg.participantMode,
+                    hostTitle: msg.hostTitle,
+                    eventPreset: msg.eventPreset
+                });
+            }
+            if (
+                data &&
+                Array.isArray(msg.houses) &&
+                (msg.participantMode === 'individuals' || (typeof data.isIndividualsMode === 'function' && data.isIndividualsMode())) &&
+                typeof data.syncIndividualPlayersFromServer === 'function'
+            ) {
+                data.syncIndividualPlayersFromServer(msg.houses);
+                if (app && typeof app.renderScoreboard === 'function') app.renderScoreboard();
             }
             if (Array.isArray(msg.onlinePlayers)) {
                 state.onlinePlayers = msg.onlinePlayers;
@@ -1440,82 +1496,104 @@
             if (msg.lobby) {
                 state.lobby = msg.lobby;
                 updateLobbyHeaderAndModalUI();
+            }
+            if (app && typeof app.syncEventBrandingUI === 'function') {
+                app.syncEventBrandingUI();
             }
             precacheRoomNamesIfNeeded(false);
             return;
         }
 
-        if (msg.type === 'SYNC_STATE') {
-            if (msg.roomCode) {
-                state.roomCode = String(msg.roomCode);
+        if (msg.type === 'VOTE_RECEIVED' && msg.vote) {
+            processIncomingVote(
+                msg.vote.phone,
+                msg.vote.rawDigit || msg.vote.answer,
+                msg.vote.elapsedMs,
+                msg.vote.houseId || null,
+                msg.vote.source || 'phone'
+            );
+            return;
+        }
+
+        if (msg.type === 'DUPLICATE_VOTE') {
+            if (state.phase === 'answering' && !state.globalFrozen && !state.paused) {
+                const house = resolveHouse(msg.phone, msg.houseId);
+                playDuplicateSfxThrottled();
+                spawnDuplicateBubble(
+                    (house && house.shortName) || msg.houseName || 'הבית',
+                    (house && house.icon) || '🔒'
+                );
             }
-            if (Array.isArray(msg.onlinePlayers)) {
-                state.onlinePlayers = msg.onlinePlayers;
-                updateOverseasUI();
-            }
-            if (msg.lobby) {
-                state.lobby = msg.lobby;
-                updateLobbyHeaderAndModalUI();
+            return;
+        }
+
+        if (msg.type === 'OVERSEAS_CHEER') {
+            const audio = getAudio();
+            if (audio) audio.playSfx('cheer');
+            spawnOverseasCheerBubble(msg);
+            return;
+        }
+
+        if (msg.type === 'REMOTE_CMD' && msg.command) {
+            const app = getApp();
+            if (app && typeof app.handleRemoteCommand === 'function') {
+                app.handleRemoteCommand(msg.command);
             }
             return;
         }
 
         if (msg.type === 'LOBBY_UPDATED' && msg.lobby) {
             state.lobby = msg.lobby;
+            const data = getData();
+            const app = getApp();
+            if (
+                data &&
+                msg.lobby.participantMode === 'individuals' &&
+                Array.isArray(msg.lobby.housesStatus) &&
+                typeof data.syncIndividualPlayersFromServer === 'function'
+            ) {
+                const mappedPlayers = msg.lobby.housesStatus.map((hs) => ({
+                    id: hs.houseId,
+                    name: hs.name,
+                    shortName: hs.shortName,
+                    icon: hs.icon,
+                    color: hs.color,
+                    phones: hs.mappedPhones || []
+                }));
+                data.syncIndividualPlayersFromServer(mappedPlayers);
+                if (app && typeof app.renderScoreboard === 'function') app.renderScoreboard();
+            }
             updateLobbyHeaderAndModalUI();
             return;
         }
 
         if (msg.type === 'PLAYERS_UPDATED') {
+            const data = getData();
+            const app = getApp();
+            if (
+                data &&
+                Array.isArray(msg.houses) &&
+                (msg.participantMode === 'individuals' || (typeof data.isIndividualsMode === 'function' && data.isIndividualsMode())) &&
+                typeof data.syncIndividualPlayersFromServer === 'function'
+            ) {
+                data.syncIndividualPlayersFromServer(msg.houses);
+                if (app && typeof app.renderScoreboard === 'function') app.renderScoreboard();
+            }
             if (Array.isArray(msg.onlinePlayers)) {
                 state.onlinePlayers = msg.onlinePlayers;
                 updateOverseasUI();
             }
             if (msg.joined) {
+                const isCrowd = Boolean(data && (data.getHouses().length > 20 || (typeof data.isIndividualsMode === 'function' && data.isIndividualsMode())));
                 const audio = getAudio();
-                if (audio) audio.playSfx('bonus');
-                showToast(`✈️ ${msg.joined.houseName} התחברו בשידור חי מחו״ל!`);
-                spawnOverseasCheerBubble({
-                    emoji: '✈️🎉',
-                    houseName: msg.joined.houseName,
-                    message: 'התחברנו בשידור חי מעבר לים!'
-                });
-            }
-            return;
-        }
-
-        if (msg.type === 'VOTE_RECEIVED' && msg.vote) {
-            if (state.roundId && msg.roundId && String(msg.roundId) !== String(state.roundId)) {
-                return;
-            }
-            processIncomingVote(
-                msg.vote.phone,
-                msg.vote.rawDigit || msg.vote.answer,
-                msg.vote.elapsedMs,
-                msg.vote.houseId,
-                msg.vote.source
-            );
-            return;
-        }
-
-        if (msg.type === 'DUPLICATE_VOTE') {
-            const house = resolveHouse(msg.phone, msg.houseId);
-            playDuplicateSfxThrottled();
-            spawnDuplicateBubble(
-                (house && house.shortName) || msg.houseName || 'הבית',
-                house ? house.icon : '🔒'
-            );
-            return;
-        }
-
-        if (msg.type === 'OVERSEAS_CHEER') {
-            spawnOverseasCheerBubble(msg);
-            const audio = getAudio();
-            if (audio) {
-                audio.playSfx('cheer');
-                audio.burstGoldSparks(35);
-                if (state.phase === 'idle' || state.phase === 'revealed') {
-                    audio.playHost('host_overseas_hello', { interrupt: false });
+                if (audio && !isCrowd) audio.playSfx('bonus');
+                if (!isCrowd) {
+                    showToast(`📱 ${msg.joined.houseName} התחברו בשידור חי!`);
+                    spawnOverseasCheerBubble({
+                        emoji: '📱🎉',
+                        houseName: msg.joined.houseName,
+                        message: 'התחברנו לשלט החי!'
+                    });
                 }
             }
             return;
@@ -1654,7 +1732,7 @@
 
         const data = getData();
         const totalHouses = data ? data.getHouses().length : 10;
-        if (state.votes.size >= totalHouses) {
+        if (totalHouses > 0 && state.votes.size >= totalHouses) {
             const lockedRoundId = state.roundId;
             state.allLockedPending = true;
             stopCountdownTimerOnly();
@@ -2371,6 +2449,11 @@
             data.recordQuestionOutcomes(summary);
         }
 
+        // v5.0: מעקב מספר השאלות ששיחקו במצב הצצה (DEMO / טיוטה – עד 3 שאלות)
+        if (data && typeof data.recordPreviewQuestionPlayed === 'function') {
+            data.recordPreviewQuestionPlayed();
+        }
+
         // זיהוי דרמה בצמרת הטבלה (המוביל מעד / בריחה קדימה) עם cooldown של 2 שאלות (v3.7)
         let leaderDramaClip = '';
         if (!isPoll) {
@@ -2806,6 +2889,14 @@
         return `${base}/register/${encodeURIComponent(code)}`;
     }
 
+    function buildRemoteShareUrl() {
+        const base = getServerUrl().replace(/\/+$/, '');
+        const code = getRoomCode();
+        const data = getData();
+        const pin = (data && data.getSettings().familyPin) || code;
+        return `${base}/remote/${encodeURIComponent(code)}?pin=${encodeURIComponent(pin)}`;
+    }
+
     function buildQrImageUrl(url) {
         const target = url || buildOverseasShareUrl();
         return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(target)}`;
@@ -2831,6 +2922,10 @@
 
     function copyRegisterLink() {
         copyTextSafe(buildRegisterShareUrl(), '📲 קישור ההרשמה העצמית לאורחים (/register) הועתק לוואטסאפ!');
+    }
+
+    function copyRemoteLink() {
+        copyTextSafe(buildRemoteShareUrl(), '🛋️ קישור שלט-הספה המינימלי (/remote) הועתק!');
     }
 
     function fallbackCopyUrl(text, successMsg = '📋 הקישור הועתק ללוח!') {
@@ -2983,6 +3078,9 @@
         const regUrlInput = document.getElementById('registerShareUrlInput');
         if (regUrlInput) regUrlInput.value = buildRegisterShareUrl();
 
+        const remUrlInput = document.getElementById('remoteShareUrlInput');
+        if (remUrlInput) remUrlInput.value = buildRemoteShareUrl();
+
         const qrImg = document.getElementById('overseasQrImg');
         if (qrImg) qrImg.src = buildQrImageUrl(shareUrl);
 
@@ -3132,6 +3230,7 @@
         getCurrentTimings: () => state.currentTimings,
         buildOverseasShareUrl,
         buildRegisterShareUrl,
+        buildRemoteShareUrl,
         buildQrImageUrl,
 
         setStudioMood,
@@ -3183,6 +3282,7 @@
         closeModal,
         copyOverseasLink,
         copyRegisterLink,
+        copyRemoteLink,
         saveAndConnect,
         savePhoneMappings,
         simulateVote
