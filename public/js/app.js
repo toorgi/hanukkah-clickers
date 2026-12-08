@@ -1,20 +1,22 @@
 /* ============================================================================
-   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v5.0 – שלב 5: טייס אוטומטי, תאורה וקהל גדול)
-   מנהל המשחק הראשי, 3 מצבי תאורה, גלולת 4 הכפתורים, DEMO ושלט-ספה: public/js/app.js
+   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v6.0 Pro – שלב 3)
+   מנהל המשחק הראשי, כניסת Google ישירה, פאנל אזור אישי ו-Share Sheet: public/js/app.js
    חושף את האובייקט הגלובלי: window.GameApp
 
-   כולל:
-   1. סבב 3 מצבי תאורה (D): 'studio' (אולפן מואר – ברירת מחדל) -> 'daylight' (☀️ אולם מואר) -> 'obsidian' (🌑 כהה)
-   2. לוח ניקוד תחתון חכם: מציג 2–20 קבוצות, ומעל 20 מציג אוטומטית את ה-Top 10 + מונה משתתפים!
-   3. גלולת 4 הכפתורים הנעלמת (#floatingMiniPill): מופיעה בתזוזת עכבר ונעלמת אחרי 3 שנ׳
-   4. אכיפת מצב הצצה מבוקר (DEMO – 3 שאלות בלבד) + חלונית שדרוג + קליטת פקודות שלט-הספה (/remote)
-   5. בדיקת אולפן ב-30 שניות (runStudioQuickTest) ושמירה של 100% על כל קיצורי המקלדת והפודיום
+   שדרוגי v6.0 Pro:
+   1. כניסה ישירה עם Google (או קוד למייל) ישר לתוך האולפן האישי – ללא "פתיחת חדר"!
+   2. פאנל אזור אישי נשלף (#proAccountDrawer) עם 4 אריחים נקיים:
+      האירועים שלי (+ יצירת אירוע בשם אחד), שאלות ו-AI, מראה ואווירה, החבילה שלי
+   3. חלון הזמנת אורחים אחיד (#proShareSheetModal): QR אחד + כפתור וואטסאפ אחד
+   4. שימור 100% של כל המנוע הקיים: 3 מצבי תאורה, Top 10 לקהל גדול (250),
+      גלולת 4 הכפתורים הנעלמת, Auto-DJ, שדרן AI היברידי, שלט-ספה וקיצורי מקלדת
    ============================================================================ */
 
 (function () {
     'use strict';
 
     const STORAGE_AUTODJ_PREFS_KEY = 'hanukkah_autodj_prefs_v37';
+    const AUTH_TOKEN_KEY = 'or_haerua_auth_token_v5';
 
     const CANDLE_THEME_CLASSES = [
         'candle-theme-1', 'candle-theme-2', 'candle-theme-3', 'candle-theme-4',
@@ -25,7 +27,7 @@
     const THEME_CYCLE = ['studio', 'daylight', 'obsidian'];
 
     // =========================================================================
-    // 1. מצב הניווט, ההקפאה הגלובלית, המגירה, גלולת 4 הכפתורים וכרזת הנר
+    // 1. מצב הניווט, Workspace אישי, מגירה, גלולת 4 הכפתורים וכרזת השלב
     // =========================================================================
     const appState = {
         currentView: 'home',   // 'lobby' | 'home' | 'stage' | 'summary' | 'podium'
@@ -36,12 +38,25 @@
         broadcastStarted: false,
         globalFrozen: false,
         drawerOpen: false,
+        accountDrawerOpen: false,
+        shareSheetOpen: false,
         autoDjBound: false,
         hybridAiBound: false,
         floatingPillTimer: null,
         bumperActive: false,
         bumperTimer: null,
         bumperOnFinish: null
+    };
+
+    const workspaceState = {
+        token: '',
+        user: null,
+        events: [],
+        activeEvent: null,
+        googleClientId: '',
+        supportEmail: 'or.haerua.app@gmail.com',
+        otpEmail: '',
+        googleScriptLoaded: false
     };
 
     // =========================================================================
@@ -87,8 +102,661 @@
         }, durationMs);
     }
 
+    function authHeaders(extra = {}) {
+        const hdrs = Object.assign({}, extra);
+        if (workspaceState.token) {
+            hdrs.Authorization = `Bearer ${workspaceState.token}`;
+        }
+        return hdrs;
+    }
+
+    function getExplicitRoomParamFromUrl() {
+        try {
+            const pathMatch = /^\/(?:studio|app)\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
+            if (pathMatch && pathMatch[1]) return pathMatch[1].trim();
+            const params = new URLSearchParams(window.location.search || '');
+            return (params.get('room') || params.get('roomCode') || '').replace(/[^0-9A-Za-z_-]/g, '').trim();
+        } catch (err) {
+            return '';
+        }
+    }
+
+    function getUrlParam(name) {
+        try {
+            return new URLSearchParams(window.location.search || '').get(name) || '';
+        } catch (err) {
+            return '';
+        }
+    }
+
     // =========================================================================
-    // 3. עולמות הצבע ל-8 הנרות, ערכת נושא, Clean TV Mode ומגירת שולחן הבמאי (B)
+    // 2B. מנוע Workspace ו-Google Auth ישיר בתוך האולפן (v6.0 Pro)
+    // =========================================================================
+    function openProAuthOverlay() {
+        toggleAccountDrawer(false);
+        const overlay = document.getElementById('proAuthOverlay');
+        if (overlay) overlay.classList.remove('hidden');
+        if (workspaceState.googleClientId) {
+            loadProGoogleSignIn(workspaceState.googleClientId);
+        } else {
+            // אם Google עדיין לא הוגדר – מציג מיד את שדה המייל לקוד חד-פעמי
+            const otpBox = document.getElementById('proOtpBox');
+            if (otpBox) otpBox.classList.remove('hidden');
+        }
+    }
+
+    function closeProAuthOverlay() {
+        const overlay = document.getElementById('proAuthOverlay');
+        if (overlay) overlay.classList.add('hidden');
+    }
+
+    function toggleProOtpBox() {
+        const box = document.getElementById('proOtpBox');
+        if (box) box.classList.toggle('hidden');
+    }
+
+    function setProAuthError(msg) {
+        const box = document.getElementById('proAuthErrorBox');
+        if (!box) return;
+        if (!msg) {
+            box.classList.add('hidden');
+            box.textContent = '';
+            return;
+        }
+        box.textContent = msg;
+        box.classList.remove('hidden');
+    }
+
+    function loadProGoogleSignIn(clientId) {
+        if (!clientId) return;
+        const wrap = document.getElementById('proGoogleBtnWrap');
+        const container = document.getElementById('proGoogleBtnContainer');
+        if (!wrap || !container) return;
+
+        const renderBtn = () => {
+            try {
+                if (!window.google || !window.google.accounts || !window.google.accounts.id) return;
+                window.google.accounts.id.initialize({
+                    client_id: clientId,
+                    callback: handleProGoogleCredential
+                });
+                wrap.classList.remove('hidden');
+                container.innerHTML = '';
+                window.google.accounts.id.renderButton(container, {
+                    theme: 'filled_blue',
+                    size: 'large',
+                    shape: 'pill',
+                    text: 'continue_with',
+                    locale: 'he',
+                    width: 310
+                });
+            } catch (err) {}
+        };
+
+        if (workspaceState.googleScriptLoaded && window.google) {
+            renderBtn();
+            return;
+        }
+
+        workspaceState.googleScriptLoaded = true;
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        script.onload = renderBtn;
+        document.head.appendChild(script);
+    }
+
+    function applyWorkspacePayload(user, token, workspace, openDrawerAfter = false) {
+        if (token) {
+            workspaceState.token = token;
+            try { localStorage.setItem(AUTH_TOKEN_KEY, token); } catch (e) {}
+        }
+        if (user) workspaceState.user = user;
+        if (workspace) {
+            workspaceState.events = Array.isArray(workspace.events) ? workspace.events : [];
+            workspaceState.activeEvent = workspace.activeEvent || workspaceState.events[0] || null;
+        }
+
+        closeProAuthOverlay();
+        renderAccountDrawer();
+
+        const data = getData();
+        const currentRoom = (data && data.ACTIVE_ROOM_CODE) || '2026';
+        const explicitRoom = getExplicitRoomParamFromUrl();
+        const activeEv = workspaceState.activeEvent;
+
+        // אם הלקוח נכנס ל-/studio או /app בלי ?room= ספציפי, מפנים אותו ישירות למרחב האישי שלו!
+        if (activeEv && activeEv.roomCode && (!explicitRoom || explicitRoom !== activeEv.roomCode) && explicitRoom !== 'DEMO' && explicitRoom !== '2026') {
+            if (activeEv.roomCode !== currentRoom) {
+                const nextQs = new URLSearchParams();
+                nextQs.set('room', activeEv.roomCode);
+                if (openDrawerAfter) nextQs.set('panel', 'account');
+                window.location.replace(`/studio?${nextQs.toString()}`);
+                return;
+            }
+        }
+
+        // סנכרון פרטי האירוע הפעיל לתוך המנוע המקומי
+        if (activeEv && data && activeEv.roomCode === currentRoom) {
+            if (typeof data.setRoomAccessState === 'function') {
+                data.setRoomAccessState({
+                    roomCode: activeEv.roomCode,
+                    paid: activeEv.paid,
+                    previewOnly: activeEv.previewOnly,
+                    participantMode: activeEv.participantMode,
+                    hostTitle: activeEv.hostTitle,
+                    eventPreset: activeEv.eventPreset
+                });
+            }
+            if (activeEv.hostTitle && currentRoom !== '2026') {
+                data.saveSettings({
+                    eventTitle: activeEv.hostTitle,
+                    eventPreset: activeEv.eventPreset || data.getSettings().eventPreset
+                });
+            }
+            syncEventBrandingUI();
+            renderScoreboard();
+        }
+
+        if (openDrawerAfter) {
+            toggleAccountDrawer(true);
+        }
+    }
+
+    async function handleProGoogleCredential(response) {
+        if (!response || !response.credential) return;
+        setProAuthError('');
+        try {
+            const preferred = getExplicitRoomParamFromUrl();
+            const res = await fetch('/api/auth/google', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    credential: response.credential,
+                    preferredRoomCode: preferred && preferred !== 'DEMO' ? preferred : undefined
+                })
+            });
+            const json = await res.json();
+            if (!res.ok || !json || !json.ok || !json.token) {
+                throw new Error((json && json.error) || 'אימות Google נכשל');
+            }
+            showToast(`ברוך הבא, ${json.user.name || json.user.email}!`);
+            applyWorkspacePayload(json.user, json.token, json.workspace, false);
+        } catch (err) {
+            setProAuthError(err.message || 'שגיאה בהתחברות עם Google');
+        }
+    }
+
+    async function requestProEmailOtp(event) {
+        if (event) event.preventDefault();
+        setProAuthError('');
+        const email = (document.getElementById('proAuthEmailInput')?.value || '').trim().toLowerCase();
+        if (!email) return;
+
+        const btn = document.getElementById('proReqOtpBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'שולח קוד...'; }
+
+        try {
+            const res = await fetch('/api/auth/request-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+            const json = await res.json();
+            if (!res.ok || !json || !json.ok) {
+                throw new Error((json && json.error) || 'שגיאה בשליחת קוד');
+            }
+            workspaceState.otpEmail = email;
+            document.getElementById('proVerifyOtpForm')?.classList.remove('hidden');
+            const helper = document.getElementById('proOtpHelperBanner');
+            if (helper) {
+                helper.innerHTML = json.emailSent
+                    ? 'קוד כניסה נשלח למייל שלך!'
+                    : `קוד זמני לבדיקה: <strong dir="ltr" class="text-yellow-300 text-base tracking-widest">${escapeHtml(json.devCode || '')}</strong>`;
+            }
+            document.getElementById('proAuthOtpInput')?.focus();
+        } catch (err) {
+            setProAuthError(err.message || 'שגיאה בבקשת קוד');
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'שלח קוד חדש למייל'; }
+        }
+    }
+
+    async function verifyProEmailOtp(event) {
+        if (event) event.preventDefault();
+        setProAuthError('');
+        const email = workspaceState.otpEmail || (document.getElementById('proAuthEmailInput')?.value || '').trim().toLowerCase();
+        const code = (document.getElementById('proAuthOtpInput')?.value || '').trim();
+        if (!email || !code) return;
+
+        const btn = document.getElementById('proVerifyOtpBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'מאמת...'; }
+
+        try {
+            const preferred = getExplicitRoomParamFromUrl();
+            const res = await fetch('/api/auth/verify-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email,
+                    code,
+                    preferredRoomCode: preferred && preferred !== 'DEMO' ? preferred : undefined
+                })
+            });
+            const json = await res.json();
+            if (!res.ok || !json || !json.ok || !json.token) {
+                throw new Error((json && json.error) || 'קוד אימות שגוי');
+            }
+            showToast('התחברת בהצלחה לאולפן האישי!');
+            applyWorkspacePayload(json.user, json.token, json.workspace, false);
+        } catch (err) {
+            setProAuthError(err.message || 'קוד אימות שגוי');
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'אמת והיכנס לאולפן'; }
+        }
+    }
+
+    async function initWorkspaceAndAuth() {
+        const explicitRoom = getExplicitRoomParamFromUrl();
+        const panelParam = getUrlParam('panel');
+        const shouldOpenPanel = panelParam === 'account';
+
+        try {
+            const cfgRes = await fetch('/api/auth/config');
+            const cfg = await cfgRes.json();
+            if (cfg && cfg.ok) {
+                workspaceState.googleClientId = cfg.googleClientId || '';
+                if (cfg.supportEmail) workspaceState.supportEmail = cfg.supportEmail;
+            }
+        } catch (err) {}
+
+        let savedToken = '';
+        try { savedToken = localStorage.getItem(AUTH_TOKEN_KEY) || ''; } catch (e) {}
+
+        if (savedToken) {
+            workspaceState.token = savedToken;
+            try {
+                const bootRes = await fetch('/api/workspace/bootstrap', {
+                    method: 'POST',
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({
+                        roomCode: explicitRoom && explicitRoom !== 'DEMO' ? explicitRoom : ''
+                    })
+                });
+                const boot = await bootRes.json();
+                if (bootRes.ok && boot && boot.ok && boot.user) {
+                    applyWorkspacePayload(boot.user, savedToken, boot, shouldOpenPanel);
+                    return;
+                }
+                // טוקן פג תוקף
+                workspaceState.token = '';
+                try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (e) {}
+            } catch (err) {}
+        }
+
+        renderAccountDrawer();
+
+        // אם המשתמש הגיע ל-/studio או /app בלי חדר מפורש (או דרך /portal), מציגים שער Google נקי
+        const isGuestAllowedDirect = explicitRoom === 'DEMO' || explicitRoom === '2026';
+        if (!isGuestAllowedDirect || shouldOpenPanel) {
+            openProAuthOverlay();
+        }
+    }
+
+    // =========================================================================
+    // 2C. פאנל האזור האישי הנשלף (#proAccountDrawer – 4 אריחים נקיים)
+    // =========================================================================
+    function renderAccountDrawer() {
+        const data = getData();
+        const user = workspaceState.user;
+        const activeEv = workspaceState.activeEvent;
+        const currentRoom = (data && data.ACTIVE_ROOM_CODE) || '2026';
+
+        // עדכון האווטאר בסרגל העליון ובכותרת המגירה
+        const topAvatar = document.getElementById('proAvatarCircle');
+        const topName = document.getElementById('proAvatarName');
+        const drwAvatar = document.getElementById('proDrawerAvatar');
+        const drwName = document.getElementById('proDrawerUserName');
+        const drwEmail = document.getElementById('proDrawerUserEmail');
+        const drwAdmin = document.getElementById('proDrawerAdminBadge');
+
+        if (user) {
+            const initial = (user.name || user.email || 'א').trim().charAt(0).toUpperCase();
+            const avatarMarkup = user.picture
+                ? `<img src="${escapeHtml(user.picture)}" alt="" referrerpolicy="no-referrer">`
+                : escapeHtml(initial);
+            if (topAvatar) topAvatar.innerHTML = avatarMarkup;
+            if (drwAvatar) drwAvatar.innerHTML = avatarMarkup;
+            if (topName) topName.textContent = (user.name || user.email.split('@')[0]).slice(0, 14);
+            if (drwName) drwName.textContent = user.name || user.email.split('@')[0];
+            if (drwEmail) drwEmail.textContent = user.email;
+            if (drwAdmin) drwAdmin.classList.toggle('hidden', !user.isAdmin);
+        } else {
+            if (topAvatar) topAvatar.textContent = 'א';
+            if (drwAvatar) drwAvatar.textContent = 'א';
+            if (topName) topName.textContent = 'כניסה';
+            if (drwName) drwName.textContent = 'מצב אורח';
+            if (drwEmail) drwEmail.textContent = 'התחבר עם Google לשמירת האירוע';
+            if (drwAdmin) drwAdmin.classList.add('hidden');
+        }
+
+        // אריח 1: האירועים שלי
+        const listEl = document.getElementById('proMyEventsList');
+        const newEventBtn = document.getElementById('proToggleNewEventBtn');
+        if (newEventBtn) newEventBtn.classList.toggle('hidden', !user);
+
+        if (listEl) {
+            if (!user) {
+                listEl.innerHTML = `
+                    <div class="text-xs font-bold text-slate-400 py-2 text-center">
+                        התחבר עם Google כדי לנהל ולשמור את האירועים שלך.
+                    </div>
+                `;
+            } else if (!workspaceState.events.length) {
+                listEl.innerHTML = `
+                    <div class="text-xs font-bold text-slate-400 py-2 text-center">
+                        לחץ "+ אירוע חדש" לפתיחת האירוע הראשון שלך.
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = workspaceState.events.map((ev) => {
+                    const isCurrent = String(ev.roomCode) === String(currentRoom);
+                    return `
+                        <button type="button" onclick="GameApp.switchWorkspaceEvent('${escapeHtml(ev.roomCode)}')"
+                                class="pro-event-row ${isCurrent ? 'is-active' : ''}">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-display font-black text-xs truncate">${escapeHtml(ev.hostTitle)}</div>
+                                <div class="text-[10px] font-bold opacity-75">
+                                    ${ev.paid ? 'אירוע מלא פעיל' : 'הצצה (3 שאלות)'} • ${ev.participantMode === 'individuals' ? 'עד 250' : 'קבוצות'}
+                                </div>
+                            </div>
+                            ${isCurrent ? '<span class="text-[10px] font-black text-amber-300 shrink-0">פעיל ✓</span>' : '<span class="text-xs opacity-60 shrink-0">⬅️</span>'}
+                        </button>
+                    `;
+                }).join('');
+            }
+        }
+
+        // אריח 3: שם אירוע מהיר + מתגי תאורה ומשתתפים
+        const titleInput = document.getElementById('proQuickEventTitle');
+        if (titleInput && data && typeof data.getEventBranding === 'function') {
+            titleInput.value = data.getEventBranding().eventTitle || '';
+        }
+
+        const curTheme = (data && data.getSettings().theme) || 'studio';
+        document.querySelectorAll('#proAccountDrawer [data-pro-theme]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-pro-theme') === curTheme);
+        });
+
+        const curMode = (data && typeof data.isIndividualsMode === 'function' && data.isIndividualsMode()) ? 'individuals' : 'teams';
+        document.querySelectorAll('#proAccountDrawer [data-pro-pmode]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-pro-pmode') === curMode);
+        });
+
+        // אריח 4: החבילה שלי + כפתורי כניסה/יציאה/שדרוג
+        const planBadge = document.getElementById('proPlanStatusBadge');
+        const adminUnlockBtn = document.getElementById('proAdminUnlockBtn');
+        const upgradeBtn = document.getElementById('proUpgradePlanBtn');
+        const openAuthBtn = document.getElementById('proOpenAuthBtn');
+        const logoutBtn = document.getElementById('proLogoutBtn');
+
+        const isPreview = Boolean(data && typeof data.isPreviewOnly === 'function' && data.isPreviewOnly());
+        const isPaid = activeEv ? Boolean(activeEv.paid) : !isPreview;
+
+        if (planBadge) {
+            planBadge.textContent = isPaid ? 'אירוע מלא פעיל ✓' : 'מצב הצצה (3 שאלות)';
+            planBadge.className = isPaid
+                ? 'px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black'
+                : 'px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-black';
+        }
+
+        if (adminUnlockBtn) {
+            adminUnlockBtn.classList.toggle('hidden', !(user && user.isAdmin && !isPaid && currentRoom !== 'DEMO'));
+        }
+        if (upgradeBtn) {
+            upgradeBtn.classList.toggle('hidden', isPaid || Boolean(user && user.isAdmin));
+            if (upgradeBtn && workspaceState.supportEmail) {
+                upgradeBtn.href = `mailto:${workspaceState.supportEmail}?subject=${encodeURIComponent(`שדרוג אירוע מלא באור האירוע (#${currentRoom})`)}`;
+            }
+        }
+        if (openAuthBtn) openAuthBtn.classList.toggle('hidden', Boolean(user));
+        if (logoutBtn) logoutBtn.classList.toggle('hidden', !user);
+    }
+
+    function toggleAccountDrawer(forceOpen) {
+        const drawer = document.getElementById('proAccountDrawer');
+        const backdrop = document.getElementById('proAccountBackdrop');
+        if (!drawer) return;
+
+        const next = typeof forceOpen === 'boolean' ? forceOpen : !appState.accountDrawerOpen;
+        appState.accountDrawerOpen = next;
+
+        if (next) {
+            toggleDirectorDrawer(false);
+            renderAccountDrawer();
+        }
+        drawer.classList.toggle('is-open', next);
+        if (backdrop) backdrop.classList.toggle('is-open', next);
+    }
+
+    function toggleNewEventForm(forceShow) {
+        const form = document.getElementById('proNewEventForm');
+        if (!form) return;
+        const show = typeof forceShow === 'boolean' ? forceShow : form.classList.contains('hidden');
+        form.classList.toggle('hidden', !show);
+        if (show) document.getElementById('proNewEventTitleInput')?.focus();
+    }
+
+    async function createQuickWorkspaceEvent(event) {
+        if (event) event.preventDefault();
+        if (!workspaceState.user) {
+            openProAuthOverlay();
+            return;
+        }
+        const inp = document.getElementById('proNewEventTitleInput');
+        const btn = document.getElementById('proCreateEventSubmitBtn');
+        const title = (inp ? inp.value : '').trim();
+        if (!title) return;
+
+        if (btn) { btn.disabled = true; btn.textContent = '...'; }
+        try {
+            const res = await fetch('/api/workspace/new-event', {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ hostTitle: title })
+            });
+            const json = await res.json();
+            if (!res.ok || !json || !json.ok || !json.event) {
+                throw new Error((json && json.error) || 'שגיאה ביצירת האירוע');
+            }
+            showToast(`האירוע "${json.event.hostTitle}" מוכן! עובר לאולפן...`);
+            window.location.href = `/studio?room=${encodeURIComponent(json.event.roomCode)}`;
+        } catch (err) {
+            showToast(`⚠️ ${err.message}`);
+            if (btn) { btn.disabled = false; btn.textContent = 'צור'; }
+        }
+    }
+
+    function switchWorkspaceEvent(roomCode) {
+        const clean = String(roomCode || '').trim();
+        if (!clean) return;
+        const data = getData();
+        if (data && String(data.ACTIVE_ROOM_CODE) === clean) {
+            toggleAccountDrawer(false);
+            return;
+        }
+        window.location.href = `/studio?room=${encodeURIComponent(clean)}`;
+    }
+
+    async function saveQuickEventTitle() {
+        const data = getData();
+        const clickers = getClickers();
+        const inp = document.getElementById('proQuickEventTitle');
+        const nextTitle = (inp ? inp.value : '').trim();
+        if (!nextTitle || !data) return;
+
+        data.saveSettings({ eventTitle: nextTitle });
+        syncEventBrandingUI();
+        if (clickers && typeof clickers.syncStateToServer === 'function') {
+            clickers.syncStateToServer();
+        }
+        if (appState.currentView === 'home') {
+            const views = getViews();
+            if (views) views.renderHome();
+        }
+
+        if (workspaceState.user && data.ACTIVE_ROOM_CODE && data.ACTIVE_ROOM_CODE !== 'DEMO') {
+            try {
+                const res = await fetch(`/api/workspace/event/${encodeURIComponent(data.ACTIVE_ROOM_CODE)}/update`, {
+                    method: 'POST',
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ hostTitle: nextTitle })
+                });
+                const json = await res.json();
+                if (res.ok && json && json.ok && Array.isArray(json.events)) {
+                    workspaceState.events = json.events;
+                    workspaceState.activeEvent = json.event || workspaceState.activeEvent;
+                    renderAccountDrawer();
+                }
+            } catch (err) {}
+        }
+
+        showToast('שם האירוע עודכן!');
+    }
+
+    async function setWorkspaceParticipantMode(mode) {
+        const data = getData();
+        const clickers = getClickers();
+        const audio = getAudio();
+        if (!data || typeof data.setParticipantMode !== 'function') return;
+
+        const nextMode = data.setParticipantMode(mode);
+        renderAccountDrawer();
+        renderScoreboard();
+        if (clickers && typeof clickers.syncStateToServer === 'function') {
+            clickers.syncStateToServer();
+        }
+        if (workspaceState.user && data.ACTIVE_ROOM_CODE && data.ACTIVE_ROOM_CODE !== 'DEMO') {
+            fetch(`/api/workspace/event/${encodeURIComponent(data.ACTIVE_ROOM_CODE)}/update`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ participantMode: nextMode })
+            }).catch(() => {});
+        }
+        if (audio) audio.playSfx('click');
+        showToast(nextMode === 'individuals' ? 'מצב קהל גדול (עד 250) הופעל!' : 'מצב קבוצות (2–20) הופעל!');
+    }
+
+    async function unlockCurrentEventAsAdmin() {
+        const data = getData();
+        if (!data || !workspaceState.user || !workspaceState.user.isAdmin) return;
+        const code = data.ACTIVE_ROOM_CODE;
+        try {
+            const res = await fetch(`/api/portal/events/${encodeURIComponent(code)}/unlock`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' })
+            });
+            const json = await res.json();
+            if (!res.ok || !json || !json.ok) {
+                throw new Error((json && json.error) || 'שגיאה בשחרור האירוע');
+            }
+            if (typeof data.setRoomAccessState === 'function') {
+                data.setRoomAccessState({ paid: true, previewOnly: false });
+            }
+            if (workspaceState.activeEvent) {
+                workspaceState.activeEvent.paid = true;
+                workspaceState.activeEvent.previewOnly = false;
+            }
+            renderAccountDrawer();
+            refreshCurrentView(true);
+            showToast('האירוע שוחרר במלואו!');
+        } catch (err) {
+            showToast(`⚠️ ${err.message}`);
+        }
+    }
+
+    function logoutAccount() {
+        try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (e) {}
+        workspaceState.token = '';
+        workspaceState.user = null;
+        workspaceState.events = [];
+        workspaceState.activeEvent = null;
+        toggleAccountDrawer(false);
+        renderAccountDrawer();
+        showToast('התנתקת מהחשבון');
+    }
+
+    function openAccountOrUpgrade() {
+        const modal = document.getElementById('demoUpgradeModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        if (!workspaceState.user) {
+            openProAuthOverlay();
+        } else {
+            toggleAccountDrawer(true);
+        }
+    }
+
+    // =========================================================================
+    // 2D. חלון הזמנת האורחים האחיד (#proShareSheetModal)
+    // =========================================================================
+    function openShareSheet() {
+        const clickers = getClickers();
+        const data = getData();
+        const modal = document.getElementById('proShareSheetModal');
+        if (!modal) return;
+
+        const playUrl = clickers ? clickers.buildOverseasShareUrl() : `${window.location.origin}/play`;
+        const qrSrc = clickers ? clickers.buildQrImageUrl(playUrl) : '';
+        const pin = (data && data.getSettings().familyPin) || '2026';
+
+        const qrImg = document.getElementById('proShareQrImg');
+        const pinBadge = document.getElementById('proSharePinBadge');
+        if (qrImg && qrSrc) qrImg.src = qrSrc;
+        if (pinBadge) pinBadge.textContent = `קוד כניסה: ${pin}`;
+
+        syncPhoneDisplays();
+        appState.shareSheetOpen = true;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeShareSheet() {
+        const modal = document.getElementById('proShareSheetModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        appState.shareSheetOpen = false;
+    }
+
+    function shareToWhatsApp() {
+        const clickers = getClickers();
+        const data = getData();
+        const playUrl = clickers ? clickers.buildOverseasShareUrl() : `${window.location.origin}/play`;
+        const regUrl = clickers && typeof clickers.buildRegisterShareUrl === 'function' ? clickers.buildRegisterShareUrl() : '';
+        const title = (data && typeof data.getEventBranding === 'function') ? data.getEventBranding().eventTitle : 'משחק הקליקרים שלנו';
+        const pin = (data && data.getSettings().familyPin) || '2026';
+
+        const msg = [
+            `🎉 מוזמנים לשחק יחד ב"${title}"!`,
+            ``,
+            `📱 שלט חי בסמארטפון (לוחצים ומשחקים מיד):`,
+            playUrl,
+            ``,
+            regUrl ? `☎️ טלפון כשר? רישום מהיר (10 שנ׳):\n${regUrl}` : '',
+            `🔑 קוד כניסה: ${pin}`
+        ].filter(Boolean).join('\n');
+
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    // =========================================================================
+    // 3. עולמות הצבע ל-8 השלבים, תאורה, Clean TV Mode ומגירת הגדרות מתקדמות
     // =========================================================================
     function applyCandleTheme(themeKey) {
         if (!document || !document.body) return;
@@ -144,7 +812,7 @@
         const subEl = document.getElementById('stageBumperSub');
 
         if (iconEl) iconEl.textContent = theme.icon || stage.icon || '🕯️';
-        if (tagEl) tagEl.textContent = theme.badge || `נר ${stage.id}`;
+        if (tagEl) tagEl.textContent = theme.badge || `שלב ${stage.id}`;
         if (titleEl) titleEl.textContent = theme.title || stage.title;
         if (subEl) subEl.textContent = theme.subtitle || '';
 
@@ -159,7 +827,6 @@
             }
         }
 
-        // הקפאת טיימר כרזת הנר בזמן עצירת תוכנית גלובלית (P)
         const finishBumperWhenReady = () => {
             if (!appState.bumperActive) return;
             if (appState.globalFrozen) {
@@ -194,12 +861,10 @@
         const b = data.getEventBranding();
         const preset = b.preset || {};
         const isMenorah = preset.layout === 'menorah';
-        const icon = preset.icon || '🕎';
+        const icon = preset.icon || '✨';
 
-        // כותרת הלשונית בדפדפן
-        document.title = `${b.eventTitle} ${icon} ${b.eventSubtitle}`;
+        document.title = `${b.eventTitle} ${icon} אור האירוע Pro`;
 
-        // סנכרון אלמנטים ממותגים בסרגל העליון, מסך הפתיחה והפוטר (ככל שקיימים ב-DOM)
         const hdrIcon = document.getElementById('headerBrandIcon');
         const hdrLogo = document.getElementById('headerBrandLogo');
         const hdrTitle = document.getElementById('headerBrandTitle');
@@ -224,15 +889,13 @@
         const gateIcon = document.getElementById('gateBrandIcon');
         const gateBadge = document.getElementById('gateBrandBadge');
         const gateTitle = document.getElementById('gateBrandTitle');
-        const gateHomeBtn = document.getElementById('gateGoHomeBtn');
-        if (gateIcon) gateIcon.textContent = `${icon}🎬`;
-        if (gateBadge) gateBadge.textContent = `שידור חי מהאולפן v5.0 • ${b.eventSubtitle}`;
-        if (gateTitle) gateTitle.textContent = `${b.eventTitle} – מהדורת האולפן!`;
-        if (gateHomeBtn) gateHomeBtn.textContent = isMenorah ? '🕎 ישר לחנוכייה!' : `${icon} ישר למסך האירוע!`;
+        if (gateIcon) gateIcon.textContent = icon;
+        if (gateBadge) gateBadge.textContent = `${b.eventSubtitle} • שידור חי`;
+        if (gateTitle) gateTitle.textContent = b.eventTitle;
 
         const footerHomeBtn = document.getElementById('footerHomeBtn');
         if (footerHomeBtn) {
-            footerHomeBtn.textContent = isMenorah ? '🕎 חנוכייה' : `${icon} מסך האירוע`;
+            footerHomeBtn.textContent = isMenorah ? 'חנוכייה' : 'במה ראשית';
         }
     }
 
@@ -257,9 +920,11 @@
             obsidian: '🌑 תאורה: כהה עמוק (D)'
         };
         const btn = document.getElementById('themeToggleBtn');
-        if (btn) {
-            btn.textContent = labels[resolved] || labels.studio;
-        }
+        if (btn) btn.textContent = labels[resolved] || labels.studio;
+
+        document.querySelectorAll('#proAccountDrawer [data-pro-theme]').forEach((el) => {
+            el.classList.toggle('is-active', el.getAttribute('data-pro-theme') === resolved);
+        });
         syncFloatingPillUI();
     }
 
@@ -277,16 +942,16 @@
 
         if (audio) audio.playSfx('click');
         const toastByTheme = {
-            studio: '🎭 תאורת אולפן מואר וחי (ברירת מחדל)',
-            daylight: '☀️ מצב "אולם מואר" (שמנת וזהב – ניראות חדה באור יום!)',
-            obsidian: '🌑 מצב כהה עמוק (למקרן בחדר חשוך)'
+            studio: 'תאורת אולפן מואר',
+            daylight: 'תאורת אולם מואר (בהיר)',
+            obsidian: 'תאורה כהה עמוקה'
         };
         showToast(toastByTheme[next] || toastByTheme.studio);
         return next;
     }
 
     // =========================================================================
-    // 3C. גלולת 4 הכפתורים הנעלמת (#floatingMiniPill – טייס אוטומטי ללא הפרעות)
+    // 3C. גלולת 4 הכפתורים הנעלמת (#floatingMiniPill)
     // =========================================================================
     function syncFloatingPillUI() {
         const pauseBtn = document.getElementById('pillPauseBtn');
@@ -304,7 +969,7 @@
         }
         if (themeBtn) {
             const curTheme = (data && data.getSettings().theme) || 'studio';
-            themeBtn.textContent = curTheme === 'daylight' ? '☀️ מואר' : curTheme === 'obsidian' ? '🌑 כהה' : '🎭 אולפן';
+            themeBtn.textContent = curTheme === 'daylight' ? '☀️ בהיר' : curTheme === 'obsidian' ? '🌑 כהה' : '🎭 אולפן';
         }
     }
 
@@ -336,7 +1001,7 @@
     }
 
     // =========================================================================
-    // 3D. אכיפת מצב הצצה מבוקר (DEMO – 3 שאלות), שלט-ספה ובדיקת אולפן ב-30 שנ׳
+    // 3D. אכיפת מצב הצצה מבוקר (DEMO – 3 שאלות), שלט-ספה ובדיקת אולפן
     // =========================================================================
     function showDemoUpgradeModal() {
         const clickers = getClickers();
@@ -352,38 +1017,7 @@
         if (modal) {
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            return;
         }
-
-        // גיבוי אלגנטי ב-customModal עד להשלמת שלב 6 ב-index.html
-        const custom = document.getElementById('customModal');
-        const iconEl = document.getElementById('modalIcon');
-        const titleEl = document.getElementById('modalTitle');
-        const textEl = document.getElementById('modalText');
-        const btnsEl = document.getElementById('modalButtons');
-        if (!custom) {
-            showToast('🔒 סיימתם את 3 שאלות ההצצה! עברו ל-/portal לפתיחת האירוע המלא.');
-            return;
-        }
-        if (iconEl) iconEl.textContent = '🎉🔒';
-        if (titleEl) titleEl.textContent = 'אהבתם את ההצצה החיה?';
-        if (textEl) {
-            textEl.textContent = 'במצב הצצה פתוחות 3 שאלות טעימה בשלב 1. פתחו את האירוע המלא שלכם בפורטל ותיהנו מכל 8 השלבים, אשף ה-AI ב-60 שנ׳, טלפונים כשרים וקהל עד 200 משתתפים!';
-        }
-        if (btnsEl) {
-            btnsEl.innerHTML = `
-                <button onclick="GameApp.closeDemoUpgradeModal()"
-                        class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
-                    חזרה למסך הראשי
-                </button>
-                <a href="/portal"
-                   class="px-6 py-2.5 rounded-xl bg-gradient-to-l from-amber-400 to-yellow-300 text-slate-950 font-black text-sm shadow-lg transition">
-                    🚀 פתח אירוע מלא עכשיו!
-                </a>
-            `;
-        }
-        custom.classList.remove('hidden');
-        custom.classList.add('flex');
     }
 
     function closeDemoUpgradeModal() {
@@ -407,7 +1041,7 @@
         if (!cmd) return;
 
         if (cmd === 'toggle_freeze') {
-            toggleGlobalFreeze('שלט-ספה 🛋️');
+            toggleGlobalFreeze('שלט-ספה');
             return;
         }
         if (cmd === 'toggle_mute') {
@@ -421,7 +1055,6 @@
         }
         if (cmd === 'prev') {
             prevItem();
-            showToast('🛋️ שלט-ספה: חזרה אחורה');
             return;
         }
         if (cmd === 'skip_read' && clickers) {
@@ -435,7 +1068,6 @@
         if (cmd === 'next') {
             if (appState.globalFrozen) setGlobalFreeze(false);
             handleSmartAdvanceKey();
-            showToast('🛋️ שלט-ספה: צעד קדימה ⏭️');
         }
     }
 
@@ -450,9 +1082,9 @@
         const wsOk = Boolean(clickers && typeof clickers.isConnected === 'function' && clickers.isConnected());
         showToast(
             wsOk
-                ? '🎬 בדיקת אולפן עברה בהצלחה! ✅ רמקול פעיל, גרפיקה חדה ושרת הענן מחובר!'
-                : '🎬 רמקול וגרפיקה פעילים ✅ (השרת בענן מתחבר כעת...)',
-            4200
+                ? 'בדיקת אולפן עברה בהצלחה ✅ רמקול, גרפיקה וענן מחוברים!'
+                : 'רמקול וגרפיקה פעילים ✅ (מתחבר לענן...)',
+            4000
         );
     }
 
@@ -469,18 +1101,9 @@
         const cleanBtn = document.getElementById('cleanTvToggleBtn');
         if (cleanBtn) {
             cleanBtn.textContent = cleanOn ? '📺 מסך נקי: פעיל' : '📺 מסך נקי: כבוי';
-            cleanBtn.className = cleanOn
-                ? 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-400/55 text-emerald-200 text-xs font-black transition'
-                : 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-300 text-xs font-black transition';
         }
 
-        const roastBtn = document.getElementById('roastQuickToggleBtn');
         const roastLbl = document.getElementById('roastQuickToggleLabel');
-        if (roastBtn) {
-            roastBtn.className = roastsOn
-                ? 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/60 text-fuchsia-200 text-xs font-black transition'
-                : 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-400 text-xs font-black opacity-75 transition';
-        }
         if (roastLbl) {
             roastLbl.textContent = roastsOn ? 'עקיצות: פעיל' : 'עקיצות: כבוי';
         }
@@ -495,9 +1118,7 @@
         appState.drawerOpen = next;
 
         drawer.classList.toggle('drawer-open', next);
-        if (backdrop) {
-            backdrop.classList.toggle('hidden', !next);
-        }
+        if (backdrop) backdrop.classList.toggle('hidden', !next);
         if (next) {
             syncDrawerTogglesUI();
             syncAutoDjUI();
@@ -514,7 +1135,7 @@
         if (data) data.saveSettings({ cleanTvMode: next });
         syncDrawerTogglesUI();
         if (audio) audio.playSfx('click');
-        showToast(next ? '📺 מצב שידור נקי הופעל (אפס עומס על המסך)' : '🎛️ מוצגים כפתורי שליטה נוספים על הבמה');
+        showToast(next ? 'מצב מסך נקי הופעל' : 'מוצגים כפתורי שליטה נוספים');
         return next;
     }
 
@@ -527,7 +1148,7 @@
         if (data) data.saveSettings({ aiRoastsEnabled: next });
         syncDrawerTogglesUI();
         if (audio) audio.playSfx('click');
-        showToast(next ? '😈 עקיצות AI הומוריסטיות הופעלו!' : '🔇 עקיצות AI הושתקו');
+        showToast(next ? 'עקיצות AI הופעלו' : 'עקיצות AI הושתקו');
         return next;
     }
 
@@ -536,28 +1157,15 @@
         const st = stateOverride || (audio && typeof audio.getHybridAiState === 'function' ? audio.getHybridAiState() : null);
         if (!st) return;
 
-        const btn = document.getElementById('hybridAiQuickToggleBtn');
         const lbl = document.getElementById('hybridAiQuickToggleLabel');
         const pill = document.getElementById('hybridAiQuickStatusPill');
 
-        if (btn) {
-            btn.className = st.enabled
-                ? 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 text-xs font-black transition'
-                : 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-400 text-xs font-black opacity-75 transition';
-        }
-        if (lbl) {
-            lbl.textContent = st.enabled ? 'שדרן AI היברידי: פעיל' : 'שדרן AI היברידי: מושהה';
-        }
+        if (lbl) lbl.textContent = st.enabled ? '🤖 שדרן AI היברידי: פעיל' : '🤖 שדרן AI היברידי: מושהה';
         if (pill) {
-            if (!st.enabled) {
-                pill.textContent = 'מושהה';
-            } else if (st.status === 'ready') {
-                pill.textContent = `מוכן (${st.cachedCount})`;
-            } else if (st.status === 'precaching') {
-                pill.textContent = 'מכין שמות...';
-            } else {
-                pill.textContent = 'היברידי';
-            }
+            if (!st.enabled) pill.textContent = 'מושהה';
+            else if (st.status === 'ready') pill.textContent = `מוכן (${st.cachedCount})`;
+            else if (st.status === 'precaching') pill.textContent = 'מכין...';
+            else pill.textContent = 'היברידי';
         }
     }
 
@@ -586,25 +1194,17 @@
     function triggerManualAiCommentary() {
         const data = getData();
         const clickers = getClickers();
-        if (!clickers || typeof clickers.triggerLiveAiCommentary !== 'function') {
-            showToast('ℹ️ שדרן ה-AI החי עדיין נטען...');
-            return;
-        }
+        if (!clickers || typeof clickers.triggerLiveAiCommentary !== 'function') return;
 
         toggleDirectorDrawer(false);
-        const sorted = data && typeof data.getSortedHousesSnapshot === 'function'
-            ? data.getSortedHousesSnapshot()
-            : [];
+        const sorted = data && typeof data.getSortedHousesSnapshot === 'function' ? data.getSortedHousesSnapshot() : [];
         const leader = sorted[0] || null;
         const runnerUp = sorted[1] || null;
-        const gap = leader && runnerUp
-            ? Math.max(0, Number(leader.score || 0) - Number(runnerUp.score || 0))
-            : 0;
-        const eventType = gap > 0 && gap <= 25 ? 'close_race' : 'fast_king';
+        const gap = leader && runnerUp ? Math.max(0, Number(leader.score || 0) - Number(runnerUp.score || 0)) : 0;
 
-        showToast('🤖🎙️ שדרן ה-AI מנסח פרשנות חיה על הצמרת...');
+        showToast('שדרן ה-AI מנסח פרשנות חיה...');
         clickers.triggerLiveAiCommentary({
-            eventType,
+            eventType: gap > 0 && gap <= 25 ? 'close_race' : 'fast_king',
             winnerName: leader ? (leader.shortName || leader.name) : '',
             leaderName: leader ? (leader.shortName || leader.name) : '',
             prevLeaderName: runnerUp ? (runnerUp.shortName || runnerUp.name) : '',
@@ -629,23 +1229,8 @@
             audio.playHybridHouseVoice(roomCode, roast.houseId, 'roast', {
                 interrupt: true,
                 visualFallbackMs: 4400,
-                onStart: () => {
-                    if (clickers) clickers.showAiRoastBanner(roast);
-                },
-                onEnd: () => {
-                    if (clickers) clickers.hideAiRoastBanner();
-                }
-            });
-        } else if (audio && typeof audio.playHouseVoice === 'function') {
-            audio.playHouseVoice(roast.houseId, 'roast', {
-                interrupt: true,
-                visualFallbackMs: 4400,
-                onStart: () => {
-                    if (clickers) clickers.showAiRoastBanner(roast);
-                },
-                onEnd: () => {
-                    if (clickers) clickers.hideAiRoastBanner();
-                }
+                onStart: () => { if (clickers) clickers.showAiRoastBanner(roast); },
+                onEnd: () => { if (clickers) clickers.hideAiRoastBanner(); }
             });
         } else if (clickers) {
             clickers.showAiRoastBanner(roast, 4400);
@@ -658,15 +1243,11 @@
         const audio = getAudio();
         const clickers = getClickers();
 
-        if (appState.globalFrozen) {
-            setGlobalFreeze(false);
-        }
+        if (appState.globalFrozen) setGlobalFreeze(false);
         if (clickers && typeof clickers.getPhase === 'function' && clickers.getPhase() !== 'idle') {
             clickers.stopRound('podium');
         }
-        if (audio && typeof audio.unlockAudio === 'function') {
-            audio.unlockAudio();
-        }
+        if (audio && typeof audio.unlockAudio === 'function') audio.unlockAudio();
         if (views && typeof views.startFinaleThanksCeremony === 'function') {
             views.startFinaleThanksCeremony();
         }
@@ -677,41 +1258,21 @@
         const views = getViews();
         const audio = getAudio();
 
-        if (appState.globalFrozen) {
-            setGlobalFreeze(false);
-        }
+        if (appState.globalFrozen) setGlobalFreeze(false);
         if (views && typeof views.showFinaleCard === 'function') {
-            views.showFinaleCard(
-                icon || '❤️🕎',
-                title || 'תודה למשפחת תורג׳מן!',
-                subtitle || '',
-                'הוקרה מהלב • משפחת תורג׳מן'
-            );
+            views.showFinaleCard(icon || '❤️✨', title || 'תודה ענקית!', subtitle || '', 'הוקרה מהלב');
         }
         if (audio) {
             if (typeof audio.unlockAudio === 'function') audio.unlockAudio();
             if (typeof audio.burstGoldSparks === 'function') audio.burstGoldSparks(65);
             if (clipKey && typeof audio.playHost === 'function') {
-                audio.playHost(clipKey, {
-                    interrupt: true,
-                    maxDurationMs: 28000,
-                    onEnd: () => {
-                        if (
-                            clipKey === 'host_thanks_mom_special' ||
-                            clipKey === 'host_thanks_dad_special' ||
-                            clipKey === 'host_thanks_parents_main'
-                        ) {
-                            audio.playSoundboard('applause');
-                            audio.burstGoldSparks(55);
-                        }
-                    }
-                });
+                audio.playHost(clipKey, { interrupt: true, maxDurationMs: 28000 });
             }
         }
     }
 
     // =========================================================================
-    // 3B. חיווט פקדי Auto-DJ ותזמון המוזיקה במגירת הבמאי (v3.7)
+    // 3B. חיווט Auto-DJ במגירת ההגדרות המתקדמות
     // =========================================================================
     function syncAutoDjUI(stateOverride) {
         const audio = getAudio();
@@ -720,23 +1281,16 @@
 
         const nowLbl = document.getElementById('bgmNowPlayingLabel');
         if (nowLbl) {
-            const labelText = st.bgmPlaying
-                ? (st.currentBgmLabel || '🎵 מתנגן')
+            nowLbl.textContent = st.bgmPlaying
+                ? (st.currentBgmLabel || 'מתנגן')
                 : (st.currentBgmLabel && st.currentBgmLabel !== 'מושהה' ? `⏸️ ${st.currentBgmLabel}` : 'מושהה');
-            nowLbl.textContent = labelText;
         }
 
-        const autoDjEl = document.getElementById('toggleAutoDj');
-        if (autoDjEl) autoDjEl.checked = Boolean(st.autoDjEnabled);
-
-        const candleEl = document.getElementById('toggleCandleBgm');
-        if (candleEl) candleEl.checked = Boolean(st.candleBgmEnabled);
-
-        const midEl = document.getElementById('toggleMidgameTrance');
-        if (midEl) midEl.checked = Boolean(st.midgameTranceAfterCandle4);
-
-        const duckEl = document.getElementById('toggleAutoDucking');
-        if (duckEl) duckEl.checked = Boolean(st.autoDuckingEnabled);
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+        setChk('toggleAutoDj', st.autoDjEnabled);
+        setChk('toggleCandleBgm', st.candleBgmEnabled);
+        setChk('toggleMidgameTrance', st.midgameTranceAfterCandle4);
+        setChk('toggleAutoDucking', st.autoDuckingEnabled);
 
         const pct = Math.max(5, Math.min(100, Math.round((Number(st.bgmVolume ?? 0.35)) * 100)));
         const volSlider = document.getElementById('bgmVolumeSlider');
@@ -744,19 +1298,11 @@
         if (volSlider && Number(volSlider.value) !== pct) volSlider.value = String(pct);
         if (volPct) volPct.textContent = `${pct}%`;
 
-        // סנכרון שקט גם עם סליידר העוצמה בחלונית ההגדרות (אם פתוחה)
-        const settingsVolSlider = document.getElementById('settingBgmVolume');
-        const settingsVolVal = document.getElementById('settingBgmVolumeVal');
-        if (settingsVolSlider && Number(settingsVolSlider.value) !== pct) settingsVolSlider.value = String(pct);
-        if (settingsVolVal) settingsVolVal.textContent = `${pct}%`;
-
-        // הדגשת הכפתור הפעיל מבין כפתורי השליפה המהירה במגירת הבמאי
         document.querySelectorAll('#autoDjDrawerSection [data-bgm-track]').forEach((btn) => {
             const key = btn.getAttribute('data-bgm-track');
             const isActive = Boolean(st.bgmPlaying && st.currentBgmKey && key === st.currentBgmKey);
             btn.classList.toggle('ring-2', isActive);
             btn.classList.toggle('ring-amber-300', isActive);
-            btn.classList.toggle('brightness-125', isActive);
         });
     }
 
@@ -770,65 +1316,25 @@
         const audio = getAudio();
         if (!audio) return;
 
-        // טעינת גיבוי מ-localStorage במידת הצורך
         try {
             const savedRaw = window.localStorage.getItem(STORAGE_AUTODJ_PREFS_KEY);
             if (savedRaw) {
                 const parsed = JSON.parse(savedRaw);
-                if (typeof parsed.autoDjEnabled === 'boolean' && typeof audio.setAutoDjEnabled === 'function') {
-                    audio.setAutoDjEnabled(parsed.autoDjEnabled);
-                }
-                if (typeof parsed.candleBgmEnabled === 'boolean' && typeof audio.setCandleBgmEnabled === 'function') {
-                    audio.setCandleBgmEnabled(parsed.candleBgmEnabled);
-                }
-                if (typeof parsed.midgameTranceAfterCandle4 === 'boolean' && typeof audio.setMidgameTranceEnabled === 'function') {
-                    audio.setMidgameTranceEnabled(parsed.midgameTranceAfterCandle4);
-                }
-                if (typeof parsed.autoDuckingEnabled === 'boolean' && typeof audio.setAutoDuckingEnabled === 'function') {
-                    audio.setAutoDuckingEnabled(parsed.autoDuckingEnabled);
-                }
+                if (typeof parsed.autoDjEnabled === 'boolean' && typeof audio.setAutoDjEnabled === 'function') audio.setAutoDjEnabled(parsed.autoDjEnabled);
+                if (typeof parsed.candleBgmEnabled === 'boolean' && typeof audio.setCandleBgmEnabled === 'function') audio.setCandleBgmEnabled(parsed.candleBgmEnabled);
+                if (typeof parsed.midgameTranceAfterCandle4 === 'boolean' && typeof audio.setMidgameTranceEnabled === 'function') audio.setMidgameTranceEnabled(parsed.midgameTranceAfterCandle4);
+                if (typeof parsed.autoDuckingEnabled === 'boolean' && typeof audio.setAutoDuckingEnabled === 'function') audio.setAutoDuckingEnabled(parsed.autoDuckingEnabled);
             }
         } catch (err) {}
 
-        const autoDjEl = document.getElementById('toggleAutoDj');
-        if (autoDjEl) {
-            autoDjEl.addEventListener('change', () => {
-                const enabled = Boolean(autoDjEl.checked);
-                if (typeof audio.setAutoDjEnabled === 'function') audio.setAutoDjEnabled(enabled);
-                audio.playSfx('click');
-                showToast(enabled ? '🤖 Auto-DJ אוטומטי הופעל!' : '🎛️ Auto-DJ הועבר לשליטה ידנית');
-            });
-        }
-
-        const candleEl = document.getElementById('toggleCandleBgm');
-        if (candleEl) {
-            candleEl.addEventListener('change', () => {
-                const enabled = Boolean(candleEl.checked);
-                if (typeof audio.setCandleBgmEnabled === 'function') audio.setCandleBgmEnabled(enabled);
-                audio.playSfx('click');
-                showToast(enabled ? '🕯️ פסקול ייחודי לכל נר הופעל!' : '🎧 נרות 1–8 ינגנו מוזיקת רקע אחידה');
-            });
-        }
-
-        const midEl = document.getElementById('toggleMidgameTrance');
-        if (midEl) {
-            midEl.addEventListener('change', () => {
-                const enabled = Boolean(midEl.checked);
-                if (typeof audio.setMidgameTranceEnabled === 'function') audio.setMidgameTranceEnabled(enabled);
-                audio.playSfx('click');
-                showToast(enabled ? '🔥 הפסקת טראנס אוטומטית בסיום נר 4 פעילה!' : 'ℹ️ הפסקת טראנס אוטומטית בנר 4 כובתה');
-            });
-        }
-
-        const duckEl = document.getElementById('toggleAutoDucking');
-        if (duckEl) {
-            duckEl.addEventListener('change', () => {
-                const enabled = Boolean(duckEl.checked);
-                if (typeof audio.setAutoDuckingEnabled === 'function') audio.setAutoDuckingEnabled(enabled);
-                audio.playSfx('click');
-                showToast(enabled ? '🎙️ הנמכה אוטומטית לקריין (Auto-Ducking) פעילה!' : '🔊 Auto-Ducking כובה');
-            });
-        }
+        const bindChk = (id, fn) => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', () => { fn(Boolean(el.checked)); audio.playSfx('click'); });
+        };
+        bindChk('toggleAutoDj', (v) => audio.setAutoDjEnabled && audio.setAutoDjEnabled(v));
+        bindChk('toggleCandleBgm', (v) => audio.setCandleBgmEnabled && audio.setCandleBgmEnabled(v));
+        bindChk('toggleMidgameTrance', (v) => audio.setMidgameTranceEnabled && audio.setMidgameTranceEnabled(v));
+        bindChk('toggleAutoDucking', (v) => audio.setAutoDuckingEnabled && audio.setAutoDuckingEnabled(v));
 
         const volSlider = document.getElementById('bgmVolumeSlider');
         if (volSlider) {
@@ -836,11 +1342,7 @@
                 const pct = Math.max(5, Math.min(100, Number(volSlider.value) || 35));
                 const volPct = document.getElementById('bgmVolumePercent');
                 if (volPct) volPct.textContent = `${pct}%`;
-                if (typeof audio.setBgmMasterVolume === 'function') {
-                    audio.setBgmMasterVolume(pct / 100);
-                } else if (typeof audio.setBgmVolume === 'function') {
-                    audio.setBgmVolume(pct / 100);
-                }
+                if (typeof audio.setBgmMasterVolume === 'function') audio.setBgmMasterVolume(pct / 100);
             });
         }
 
@@ -849,31 +1351,25 @@
                 const trackKey = btn.getAttribute('data-bgm-track');
                 if (!trackKey) return;
                 if (typeof audio.unlockAudio === 'function') audio.unlockAudio();
-                if (typeof audio.playBgmByTrackKey === 'function') {
-                    audio.playBgmByTrackKey(trackKey, 1400);
-                }
+                if (typeof audio.playBgmByTrackKey === 'function') audio.playBgmByTrackKey(trackKey, 1400);
             });
         });
 
         const fadeOutBtn = document.getElementById('bgmFadeOutBtn');
         if (fadeOutBtn) {
             fadeOutBtn.addEventListener('click', () => {
-                if (typeof audio.fadeOutBgm === 'function') {
-                    audio.fadeOutBgm(1800);
-                    showToast('🔇 מבצע דעיכה רכה ועוצר את מוזיקת הרקע...');
-                }
+                if (typeof audio.fadeOutBgm === 'function') audio.fadeOutBgm(1800);
             });
         }
 
         if (typeof audio.onAutoDjChange === 'function') {
             audio.onAutoDjChange((st) => syncAutoDjUI(st));
         }
-
         syncAutoDjUI();
     }
 
     // =========================================================================
-    // 4. כפתור חירום גלובלי: "⏸️ עצור תוכנית / המשך" (P)
+    // 4. הקפאת תוכנית גלובלית (P)
     // =========================================================================
     function updateGlobalFreezeUI() {
         const frozen = appState.globalFrozen;
@@ -887,17 +1383,8 @@
             banner.classList.toggle('flex', frozen);
         }
 
-        const btn = document.getElementById('globalFreezeBtn');
         const icon = document.getElementById('globalFreezeIcon');
-        const label = document.getElementById('globalFreezeLabel');
-
-        if (btn) {
-            btn.className = frozen
-                ? 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 border border-emerald-200 text-slate-950 text-xs font-black shadow-lg animate-pulse transition shrink-0'
-                : 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/70 text-amber-200 text-xs font-black transition shrink-0';
-        }
         if (icon) icon.textContent = frozen ? '▶️' : '⏸️';
-        if (label) label.textContent = frozen ? 'המשך תוכנית' : 'עצור תוכנית';
         syncFloatingPillUI();
     }
 
@@ -921,7 +1408,7 @@
                 clickers.setGlobalFreeze(true, reason);
             }
             updateGlobalFreezeUI();
-            showToast('⏸️ התוכנית נעצרה זמנית – לחצו P או "▶️ המשך תוכנית" כשמוכנים');
+            showToast('⏸️ התוכנית בהפסקה');
         } else {
             appState.globalFrozen = false;
             if (clickers && typeof clickers.setGlobalFreeze === 'function') {
@@ -932,7 +1419,7 @@
                 audio.playSfx('unfreeze');
             }
             updateGlobalFreezeUI();
-            showToast('▶️ התוכנית ממשיכה מאותה שנייה!');
+            showToast('▶️ ממשיכים!');
         }
 
         return appState.globalFrozen;
@@ -943,9 +1430,9 @@
     }
 
     // =========================================================================
-    // 5. הזנקת שידור חי (מתוקן v3.5: host_welcome.mp3 מתנגן במלואו ללא קטיעה!)
+    // 5. הזנקת שידור חי
     // =========================================================================
-    function startStudioBroadcast(enterFullscreen = true, targetView = 'lobby') {
+    function startStudioBroadcast(enterFullscreen = true, targetView = 'home') {
         appState.broadcastStarted = true;
 
         const gate = document.getElementById('studioStartGate');
@@ -963,16 +1450,10 @@
         }
 
         const audio = getAudio();
-        const branding = getData() && typeof getData().getEventBranding === 'function'
-            ? getData().getEventBranding()
-            : { eventTitle: 'אור האירוע' };
-
         if (targetView === 'lobby') {
             openLobby({ keepHostVoice: true });
-            showToast('🏠 לובי החיבורים פתוח – רואים בזמן אמת מי מחובר!');
         } else {
             goHome({ keepHostVoice: true });
-            showToast(`🎬 השידור החי של "${branding.eventTitle}" יצא לדרך!`);
         }
 
         if (audio) {
@@ -986,7 +1467,7 @@
     }
 
     // =========================================================================
-    // 6. ניווט בין הלובי החי, החנוכייה, הנרות, מצעד המהפכים והפודיום
+    // 6. ניווט בין הלובי, הבמה הראשית, השלבים, מצעד המהפכים והפודיום
     // =========================================================================
     function openLobby(opts = {}) {
         const clickers = getClickers();
@@ -1003,9 +1484,7 @@
         appState.activeItemIndex = 0;
         clearVotedMarks();
 
-        if (views && typeof views.renderLobby === 'function') {
-            views.renderLobby();
-        }
+        if (views && typeof views.renderLobby === 'function') views.renderLobby();
         syncPhoneDisplays();
     }
 
@@ -1059,7 +1538,6 @@
             return;
         }
 
-        // v5.0: אכיפת מצב הצצה מבוקר (DEMO / טיוטה – 3 שאלות בשלב 1 בלבד)
         if (typeof data.isStageAllowedInPreview === 'function' && !data.isStageAllowedInPreview(stage.id)) {
             showDemoUpgradeModal();
             return;
@@ -1171,6 +1649,11 @@
         const views = getViews();
         if (!data) return;
 
+        if (appState.currentView === 'lobby') {
+            openStage(1, 0);
+            return;
+        }
+
         if (appState.currentView === 'home') {
             const stages = data.getStages();
             const isPreview = typeof data.isPreviewOnly === 'function' && data.isPreviewOnly();
@@ -1178,20 +1661,14 @@
                 !data.isCandleLit(s.id) &&
                 (typeof data.isStageAllowedInPreview !== 'function' || data.isStageAllowedInPreview(s.id))
             );
-            if (nextUnlit) {
-                openStage(nextUnlit.id, 0);
-            } else if (isPreview) {
-                openStage(1, 0);
-            } else {
-                openPodium();
-            }
+            if (nextUnlit) openStage(nextUnlit.id, 0);
+            else if (isPreview) openStage(1, 0);
+            else openPodium();
             return;
         }
 
         if (appState.currentView === 'stage' && appState.activeStageId === 7) {
-            if (views && typeof views.spinWheel === 'function') {
-                views.spinWheel();
-            }
+            if (views && typeof views.spinWheel === 'function') views.spinWheel();
             return;
         }
 
@@ -1203,7 +1680,10 @@
                 const firstChoiceId = (st8 && Array.isArray(st8.choices) && st8.choices[0] && st8.choices[0].id) || 'sufganiya';
                 views.triggerNoaChoice(firstChoiceId);
             }
+            return;
         }
+
+        handleSmartAdvanceKey();
     }
 
     function refreshCurrentView(skipGoldenAlert = false) {
@@ -1211,11 +1691,9 @@
         syncEventBrandingUI();
         syncDrawerTogglesUI();
         renderScoreboard();
-        if (appState.currentView === 'lobby') {
-            openLobby();
-        } else if (appState.currentView === 'home') {
-            goHome();
-        } else if (appState.currentView === 'stage' && appState.activeStageId) {
+        if (appState.currentView === 'lobby') openLobby();
+        else if (appState.currentView === 'home') goHome();
+        else if (appState.currentView === 'stage' && appState.activeStageId) {
             openStage(appState.activeStageId, appState.activeItemIndex, {
                 skipGoldenAlert: Boolean(skipGoldenAlert),
                 skipBumper: true
@@ -1231,7 +1709,7 @@
     }
 
     // =========================================================================
-    // 7. לוח הניקוד התחתון החכם (2–20 קבוצות, ומעל 20 מציג אוטומטית Top 10!)
+    // 7. לוח הניקוד התחתון החכם (2–20 קבוצות, או Top 10 לקהל גדול עד 250)
     // =========================================================================
     function renderScoreboard(scoreDeltas = {}) {
         const grid = document.getElementById('scoreboardGrid');
@@ -1246,10 +1724,10 @@
         const modeBadge = document.getElementById('scoreboardModeBadge');
         if (modeBadge) {
             if (sb.isTopSlice) {
-                modeBadge.textContent = `🏟️ Top 10 מתוך ${sb.totalCount} משתתפים`;
+                modeBadge.textContent = `Top 10 מתוך ${sb.totalCount}`;
                 modeBadge.classList.remove('hidden');
             } else if (typeof data.isIndividualsMode === 'function' && data.isIndividualsMode()) {
-                modeBadge.textContent = `🏟️ מצב יחידים (${sb.totalCount} מחוברים)`;
+                modeBadge.textContent = `${sb.totalCount} משתתפים`;
                 modeBadge.classList.remove('hidden');
             } else {
                 modeBadge.classList.add('hidden');
@@ -1259,8 +1737,8 @@
         if (houses.length === 0) {
             grid.className = 'w-full';
             grid.innerHTML = `
-                <div class="rounded-xl bg-slate-900/75 border border-sky-400/35 px-4 py-2 text-center text-xs font-bold text-sky-200">
-                    🏟️ מצב קהל גדול / יחידים פתוח (עד 250 משתתפים) — כל שחקן שמצטרף ב-/play או ב-/register יופיע כאן אוטומטית!
+                <div class="rounded-xl bg-white/5 border border-white/10 px-4 py-2 text-center text-xs font-bold text-sky-200">
+                    מצב קהל גדול פתוח (עד 250 משתתפים) — לחץ "הזמן אורחים" להצגת הברקוד
                 </div>
             `;
             return;
@@ -1282,8 +1760,8 @@
                 <div id="houseCard_${h.id}"
                      onclick="GameApp.adjustScore(${h.id}, 5)"
                      class="house-card ${isLeading ? 'house-card-leading' : ''} ${hasVoted ? 'house-card-voted' : ''} rounded-xl ${isCompact ? 'px-1.5 py-1' : 'px-2 py-1.5'} cursor-pointer flex items-center justify-between gap-1 select-none"
-                     title="${escapeHtml(h.name)} • לחץ להוספת +5 נק׳">
-                    ${delta > 0 ? `<span class="score-float-pop">+${delta} נק׳</span>` : ''}
+                     title="${escapeHtml(h.name)} • +5 נק׳">
+                    ${delta > 0 ? `<span class="score-float-pop">+${delta}</span>` : ''}
 
                     <div class="flex items-center gap-1 min-w-0">
                         ${rankPrefix}
@@ -1296,14 +1774,14 @@
                                 <span class="font-display font-black ${isCompact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'} ${isLeading ? 'text-yellow-300' : 'text-amber-300'}">
                                     ${score}
                                 </span>
-                                ${h.streak >= 2 ? `<span class="text-[10px] font-black text-orange-400" title="רצף תשובות נכונות">🔥${h.streak}</span>` : ''}
+                                ${h.streak >= 2 ? `<span class="text-[10px] font-black text-orange-400">🔥${h.streak}</span>` : ''}
                             </div>
                         </div>
                     </div>
 
                     <button onclick="event.stopPropagation(); GameApp.adjustScore(${h.id}, -5)"
                             class="w-5 h-5 rounded-md bg-slate-950/75 hover:bg-rose-600 text-slate-400 hover:text-white text-xs font-black flex items-center justify-center shrink-0 transition"
-                            title="הורד 5 נק׳">
+                            title="-5 נק׳">
                         −
                     </button>
                 </div>
@@ -1346,7 +1824,7 @@
     }
 
     // =========================================================================
-    // 8. חלוניות אישור, עזרת קיצורי מקלדת (?) ומסך מלא
+    // 8. חלוניות אישור, קיצורי מקלדת ומסך מלא
     // =========================================================================
     function toggleShortcutsModal(forceOpen) {
         const modal = document.getElementById('shortcutsModal');
@@ -1363,33 +1841,17 @@
         const titleEl = document.getElementById('modalTitle');
         const textEl = document.getElementById('modalText');
         const btnsEl = document.getElementById('modalButtons');
-
         if (!modal) return;
 
-        const data = getData();
-        const housesCount = data ? data.getHouses().length : 10;
-        const unitPlural = (data && typeof data.getEventBranding === 'function')
-            ? data.getEventBranding().stageUnitPlural
-            : 'נרות';
-
         if (iconEl) iconEl.textContent = '🔄';
-        if (titleEl) titleEl.textContent = 'איפוס ניקוד והתקדמות המשחק';
-        if (textEl) {
-            textEl.textContent = `האם לאפס את הניקוד של כל ${housesCount} הקבוצות ואת ה${unitPlural} שהושלמו כדי להתחיל משחק חדש? (השאלות, המיתוג, מספר הטלפון, קוד ה-PIN ומיפוי הטלפונים יישמרו).`;
-        }
+        if (titleEl) titleEl.textContent = 'איפוס ניקוד המשחק';
+        if (textEl) textEl.textContent = 'לאפס את כל הניקוד ולהתחיל משחק חדש? (השאלות והגדרות האירוע יישמרו).';
         if (btnsEl) {
             btnsEl.innerHTML = `
-                <button onclick="GameApp.closeModal()"
-                        class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
-                    ביטול
-                </button>
-                <button onclick="GameApp.confirmResetGame()"
-                        class="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-lg transition">
-                    כן, אפס משחק!
-                </button>
+                <button onclick="GameApp.closeModal()" class="pro-action-btn px-5 py-2 text-xs">ביטול</button>
+                <button onclick="GameApp.confirmResetGame()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs transition">כן, אפס</button>
             `;
         }
-
         modal.classList.remove('hidden');
         modal.classList.add('flex');
     }
@@ -1415,7 +1877,7 @@
         goHome();
 
         if (audio) audio.playSfx('click');
-        showToast('🔄 המשחק אופס ומוכן להזנקה מחדש!');
+        showToast('המשחק אופס ומוכן!');
     }
 
     function toggleFullscreen() {
@@ -1429,10 +1891,12 @@
     }
 
     // =========================================================================
-    // 9. מנוע קיצורי המקלדת המלא למנחה (P, M, B, Enter/←, →, Space, R, L, V, D, F, Shift+1/2/3, ?, Esc)
+    // 9. מנוע קיצורי המקלדת
     // =========================================================================
     function isBlockingModalOpen() {
         const ids = [
+            'proAuthOverlay',
+            'proShareSheetModal',
             'studioStartGate',
             'customModal',
             'demoUpgradeModal',
@@ -1465,32 +1929,19 @@
             nextFromOverlay();
             return;
         }
-
         if (appState.currentView === 'lobby') {
             goHome();
             return;
         }
-
         if (appState.currentView === 'podium') {
-            if (views && !views.isPodiumFullyRevealed()) {
-                views.revealAllPodiumNow();
-            }
+            if (views && !views.isPodiumFullyRevealed()) views.revealAllPodiumNow();
             return;
         }
-
         if (appState.currentView === 'stage' && clickers) {
             const phase = clickers.getPhase();
-            if (phase === 'golden_alert' || phase === 'reading') {
-                clickers.skipReadDelay();
-                return;
-            }
-            if (phase === 'answering') {
-                clickers.closeAndReveal();
-                return;
-            }
-            if (phase === 'revealed' || appState.activeStageId === 3) {
-                nextItem();
-            }
+            if (phase === 'golden_alert' || phase === 'reading') { clickers.skipReadDelay(); return; }
+            if (phase === 'answering') { clickers.closeAndReveal(); return; }
+            if (phase === 'revealed' || appState.activeStageId === 3) nextItem();
         }
     }
 
@@ -1508,17 +1959,15 @@
 
                 if (appState.bumperActive) hideStageBumper(true);
                 if (finaleOverlay && !finaleOverlay.classList.contains('hidden')) {
-                    if (views && typeof views.stopFinaleThanksCeremony === 'function') {
-                        views.stopFinaleThanksCeremony(true);
-                    }
+                    if (views && typeof views.stopFinaleThanksCeremony === 'function') views.stopFinaleThanksCeremony(true);
                 }
+                toggleAccountDrawer(false);
+                closeShareSheet();
                 toggleDirectorDrawer(false);
                 toggleShortcutsModal(false);
                 if (views) views.closeGiantWinnerOverlay(true);
                 const demoMod = document.getElementById('demoUpgradeModal');
-                if (demoMod && !demoMod.classList.contains('hidden')) {
-                    closeDemoUpgradeModal();
-                }
+                if (demoMod && !demoMod.classList.contains('hidden')) closeDemoUpgradeModal();
                 closeModal();
                 if (clickers) clickers.closeModal();
                 if (editor) editor.closeModal();
@@ -1539,48 +1988,16 @@
             const audio = getAudio();
             const clickers = getClickers();
 
-            // B – פתיחה / סגירה של מגירת שולחן הבמאי (v3.5)
-            if (e.code === 'KeyB') {
-                e.preventDefault();
-                toggleDirectorDrawer();
-                return;
-            }
+            if (e.code === 'KeyB') { e.preventDefault(); toggleDirectorDrawer(); return; }
+            if (e.code === 'KeyP' || e.code === 'Pause') { e.preventDefault(); toggleGlobalFreeze(); return; }
+            if (e.code === 'KeyM') { e.preventDefault(); if (audio) audio.toggleMasterMute(); syncFloatingPillUI(); return; }
 
-            // P או Pause – עצור / המשך תוכנית גלובלית
-            if (e.code === 'KeyP' || e.code === 'Pause') {
-                e.preventDefault();
-                toggleGlobalFreeze();
-                return;
-            }
-
-            // M – השתק / הפעל את כל השמע במכה אחת
-            if (e.code === 'KeyM') {
-                e.preventDefault();
-                if (audio) audio.toggleMasterMute();
-                syncFloatingPillUI();
-                return;
-            }
-
-            // Shift + 1 / 2 / 3 – סאונד-בורד חי (👏 / 🥁 / 🎺)
             if (e.shiftKey && audio) {
-                if (e.code === 'Digit1') {
-                    e.preventDefault();
-                    audio.playSoundboard('applause');
-                    return;
-                }
-                if (e.code === 'Digit2') {
-                    e.preventDefault();
-                    audio.playSoundboard('drumroll');
-                    return;
-                }
-                if (e.code === 'Digit3') {
-                    e.preventDefault();
-                    audio.playSoundboard('fanfare');
-                    return;
-                }
+                if (e.code === 'Digit1') { e.preventDefault(); audio.playSoundboard('applause'); return; }
+                if (e.code === 'Digit2') { e.preventDefault(); audio.playSoundboard('drumroll'); return; }
+                if (e.code === 'Digit3') { e.preventDefault(); audio.playSoundboard('fanfare'); return; }
             }
 
-            // L – מעבר מהיר ללובי חיבורים וחזרה לחנוכייה
             if (e.code === 'KeyL') {
                 e.preventDefault();
                 toggleDirectorDrawer(false);
@@ -1588,70 +2005,29 @@
                 else openLobby();
                 return;
             }
+            if (e.code === 'KeyV') { e.preventDefault(); if (clickers) clickers.toggleVideoPip(); return; }
+            if (e.code === 'KeyD') { e.preventDefault(); toggleTheme(); return; }
+            if (e.code === 'KeyF') { e.preventDefault(); toggleFullscreen(); return; }
 
-            // V – פתיחה/סגירה של חלונית וידאו חו"ל
-            if (e.code === 'KeyV') {
-                e.preventDefault();
-                if (clickers) clickers.toggleVideoPip();
-                return;
-            }
-
-            // D – החלפת מצב כהה עמוק / אולפן כחול
-            if (e.code === 'KeyD') {
-                e.preventDefault();
-                toggleTheme();
-                return;
-            }
-
-            // F – כניסה / יציאה ממסך מלא
-            if (e.code === 'KeyF') {
-                e.preventDefault();
-                toggleFullscreen();
-                return;
-            }
-
-            // R – הרץ שאלה מחדש נקי
             if (e.code === 'KeyR' && appState.currentView === 'stage' && clickers) {
                 e.preventDefault();
-                if (appState.globalFrozen) {
-                    showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
-                    return;
-                }
-                clickers.rerunQuestion();
+                if (!appState.globalFrozen) clickers.rerunQuestion();
                 return;
             }
-
-            // Enter או חץ שמאלה – צעד קדימה חכם
             if (e.code === 'Enter' || e.code === 'ArrowLeft') {
                 e.preventDefault();
-                if (appState.globalFrozen) {
-                    showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
-                    return;
-                }
-                handleSmartAdvanceKey();
+                if (!appState.globalFrozen) handleSmartAdvanceKey();
                 return;
             }
-
-            // חץ ימינה – חזרה לשאלה הקודמת
             if (e.code === 'ArrowRight' && appState.currentView === 'stage') {
                 e.preventDefault();
-                if (appState.globalFrozen) {
-                    showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
-                    return;
-                }
-                prevItem();
+                if (!appState.globalFrozen) prevItem();
                 return;
             }
-
-            // Space – השמש של נועה / סיבוב גלגל / בחירת נועה
             if (e.code === 'Space') {
                 if (!isGiantOverlayOpen() && (appState.currentView === 'home' || appState.activeStageId === 7 || appState.activeStageId === 8)) {
                     e.preventDefault();
-                    if (appState.globalFrozen) {
-                        showToast('⏸️ התוכנית נעצרה – לחץ P להמשך');
-                        return;
-                    }
-                    triggerNoaAction();
+                    if (!appState.globalFrozen) triggerNoaAction();
                 }
             }
         });
@@ -1659,9 +2035,7 @@
         window.addEventListener('resize', () => {
             if (appState.currentView === 'stage' && appState.activeStageId === 7) {
                 const views = getViews();
-                if (views && typeof views.drawWheel === 'function') {
-                    views.drawWheel();
-                }
+                if (views && typeof views.drawWheel === 'function') views.drawWheel();
             }
         });
     }
@@ -1687,6 +2061,7 @@
         initFloatingMiniPill();
         renderScoreboard();
         goHome();
+        initWorkspaceAndAuth();
     }
 
     if (document.readyState === 'loading') {
@@ -1709,6 +2084,25 @@
         openPodium,
         triggerNoaAction,
         refreshCurrentView,
+
+        // v6.0 Pro: כניסת Google ישירה, פאנל אזור אישי ו-Share Sheet
+        openProAuthOverlay,
+        closeProAuthOverlay,
+        toggleProOtpBox,
+        requestProEmailOtp,
+        verifyProEmailOtp,
+        toggleAccountDrawer,
+        toggleNewEventForm,
+        createQuickWorkspaceEvent,
+        switchWorkspaceEvent,
+        saveQuickEventTitle,
+        setWorkspaceParticipantMode,
+        unlockCurrentEventAsAdmin,
+        logoutAccount,
+        openAccountOrUpgrade,
+        openShareSheet,
+        closeShareSheet,
+        shareToWhatsApp,
 
         applyCandleTheme,
         syncPhoneDisplays,

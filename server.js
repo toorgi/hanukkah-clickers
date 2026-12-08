@@ -1,15 +1,19 @@
 /**
  * ============================================================================
- * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאתר – "אור האירוע / המרוץ לאור" (v5.0)
+ * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאולפן – "אור האירוע" (v6.0 Pro)
  * קובץ: server.js (גרסה מלאה, נקייה ומאוזנת – 0 תלויות npm חדשות)
  *
- * כולל:
- * 1. מנוע חדרים מבודדים הרמטית (activeRooms: Map<roomCode, RoomSession>) עם גיבוי ענן Upstash Redis + קובץ מקומי
- * 2. שני מצבי משחק: קבוצות/בתים (2–20) + מצב יחידים/קהל גדול (עד 250 משתתפים בהצטרפות עצמית!)
- * 3. התחברות Google + קוד חד-פעמי למייל (HMAC) ופרטיות מלאה בפורטל הלקוחות
- * 4. שליחת מייל ברוכים הבאים אוטומטי בעברית (Resend REST API) עם כל הקישורים וההסבר
- * 5. הפרדת כתובת הבית (/ לדף נחיתה, /studio לאולפן, /?room=XXXX תואם לאחור), מצב הצצה מבוקר (DEMO),
- *    שלט-ספה מינימלי (/remote/:roomCode), שדרן AI היברידי ואשף משחק ב-60 שניות
+ * שדרוגי v6.0 Pro (חוויית לקוח אפס-חיכוך):
+ * 1. מנוע Workspace Bootstrap אוטומטי: התחברות ב-Google או OTP יוצרת אוטומטית
+ *    מרחב משחק אישי ללקוח מאחורי הקלעים ומכניסה אותו ישר לאולפן (בלי "פתיחת חדר"!)
+ * 2. API נקי לפאנל האזור האישי בתוך האולפן:
+ *    - GET/POST /api/workspace/bootstrap (טעינה אוטומטית של האירוע הפעיל + האירועים שלי)
+ *    - POST /api/workspace/new-event (פתיחת אירוע נוסף בשם אחד בלבד)
+ *    - POST /api/workspace/event/:roomCode/update (שינוי שם/סוג/מצב משתתפים בקליק)
+ * 3. ממשק לקוח אחד מאוחד: /app ו-/studio פותחים את האולפן המאוחד, ו-/portal מפנה
+ *    אוטומטית לתוך האולפן עם פאנל האזור האישי פתוח (ולמנהל נשמרת גישה קלאסית ב-/portal?classic=1)
+ * 4. שימור 100% של כל המנוע הקיים: חדר 2026, DEMO, ימות המשיח, קהל עד 250,
+ *    WebRTC, שדרן AI היברידי, אשף AI, Resend Email, וגיבוי ענן Upstash Redis
  * ============================================================================
  */
 
@@ -70,12 +74,12 @@ const YEMOT_INVALID_ROOM_PROMPT = String(
 ).trim();
 
 const PHONE_ROOM_MEMORY_TTL_MS = 12 * 60 * 60 * 1000; // 12 שעות זיכרון לשיחה שהתנתקה
-const IDLE_ROOM_TTL_MS = 24 * 60 * 60 * 1000;         // ניקוי חדרים זמניים אחרי 24 שעות חוסר פעילות
+const IDLE_ROOM_TTL_MS = 24 * 60 * 60 * 1000;         // ניקוי חדרים זמניים ללא בעלים אחרי 24 שעות חוסר פעילות
 const DEMO_ROOM_CODE = 'DEMO';
 const MAX_PLAYERS = 250;                              // תמיכה בקהל גדול עד 250 משתתפים במקביל!
 const MAX_PREVIEW_QUESTIONS = 3;                      // הגבלת הצצה ל-3 שאלות ב-DEMO ובטיוטה טרם תשלום
 
-// הגדרות התחברות Google, הרשאות מנהל ושליחת מיילים אוטומטית (v5.0 – 0 תלויות npm)
+// הגדרות התחברות Google, הרשאות מנהל ושליחת מיילים אוטומטית (0 תלויות npm)
 const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
 const SUPPORT_EMAIL = String(process.env.SUPPORT_EMAIL || 'or.haerua.app@gmail.com').trim();
 const ADMIN_EMAILS = String(process.env.ADMIN_EMAIL || SUPPORT_EMAIL)
@@ -83,7 +87,7 @@ const ADMIN_EMAILS = String(process.env.ADMIN_EMAIL || SUPPORT_EMAIL)
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 const AUTH_SECRET = String(
-    process.env.AUTH_SECRET || process.env.BILLING_WEBHOOK_SECRET || 'or_haerua_v5_hmac_secret_2026'
+    process.env.AUTH_SECRET || process.env.BILLING_WEBHOOK_SECRET || 'or_haerua_v6_hmac_secret_2026'
 ).trim();
 const RESEND_API_KEY = String(process.env.RESEND_API_KEY || '').trim();
 const MAIL_FROM = String(process.env.MAIL_FROM || 'אור האירוע <onboarding@resend.dev>').trim();
@@ -200,7 +204,7 @@ function createRoomSession(roomCode, options = {}) {
         code,
         hostTitle: String(
             options.hostTitle ||
-            (isMainPrivateRoom ? 'משפחת תורג׳מן (חדר ראשי)' : isDemoRoom ? 'חדר הצצה חי (DEMO)' : `אירוע חדש #${code}`)
+            (isMainPrivateRoom ? 'משפחת תורג׳מן (חדר ראשי)' : isDemoRoom ? 'חדר הצצה חי (DEMO)' : 'האירוע שלי')
         ).slice(0, 60),
         eventPreset: String(options.eventPreset || (isMainPrivateRoom ? 'hanukkah' : 'birthday_barmitzvah')).slice(0, 32),
         honoreeName: String(options.honoreeName || '').slice(0, 40),
@@ -358,7 +362,7 @@ function serializeRoomsSnapshot() {
     });
 
     return {
-        version: '5.0',
+        version: '6.0-pro',
         savedAt: Date.now(),
         rooms: roomsArr,
         phoneToRoomEntries: Array.from(phoneToRoomMemory.entries())
@@ -572,6 +576,12 @@ function getAuthUserFromRequest(req) {
     return token ? verifySessionToken(token) : null;
 }
 
+function getRequestBaseUrl(req) {
+    const proto = String((req.headers && req.headers['x-forwarded-proto']) || req.protocol || 'https').split(',')[0].trim();
+    const host = req.get('host');
+    return `${proto}://${host}`;
+}
+
 async function sendResendEmail({ to, subject, html }) {
     const cleanTo = String(to || '').trim().toLowerCase();
     if (!cleanTo || !cleanTo.includes('@') || !RESEND_API_KEY || typeof fetch !== 'function') {
@@ -620,34 +630,26 @@ function buildWelcomeEventEmailHtml(ev) {
             <div style="max-width:600px; margin:0 auto; background:#ffffff; border-radius:20px; border:2px solid #f59e0b; overflow:hidden; box-shadow:0 12px 32px rgba(15,23,42,0.12);">
                 <div style="background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color:#fef08a; padding:24px; text-align:center;">
                     <div style="font-size:32px;">🎉✨</div>
-                    <h1 style="margin:6px 0 4px; font-size:24px;">האירוע שלך מוכן באור האירוע!</h1>
-                    <div style="font-size:15px; color:#e2e8f0;">${safeTitle} • חדר #${ev.roomCode}</div>
+                    <h1 style="margin:6px 0 4px; font-size:24px;">האולפן האישי שלך מוכן באור האירוע!</h1>
+                    <div style="font-size:15px; color:#e2e8f0;">${safeTitle}</div>
                 </div>
                 <div style="padding:24px;">
-                    <p style="font-size:15px; margin-top:0;">שלום וברכה! פתחנו עבורך חדר שידור אישי ומבודד. הנה כל הקישורים והפרטים שלך במקום אחד:</p>
+                    <p style="font-size:15px; margin-top:0;">שלום וברכה! פתחנו עבורך אולפן שידור אישי ומוכן למשחק. הנה הקישורים הישירים שלך:</p>
                     <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:14px; padding:14px 16px; margin:16px 0;">
-                        <div>🏷️ <strong>קוד חדר:</strong> #${ev.roomCode} &nbsp;|&nbsp; 🔑 <strong>קוד כניסה (PIN):</strong> ${ev.pin}</div>
-                        <div>👥 <strong>מצב משתתפים:</strong> ${modeLabel}</div>
+                        <div>🔑 <strong>קוד כניסה לאורחים:</strong> ${ev.pin}</div>
+                        <div>👥 <strong>שיטת משחק:</strong> ${modeLabel}</div>
                         <div>💎 <strong>סטטוס:</strong> ${ev.paid ? 'אירוע מלא ופתוח ✅' : 'טיוטה להכנה והצצה (3 שאלות)'}</div>
                     </div>
 
-                    <h3 style="margin:18px 0 8px; color:#1e3a8a;">🔗 הקישורים הישירים שלך:</h3>
                     <ul style="padding-right:18px; margin:0 0 18px; font-size:14px;">
-                        <li style="margin-bottom:8px;"><strong>🖥️ מסך האולפן למקרן / טלוויזיה:</strong><br><a href="${ev.studioUrl}" style="color:#2563eb;">${ev.studioUrl}</a></li>
-                        <li style="margin-bottom:8px;"><strong>📱 שלט קליקר חי לבעלי סמארטפון (ולחו״ל):</strong><br><a href="${ev.playUrl}" style="color:#059669;">${ev.playUrl}</a></li>
-                        <li style="margin-bottom:8px;"><strong>☎️ הרשמה מוקדמת לבעלי טלפון כשר:</strong><br><a href="${ev.registerUrl}" style="color:#0284c7;">${ev.registerUrl}</a></li>
-                        <li style="margin-bottom:8px;"><strong>🛋️ שלט-ספה מינימלי מהטלפון (4 כפתורים):</strong><br><a href="${ev.remoteUrl}" style="color:#7c3aed;">${ev.remoteUrl}</a></li>
+                        <li style="margin-bottom:8px;"><strong>🖥️ מסך האולפן שלך (למקרן / טלוויזיה):</strong><br><a href="${ev.studioUrl}" style="color:#2563eb;">${ev.studioUrl}</a></li>
+                        <li style="margin-bottom:8px;"><strong>📱 שלט קליקר חי לאורחים בסמארטפון:</strong><br><a href="${ev.playUrl}" style="color:#059669;">${ev.playUrl}</a></li>
+                        <li style="margin-bottom:8px;"><strong>☎️ רישום מהיר לבעלי טלפון כשר:</strong><br><a href="${ev.registerUrl}" style="color:#0284c7;">${ev.registerUrl}</a></li>
+                        <li style="margin-bottom:8px;"><strong>🛋️ שלט-ספה מהטלפון שלך (4 כפתורים):</strong><br><a href="${ev.remoteUrl}" style="color:#7c3aed;">${ev.remoteUrl}</a></li>
                     </ul>
 
-                    <h3 style="margin:18px 0 8px; color:#1e3a8a;">✅ 3 צעדים קלים לערב מושלם (בלי במאי!):</h3>
-                    <ol style="padding-right:18px; margin:0; font-size:14px;">
-                        <li style="margin-bottom:6px;"><strong>5 דקות הכנה בצהריים:</strong> פותחים את מסך האולפן, בונים שאלות באשף ה-AI ב-60 שניות ובוחרים "טייס אוטומטי".</li>
-                        <li style="margin-bottom:6px;"><strong>הודעה אחת לוואטסאפ:</strong> שולחים למשתתפים את הקישור ל-<code>/play</code> (סמארטפון) ול-<code>/register</code> (טלפון כשר).</li>
-                        <li><strong>לוחצים פליי ויושבים על הספה:</strong> המשחק זורם לבד מקצה לקצה וכולם משחקים יחד!</li>
-                    </ol>
-
                     <div style="margin-top:22px; padding-top:14px; border-top:1px solid #e2e8f0; font-size:12px; color:#64748b; text-align:center;">
-                        לכל שאלה או עזרה אנחנו כאן בשבילך: <a href="mailto:${SUPPORT_EMAIL}" style="color:#2563eb;">${SUPPORT_EMAIL}</a><br>
+                        לכל שאלה אנחנו כאן בשבילך: <a href="mailto:${SUPPORT_EMAIL}" style="color:#2563eb;">${SUPPORT_EMAIL}</a><br>
                         צוות אור האירוע 🎙️
                     </div>
                 </div>
@@ -660,7 +662,7 @@ async function sendWelcomeEventEmail(toEmail, ev) {
     if (!toEmail || !ev) return { sent: false, reason: 'missing_data' };
     return sendResendEmail({
         to: toEmail,
-        subject: `🎉 האירוע "${ev.hostTitle}" מוכן! קוד חדר #${ev.roomCode} + כל הקישורים`,
+        subject: `🎉 האולפן שלך "${ev.hostTitle}" מוכן באור האירוע!`,
         html: buildWelcomeEventEmailHtml(ev)
     });
 }
@@ -672,14 +674,112 @@ async function sendOtpLoginEmail(toEmail, code) {
         html: `
             <div dir="rtl" style="font-family: Arial, Heebo, sans-serif; padding:24px; background:#f8fafc; color:#0f172a; text-align:center;">
                 <div style="max-width:440px; margin:0 auto; background:#ffffff; border-radius:18px; border:2px solid #f59e0b; padding:24px;">
-                    <h2 style="margin-top:0; color:#1e3a8a;">🔐 קוד כניסה לאזור האישי</h2>
-                    <p style="font-size:14px;">הזינו את הקוד החד-פעמי הבא בדף הפורטל (תקף ל-10 דקות):</p>
+                    <h2 style="margin-top:0; color:#1e3a8a;">🔐 קוד כניסה לאולפן האישי</h2>
+                    <p style="font-size:14px;">הזינו את הקוד החד-פעמי הבא (תקף ל-10 דקות):</p>
                     <div style="font-size:34px; font-weight:900; letter-spacing:8px; color:#0f172a; background:#fef3c7; border-radius:12px; padding:14px; margin:16px 0;">${code}</div>
                     <p style="font-size:12px; color:#64748b;">אם לא ביקשתם להתחבר, ניתן להתעלם מהודעה זו.</p>
                 </div>
             </div>
         `
     });
+}
+
+// ============================================================================
+// 2D. מנוע Workspace Bootstrap (v6.0 Pro – אפס התעסקות של לקוח ב"חדרים"!)
+// ============================================================================
+function listEventsForUser(user, baseUrl) {
+    const owned = [];
+    const othersForAdmin = [];
+    const userEmail = String((user && user.email) || '').trim().toLowerCase();
+
+    activeRooms.forEach((room) => {
+        if (room.isDemo) return;
+        const isMine = Boolean(userEmail && room.ownerEmail && room.ownerEmail.toLowerCase() === userEmail);
+        if (isMine) {
+            owned.push(buildEventResponsePayload(room, baseUrl));
+        } else if (user && user.isAdmin) {
+            othersForAdmin.push(buildEventResponsePayload(room, baseUrl));
+        }
+    });
+
+    const sortByRecent = (a, b) => (b.lastActivityAt || b.createdAt || 0) - (a.lastActivityAt || a.createdAt || 0);
+    owned.sort(sortByRecent);
+    othersForAdmin.sort(sortByRecent);
+
+    return {
+        owned,
+        allVisible: user && user.isAdmin ? owned.concat(othersForAdmin) : owned
+    };
+}
+
+function bootstrapUserWorkspace(user, baseUrl, preferredRoomCode = '') {
+    if (!user || !user.email) return null;
+
+    const cleanPreferred = sanitizeRoomCode(preferredRoomCode);
+    let { owned, allVisible } = listEventsForUser(user, baseUrl);
+    let createdAuto = false;
+    let activeEvent = null;
+
+    // אם הלקוח ביקש לעבור לאירוע ספציפי שלו (או שהמנהל ביקש אירוע קיים)
+    if (cleanPreferred) {
+        activeEvent = allVisible.find((ev) => ev.roomCode === cleanPreferred) || null;
+    }
+
+    // אם אין ללקוח שום אירוע עדיין (כניסה ראשונה עם Google!) – יוצרים אוטומטית מאחורי הקלעים!
+    if (!activeEvent && owned.length === 0 && !user.isAdmin) {
+        const displayName = String(user.name || '').trim();
+        const autoTitle = displayName ? `האירוע של ${displayName}` : 'האירוע שלי';
+        const newRoom = createRoomSession(generateUniqueRoomCode(), {
+            hostTitle: autoTitle.slice(0, 60),
+            eventPreset: 'birthday_barmitzvah',
+            honoreeName: displayName.slice(0, 40),
+            participantMode: 'teams',
+            ownerEmail: user.email,
+            plan: 'studio_499',
+            paid: false,
+            previewOnly: true
+        });
+        scheduleRoomsPersist();
+        createdAuto = true;
+
+        const refreshed = listEventsForUser(user, baseUrl);
+        owned = refreshed.owned;
+        allVisible = refreshed.allVisible;
+        activeEvent = buildEventResponsePayload(newRoom, baseUrl);
+
+        // שליחת מייל ברוכים הבאים ברקע בלי לעכב את הכניסה לאולפן
+        sendWelcomeEventEmail(user.email, activeEvent).catch(() => {});
+    }
+
+    if (!activeEvent) {
+        // למנהל: אם עדיין אין לו אירוע אישי, פותחים אוטומטית את האירוע האחרון או את חדר 2026
+        activeEvent = owned[0] || allVisible.find((ev) => ev.roomCode === DEFAULT_ROOM_CODE) || allVisible[0] || null;
+    }
+
+    if (!activeEvent) {
+        const fallbackRoom = createRoomSession(generateUniqueRoomCode(), {
+            hostTitle: user.name ? `האירוע של ${user.name}` : 'האירוע שלי',
+            eventPreset: 'birthday_barmitzvah',
+            participantMode: 'teams',
+            ownerEmail: user.email,
+            plan: 'studio_499',
+            paid: Boolean(user.isAdmin),
+            previewOnly: !Boolean(user.isAdmin)
+        });
+        scheduleRoomsPersist();
+        createdAuto = true;
+        const refreshed = listEventsForUser(user, baseUrl);
+        allVisible = refreshed.allVisible;
+        activeEvent = buildEventResponsePayload(fallbackRoom, baseUrl);
+    }
+
+    return {
+        createdAuto,
+        activeEvent,
+        events: allVisible,
+        isAdmin: Boolean(user.isAdmin),
+        plans: PLAN_CATALOG
+    };
 }
 
 // ============================================================================
@@ -1792,9 +1892,10 @@ async function generateGameWithGemini(payload = {}) {
         teams: (Array.isArray(payload.houses) ? payload.houses : []).slice(0, 10).map((h) => h.shortName || h.name)
     });
 
+    const fence = String.fromCharCode(96).repeat(3);
     const prompt = [
         'אתה כותב תוכן מקצועי למשחק קליקרים טלוויזיוני בעברית לאירוע משפחתי/קהילתי מכבד, שמח ונקי.',
-        'החזר אך ורק JSON תקני (בלי Markdown ובלי ```json) במבנה המדויק:',
+        'החזר אך ורק JSON תקני (בלי Markdown ובלי תגיות קוד) במבנה המדויק:',
         '{"quizStage1":[{"id":"wiz_1","tag":"...","question":"...","options":["...","...","...","..."],"correct":"1","explanation":"...","points":15,"isGolden":false,"isPoll":false}],',
         '"situationsStage2":[...], "certificatesStage6":[{"id":"wiz_c1","tag":"🎓 תעודה","title":"...","question":"...","options":["...","...","...","..."],"correct":"1","recipient":"...","explanation":"...","points":15,"isGolden":false,"isPoll":false}],',
         '"wheelTasksStage7":[{"id":"wiz_w1","tag":"...","text":"...","points":20}]}',
@@ -1822,7 +1923,9 @@ async function generateGameWithGemini(payload = {}) {
             json.candidates[0].content && json.candidates[0].content.parts &&
             json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
 
-        const cleaned = String(rawText || '').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        const stripStart = new RegExp(`^${fence}json\\s*`, 'i');
+        const stripEnd = new RegExp(`${fence}\\s*$`, 'i');
+        const cleaned = String(rawText || '').replace(stripStart, '').replace(stripEnd, '').trim();
         const parsed = JSON.parse(cleaned);
         if (parsed && Array.isArray(parsed.quizStage1) && parsed.quizStage1.length > 0) {
             return {
@@ -1843,7 +1946,7 @@ async function generateGameWithGemini(payload = {}) {
 }
 
 // ============================================================================
-// 4. נתיבי HTTP: /, /studio, /health, /play, /register, /remote, /portal, /landing, Auth ו-API
+// 4. נתיבי HTTP: /, /app, /studio, /portal, /health, /play, /register, /remote, Auth & Workspace API
 // ============================================================================
 app.get('/', (req, res) => {
     // תאימות 100% לאחור: אם יש ?room=XXXX פותח ישר את האולפן; אחרת מציג את דף הנחיתה!
@@ -1851,6 +1954,14 @@ app.get('/', (req, res) => {
         return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
     }
     return res.sendFile(path.join(PUBLIC_DIR, 'landing.html'));
+});
+
+app.get('/app', (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+app.get('/app/:roomCode', (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
 app.get('/studio', (req, res) => {
@@ -1861,11 +1972,27 @@ app.get('/studio/:roomCode', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
+app.get('/portal', (req, res) => {
+    // v6.0 Pro: ממשק אחד מאוחד – מפנה ישירות לתוך האולפן עם פאנל האזור האישי פתוח!
+    // (גישה לפורטל הקלאסי נשמרת ב-/portal?classic=1)
+    if (req.query && String(req.query.classic) === '1') {
+        return res.sendFile(path.join(PUBLIC_DIR, 'portal.html'));
+    }
+    const qs = new URLSearchParams();
+    qs.set('panel', 'account');
+    if (req.query && req.query.room) qs.set('room', sanitizeRoomCode(req.query.room));
+    return res.redirect(302, `/studio?${qs.toString()}`);
+});
+
+app.get('/landing', (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, 'landing.html'));
+});
+
 app.get('/health', (req, res) => {
     res.json({
         ok: true,
         status: 'healthy',
-        version: '5.0',
+        version: '6.0-pro',
         uptimeSec: Math.round(process.uptime()),
         activeRooms: activeRooms.size,
         persistMode: lastPersistMode,
@@ -1902,15 +2029,7 @@ app.get('/remote/:roomCode', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'remote.html'));
 });
 
-app.get('/portal', (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, 'portal.html'));
-});
-
-app.get('/landing', (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, 'landing.html'));
-});
-
-// --- נתיבי התחברות לקוחות (Google Sign-In + קוד חד-פעמי למייל) ---
+// --- נתיבי התחברות לקוחות (Google Sign-In + OTP במייל) עם Bootstrap אוטומטי לאולפן ---
 app.get('/api/auth/config', (req, res) => {
     res.json({
         ok: true,
@@ -1952,7 +2071,9 @@ app.post('/api/auth/google', async (req, res) => {
             isAdmin: isAdminEmail(info.email)
         };
         const token = createSessionToken(user);
-        return res.json({ ok: true, token, user });
+        const preferredRoom = (req.body && req.body.preferredRoomCode) || '';
+        const workspace = bootstrapUserWorkspace(user, getRequestBaseUrl(req), preferredRoom);
+        return res.json({ ok: true, token, user, workspace });
     } catch (err) {
         return res.status(401).json({ ok: false, error: 'לא ניתן לאמת את חשבון Google כרגע' });
     }
@@ -2012,7 +2133,120 @@ app.post('/api/auth/verify-code', (req, res) => {
         isAdmin: isAdminEmail(email)
     };
     const token = createSessionToken(user);
-    return res.json({ ok: true, token, user });
+    const preferredRoom = (req.body && req.body.preferredRoomCode) || '';
+    const workspace = bootstrapUserWorkspace(user, getRequestBaseUrl(req), preferredRoom);
+    return res.json({ ok: true, token, user, workspace });
+});
+
+// --- v6.0 Pro Workspace API: כניסה ישירה לאולפן ופאנל אזור אישי ללא "חדרים" ---
+function handleWorkspaceBootstrap(req, res) {
+    const authUser = getAuthUserFromRequest(req);
+    if (!authUser) {
+        return res.status(401).json({
+            ok: false,
+            requiresAuth: true,
+            googleClientId: GOOGLE_CLIENT_ID,
+            supportEmail: SUPPORT_EMAIL
+        });
+    }
+
+    const preferredRoom = (req.body && req.body.roomCode) || (req.query && req.query.room) || '';
+    const workspace = bootstrapUserWorkspace(authUser, getRequestBaseUrl(req), preferredRoom);
+    return res.json({
+        ok: true,
+        user: authUser,
+        ...workspace
+    });
+}
+
+app.get('/api/workspace/bootstrap', handleWorkspaceBootstrap);
+app.post('/api/workspace/bootstrap', handleWorkspaceBootstrap);
+
+app.post('/api/workspace/new-event', async (req, res) => {
+    const authUser = getAuthUserFromRequest(req);
+    if (!authUser) {
+        return res.status(401).json({ ok: false, requiresAuth: true, error: 'יש להתחבר כדי ליצור אירוע חדש' });
+    }
+
+    try {
+        const body = req.body || {};
+        const hostTitle = String(body.hostTitle || `אירוע חדש`).trim().slice(0, 60) || 'האירוע שלי';
+        const eventPreset = String(body.eventPreset || 'birthday_barmitzvah').trim().slice(0, 32);
+        const honoreeName = String(body.honoreeName || '').trim().slice(0, 40);
+        const participantMode = body.participantMode === 'individuals' ? 'individuals' : 'teams';
+        const planInfo = PLAN_CATALOG[body.plan] || PLAN_CATALOG.studio_499;
+        const isAutoPaid = Boolean(authUser.isAdmin);
+
+        const room = createRoomSession(generateUniqueRoomCode(), {
+            hostTitle,
+            eventPreset,
+            honoreeName,
+            participantMode,
+            ownerEmail: authUser.email,
+            plan: planInfo.id,
+            paid: isAutoPaid,
+            previewOnly: !isAutoPaid
+        });
+
+        scheduleRoomsPersist();
+        const baseUrl = getRequestBaseUrl(req);
+        const eventPayload = buildEventResponsePayload(room, baseUrl);
+        const { allVisible } = listEventsForUser(authUser, baseUrl);
+
+        sendWelcomeEventEmail(authUser.email, eventPayload).catch(() => {});
+
+        return res.json({
+            ok: true,
+            event: eventPayload,
+            events: allVisible
+        });
+    } catch (err) {
+        return res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
+app.post('/api/workspace/event/:roomCode/update', (req, res) => {
+    const authUser = getAuthUserFromRequest(req);
+    if (!authUser) {
+        return res.status(401).json({ ok: false, requiresAuth: true, error: 'נדרשת התחברות' });
+    }
+
+    const room = getRoom(req.params.roomCode);
+    if (!room) {
+        return res.status(404).json({ ok: false, error: 'האירוע לא נמצא' });
+    }
+
+    const isOwner = room.ownerEmail && room.ownerEmail.toLowerCase() === authUser.email.toLowerCase();
+    if (!isOwner && !authUser.isAdmin) {
+        return res.status(403).json({ ok: false, error: 'אין הרשאה לערוך אירוע זה' });
+    }
+
+    const body = req.body || {};
+    if (typeof body.hostTitle === 'string' && body.hostTitle.trim()) {
+        room.hostTitle = body.hostTitle.trim().slice(0, 60);
+    }
+    if (typeof body.eventPreset === 'string' && body.eventPreset.trim()) {
+        room.eventPreset = body.eventPreset.trim().slice(0, 32);
+    }
+    if (typeof body.honoreeName === 'string') {
+        room.honoreeName = body.honoreeName.trim().slice(0, 40);
+    }
+    if (body.participantMode === 'individuals' || body.participantMode === 'teams') {
+        room.participantMode = body.participantMode;
+        room.gameState.participantMode = body.participantMode;
+    }
+
+    room.lastActivityAt = Date.now();
+    scheduleRoomsPersist();
+    broadcastPlayerSync(room);
+    broadcastLobbyUpdate(room);
+
+    const baseUrl = getRequestBaseUrl(req);
+    return res.json({
+        ok: true,
+        event: buildEventResponsePayload(room, baseUrl),
+        events: listEventsForUser(authUser, baseUrl).allVisible
+    });
 });
 
 // --- ניהול חדרים והרשמה עצמית ---
@@ -2025,7 +2259,7 @@ app.post('/api/rooms', (req, res) => {
             : createRoomSession(generateUniqueRoomCode(), body);
 
         scheduleRoomsPersist();
-        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        const baseUrl = getRequestBaseUrl(req);
         res.json({
             ok: true,
             roomCode: room.code,
@@ -2161,6 +2395,8 @@ function buildEventResponsePayload(room, baseUrl) {
         honoreeName: room.honoreeName,
         participantMode: room.participantMode || 'teams',
         pin: room.gameState.pin,
+        phoneNumber: room.gameState.phoneNumber,
+        phoneExt: room.gameState.phoneExt,
         plan: PLAN_CATALOG[room.plan] || PLAN_CATALOG.studio_499,
         paid: Boolean(room.paid),
         previewOnly: Boolean(room.previewOnly),
@@ -2169,6 +2405,7 @@ function buildEventResponsePayload(room, baseUrl) {
         totalParticipants: room.gameState.houses.length,
         connectedNow: counts.projectors + counts.players + counts.activePhones,
         createdAt: room.createdAt,
+        lastActivityAt: room.lastActivityAt,
         studioUrl: `${baseUrl}/studio?room=${encodeURIComponent(room.code)}`,
         projectorUrl: `${baseUrl}/?room=${encodeURIComponent(room.code)}`,
         playUrl: `${baseUrl}/play/${encodeURIComponent(room.code)}?pin=${encodeURIComponent(room.gameState.pin)}`,
@@ -2178,7 +2415,7 @@ function buildEventResponsePayload(room, baseUrl) {
     };
 }
 
-// --- פורטל לקוחות מאובטח (פרטיות מלאה + מייל ברוכים הבאים + סליקה) ---
+// --- פורטל לקוחות קלאסי (שמור לתאימות לאחור) + שחרור למנהל + Webhook סליקה ---
 app.post('/api/portal/create-event', async (req, res) => {
     try {
         const authUser = getAuthUserFromRequest(req);
@@ -2204,7 +2441,7 @@ app.post('/api/portal/create-event', async (req, res) => {
             : createRoomSession(generateUniqueRoomCode(), roomOpts);
 
         scheduleRoomsPersist();
-        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        const baseUrl = getRequestBaseUrl(req);
         const eventPayload = buildEventResponsePayload(room, baseUrl);
 
         let emailSent = false;
@@ -2234,21 +2471,14 @@ app.get('/api/portal/events', (req, res) => {
         });
     }
 
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
-    const events = [];
-    activeRooms.forEach((room) => {
-        if (room.isDemo) return;
-        const isMine = room.ownerEmail && room.ownerEmail.toLowerCase() === authUser.email.toLowerCase();
-        if (!authUser.isAdmin && !isMine) return;
-        events.push(buildEventResponsePayload(room, baseUrl));
-    });
-    events.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const baseUrl = getRequestBaseUrl(req);
+    const { allVisible } = listEventsForUser(authUser, baseUrl);
     return res.json({
         ok: true,
         requiresAuth: false,
         isAdmin: Boolean(authUser.isAdmin),
         plans: PLAN_CATALOG,
-        events
+        events: allVisible
     });
 });
 
@@ -2266,7 +2496,7 @@ app.post('/api/portal/events/:roomCode/unlock', async (req, res) => {
     room.previewOnly = false;
     scheduleRoomsPersist();
 
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const baseUrl = getRequestBaseUrl(req);
     const eventPayload = buildEventResponsePayload(room, baseUrl);
     broadcastLobbyUpdate(room);
 
@@ -2318,7 +2548,7 @@ app.post('/api/billing/webhook', async (req, res) => {
         }
 
         scheduleRoomsPersist();
-        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        const baseUrl = getRequestBaseUrl(req);
         const eventPayload = buildEventResponsePayload(room, baseUrl);
         broadcastLobbyUpdate(room);
 
@@ -2527,12 +2757,12 @@ app.get('/status', (req, res) => {
 
     res.send(`
         <html dir="rtl" lang="he">
-        <head><meta charset="utf-8"><title>סטטוס שרת v5.0 - אור האירוע</title></head>
+        <head><meta charset="utf-8"><title>סטטוס שרת v6.0 Pro - אור האירוע</title></head>
         <body style="font-family: sans-serif; text-align: center; padding: 30px; background: #030611; color: #fef08a; line-height: 1.8;">
-            <h1>🎙️ שרת "אור האירוע / המרוץ לאור" (v5.0 SaaS) פעיל בענן!</h1>
+            <h1>🎙️ שרת "אור האירוע" (v6.0 Pro) פעיל בענן!</h1>
             <div style="max-width: 780px; margin: 18px auto; padding: 20px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
                 <p style="font-size: 16px; margin: 6px 0;">
-                    🏷️ חדר מוצג: <strong>#${focusRoom.code} (${focusRoom.hostTitle})</strong> • סה״כ חדרים פעילים בשרת: <strong>${activeRooms.size}</strong><br>
+                    🏷️ אירוע מוצג: <strong>#${focusRoom.code} (${focusRoom.hostTitle})</strong> • סה״כ אירועים פעילים: <strong>${activeRooms.size}</strong><br>
                     ☎️ מספר המשחק (ימות המשיח): <strong>${focusRoom.gameState.phoneNumber} (שלוחה ${focusRoom.gameState.phoneExt})</strong><br>
                     👥 מחוברים בלובי: <strong>${lobby.connectedCount} / ${lobby.totalHouses}</strong> (טלפונים על הקו: ${counts.activePhones} | ממופים: ${mappedCount})<br>
                     🖥️ מסכי מקרן: <strong>${counts.projectors}</strong> • 📱 שלטי סמארטפון/חו״ל (/play): <strong>${counts.players}</strong>
@@ -2544,11 +2774,11 @@ app.get('/status', (req, res) => {
             </div>
 
             <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
-                <h3 style="margin: 0 0 8px 0; color: #fbbf24;">🏢 חדרי משחק פעילים ומבודדים כעת (${activeRooms.size})</h3>
+                <h3 style="margin: 0 0 8px 0; color: #fbbf24;">🏢 אירועים פעילים ומבודדים כעת (${activeRooms.size})</h3>
                 <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                     <thead>
                         <tr style="border-bottom: 2px solid #334155; color: #fde047;">
-                            <th style="padding: 6px 8px; text-align: right;">קוד חדר</th>
+                            <th style="padding: 6px 8px; text-align: right;">מזהה</th>
                             <th style="padding: 6px 8px; text-align: right;">שם אירוע</th>
                             <th style="padding: 6px 8px; text-align: right;">משתתפים</th>
                             <th style="padding: 6px 8px; text-align: right;">חיבורים</th>
@@ -2560,7 +2790,7 @@ app.get('/status', (req, res) => {
             </div>
 
             <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
-                <h3 style="margin: 0 0 8px 0; color: #38bdf8;">📡 יומן אבחון חי (חדר #${focusRoom.code}) – 8 אירועים אחרונים מימות המשיח</h3>
+                <h3 style="margin: 0 0 8px 0; color: #38bdf8;">📡 יומן אבחון חי (#${focusRoom.code}) – 8 אירועים אחרונים מימות המשיח</h3>
                 <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                     <thead>
                         <tr style="border-bottom: 2px solid #334155; color: #fde047;">
@@ -2577,10 +2807,9 @@ app.get('/status', (req, res) => {
 
             <p style="color: #cbd5e1; font-size: 15px;">
                 <a href="/" style="color:#fbbf24; font-weight:bold;">🌐 דף נחיתה</a> &nbsp;•&nbsp;
-                <a href="/studio?room=${encodeURIComponent(focusRoom.code)}" style="color:#fde047; font-weight:bold;">📺 למסך המקרן</a> &nbsp;•&nbsp;
+                <a href="/studio?room=${encodeURIComponent(focusRoom.code)}" style="color:#fde047; font-weight:bold;">📺 למסך האולפן</a> &nbsp;•&nbsp;
                 <a href="/play/${encodeURIComponent(focusRoom.code)}" style="color:#34d399; font-weight:bold;">📱 שלט /play</a> &nbsp;•&nbsp;
-                <a href="/register/${encodeURIComponent(focusRoom.code)}" style="color:#38bdf8; font-weight:bold;">📲 הרשמה</a> &nbsp;•&nbsp;
-                <a href="/portal" style="color:#f472b6; font-weight:bold;">🏢 פורטל</a> &nbsp;•&nbsp;
+                <a href="/portal?classic=1" style="color:#f472b6; font-weight:bold;">🏢 פורטל קלאסי</a> &nbsp;•&nbsp;
                 <a href="/health" style="color:#a7f3d0; font-weight:bold;">💚 /health</a>
             </p>
         </body>
@@ -2697,7 +2926,6 @@ app.all('/yemot', (req, res) => {
         }
 
         let resolvedHouseId = resolveHouseIdFromPhone(room, callInfo.phone);
-        // במצב יחידים / קהל גדול: גם טלפון כשר שחייג ישירות בלי הרשמה מוקדמת מצטרף אוטומטית!
         if (!resolvedHouseId && room.participantMode === 'individuals' && callInfo.phone !== 'unknown') {
             const autoPlayer = ensureIndividualPlayer(room, { phone: callInfo.phone });
             if (autoPlayer) {
@@ -2890,6 +3118,12 @@ wss.on('connection', (ws, req) => {
                 ws.role = 'projector';
                 const gs = room.gameState;
 
+                if (typeof data.hostTitle === 'string' && data.hostTitle.trim()) {
+                    room.hostTitle = data.hostTitle.trim().slice(0, 60);
+                }
+                if (typeof data.eventPreset === 'string' && data.eventPreset.trim()) {
+                    room.eventPreset = data.eventPreset.trim().slice(0, 32);
+                }
                 if (data.participantMode === 'individuals' || data.participantMode === 'teams') {
                     room.participantMode = data.participantMode;
                     gs.participantMode = data.participantMode;
@@ -3140,7 +3374,7 @@ wss.on('connection', (ws, req) => {
                 if (requestedRoomCode) {
                     const targetRoom = getRoom(requestedRoomCode);
                     if (!targetRoom) {
-                        safeSend(ws, { type: 'JOIN_ERROR', message: `חדר משחק #${requestedRoomCode} לא נמצא – בדקו את הקישור מול המארח.` });
+                        safeSend(ws, { type: 'JOIN_ERROR', message: `המשחק לא נמצא – בדקו את הקישור מול המארח.` });
                         return;
                     }
                     room = targetRoom;
@@ -3164,7 +3398,7 @@ wss.on('connection', (ws, req) => {
                     }
                     house = ensureIndividualPlayer(room, { playerName: typedName });
                     if (!house) {
-                        safeSend(ws, { type: 'JOIN_ERROR', message: `החדר הגיע לתקרה של ${MAX_PLAYERS} משתתפים.` });
+                        safeSend(ws, { type: 'JOIN_ERROR', message: `המשחק הגיע לתקרה של ${MAX_PLAYERS} משתתפים.` });
                         return;
                     }
                 }
@@ -3211,7 +3445,7 @@ wss.on('connection', (ws, req) => {
                 if (requestedRoomCode) {
                     const targetRoom = getRoom(requestedRoomCode);
                     if (!targetRoom) {
-                        safeSend(ws, { type: 'REMOTE_ERROR', message: `חדר #${requestedRoomCode} לא נמצא.` });
+                        safeSend(ws, { type: 'REMOTE_ERROR', message: `המשחק לא נמצא.` });
                         return;
                     }
                     room = targetRoom;
@@ -3509,7 +3743,7 @@ wss.on('connection', (ws, req) => {
 });
 
 // ============================================================================
-// 7. Heartbeat כל 20 שנ׳ + ניקוי שיחות ימות המשיח וחדרים לא פעילים
+// 7. Heartbeat כל 20 שנ׳ + ניקוי שיחות ימות המשיח וחדרים זמניים לא פעילים
 // ============================================================================
 const heartbeatInterval = setInterval(() => {
     wss.clients.forEach((ws) => {
@@ -3543,7 +3777,13 @@ const yemotPresenceCleanupInterval = setInterval(() => {
             broadcastLobbyUpdate(room);
         }
 
-        if (room.code !== DEFAULT_ROOM_CODE && room.code !== DEMO_ROOM_CODE && now - room.lastActivityAt > IDLE_ROOM_TTL_MS) {
+        // חדרים עם בעל חשבון (ownerEmail) או חדר 2026 / DEMO לא נמחקים אוטומטית
+        if (
+            room.code !== DEFAULT_ROOM_CODE &&
+            room.code !== DEMO_ROOM_CODE &&
+            !room.ownerEmail &&
+            now - room.lastActivityAt > IDLE_ROOM_TTL_MS
+        ) {
             const counts = getRoomConnectionCounts(room);
             if (counts.projectors === 0 && counts.players === 0 && counts.activePhones === 0) {
                 if (room.lobbyBroadcastTimer) clearTimeout(room.lobbyBroadcastTimer);
@@ -3573,6 +3813,6 @@ wss.on('close', () => {
 const PORT = process.env.PORT || 3000;
 restoreRoomsSnapshot().finally(() => {
     server.listen(PORT, () => {
-        console.log(`Or HaErua Studio Multi-Room SaaS Server v5.0 listening on port ${PORT} (Default Room: #${DEFAULT_ROOM_CODE}, Demo: #${DEMO_ROOM_CODE})`);
+        console.log(`Or HaErua Studio Pro Server v6.0 listening on port ${PORT} (Default Room: #${DEFAULT_ROOM_CODE}, Demo: #${DEMO_ROOM_CODE})`);
     });
 });
