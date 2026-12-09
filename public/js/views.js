@@ -1,15 +1,13 @@
 /* ============================================================================
-   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v5.0 – שלב 4: טייס אוטומטי וקהל גדול)
+   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v6.0 Pro – פעימה 2 מתוקנת)
    קובץ תצוגות ומסכים: public/js/views.js
    חושף את האובייקט הגלובלי: window.GameViews
 
-   כולל:
-   1. מסך הלובי החי הייעודי: שני ערוצים במקביל (שלט סמארטפון /play + טלפון כשר)
-      + תצוגה אוטומטית לקהל גדול/יחידים (קיר שחקנים חי בסגנון קהוט עד 250 משתתפים!)
-   2. לוח השאלות הממוקד (v3.9+v5.0): נקודות LED לקבוצות (2–20) ומד מילוי נקי לקהל גדול
-   3. מד התקדמות מנצנץ ("פתיל האור") + מסך זוכים ב-3 קומות ללא גלילה
-   4. מעבר אוטומטי חלק בין שלבים בטייס אוטומטי מלא (ללא במאי!) + Top 10 במצעד ובפודיום
-   5. מצב הצצה מבוקר (DEMO): סימון שלבים נעולים והפניה חלקה לפתיחת אירוע מלא
+   תיקוני פעימה 2:
+   1. תיקון חפיפת 4 תיבות התשובה במסכי לפטופ (content-start + overflow-y-auto)
+   2. תיקון חיתוך גלילה בלובי ובמצעד המהפכים (הסרת content-center מעל overflow-y-auto)
+   3. הפעלת זוהר דחוף (phase-glow-urgent) ב-3 השניות האחרונות של השאלה
+   4. התאמה דינמית של טקס הסיום בחדרי לקוחות מסחריים (ושימור מלא לחדר 2026)
    ============================================================================ */
 
 (function () {
@@ -22,6 +20,7 @@
     // =========================================================================
     const viewState = {
         parallaxCleanup: null,
+        moodObserver: null,
 
         // במת שאלות פעילה
         quizLastItem: false,
@@ -60,13 +59,13 @@
         podiumCeremonyToken: 0,
         podiumFullyRevealed: false,
 
-        // מצב טקס התודה והסיום (v3.6)
+        // מצב טקס התודה והסיום
         finaleCeremonyActive: false,
 
         // מצב ברקוד QR בלובי ('play' לשלט סמארטפון/חו"ל | 'register' להרשמה עצמית לכשרים)
         lobbyQrMode: 'play',
 
-        // v5.0: טיימר מעבר אוטומטי בין שלבים בסיום מצעד המהפכים (טייס אוטומטי מלא)
+        // טיימר מעבר אוטומטי בין שלבים בסיום מצעד המהפכים (טייס אוטומטי מלא)
         stageAutoAdvanceTimer: null,
         stageAutoAdvanceSec: 0
     };
@@ -111,10 +110,6 @@
         if (el) el.textContent = text;
     }
 
-    /**
-     * עוזר Auto-DJ (v3.7): מפעיל מוזיקת רקע מותאמת לסצנה/נר רק לאחר סגירת מסך הכניסה
-     * כדי למנוע חסימת Autoplay לפני הלחיצה הראשונה של המנחה.
-     */
     function triggerAutoDjScene(sceneKey, options = {}) {
         const gate = document.getElementById('studioStartGate');
         if (gate && !gate.classList.contains('hidden')) return false;
@@ -173,9 +168,6 @@
         return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5';
     }
 
-    /**
-     * v5.0: מזהה האם החדר במצב יחידים / קהל גדול (מעל 20 משתתפים או מצב individuals)
-     */
     function isCrowdModeSafe(lobbyOverride = null) {
         const data = getData();
         if (lobbyOverride && lobbyOverride.participantMode === 'individuals') return true;
@@ -217,10 +209,6 @@
         }
     }
 
-    /**
-     * עוזר שדרן AI היברידי (v4.5): מחזיר קליפ AI מוכן מראש לשם הקבוצה (0ms השהיה)
-     * או נופל אוטומטית לקובץ audio/houses/h{id}_{variant}.mp3 הקיים.
-     */
     function getHybridHouseQueueItemSafe(houseId, variant = 'win', extra = {}) {
         const audio = getAudio();
         const clickers = getClickers();
@@ -291,11 +279,41 @@
         }
     }
 
+    function disconnectMoodObserver() {
+        if (viewState.moodObserver) {
+            try {
+                viewState.moodObserver.disconnect();
+            } catch (e) {}
+            viewState.moodObserver = null;
+        }
+    }
+
+    function attachUrgentMoodObserver() {
+        disconnectMoodObserver();
+        if (typeof MutationObserver !== 'function' || !document || !document.body) return;
+
+        viewState.moodObserver = new MutationObserver(() => {
+            const card = document.getElementById('quizStageCard');
+            if (!card) return;
+            const clickers = getClickers();
+            const currentPhase = clickers && typeof clickers.getPhase === 'function' ? clickers.getPhase() : '';
+            if (currentPhase === 'answering' && document.body.classList.contains('mood-urgent')) {
+                applyQuizPhaseGlow('urgent');
+            }
+        });
+
+        viewState.moodObserver.observe(document.body, {
+            attributes: true,
+            attributeFilter: ['class']
+        });
+    }
+
     function cleanup() {
         if (typeof viewState.parallaxCleanup === 'function') {
             viewState.parallaxCleanup();
             viewState.parallaxCleanup = null;
         }
+        disconnectMoodObserver();
         if (viewState.buzzerTimerInterval) {
             clearInterval(viewState.buzzerTimerInterval);
             viewState.buzzerTimerInterval = null;
@@ -373,7 +391,7 @@
     }
 
     // =========================================================================
-    // 3B. מד התקדמות מנצנץ ("פתיל האור" - v3.9) עם אבני דרך (⚡/💖) ונצנצים
+    // 3B. מד התקדמות מנצנץ ("פתיל האור") עם אבני דרך (⚡/💖) ונצנצים
     // =========================================================================
     function buildSparkleProgressHtml(items, currentIndex, isCert) {
         const total = Math.max(1, Array.isArray(items) ? items.length : 1);
@@ -399,7 +417,7 @@
         ].map(([bx, by]) => `<span class="sparkle-burst-dot" style="--bx:${bx}px; --by:${by}px;"></span>`).join('');
 
         return `
-            <div class="sparkle-progress-wrap shrink-0" aria-label="התקדמות בנר">
+            <div class="sparkle-progress-wrap shrink-0" aria-label="התקדמות בשלב">
                 <span class="text-[11px] sm:text-xs font-black text-amber-200 whitespace-nowrap shrink-0">
                     ✨ ${isCert ? 'תעודה' : 'שאלה'} ${currentNum} מתוך ${total}
                 </span>
@@ -544,9 +562,6 @@
         }).join('');
     }
 
-    /**
-     * v5.0: קיר שחקנים חי וצבעוני (בסגנון קהוט) למצב יחידים / קהל גדול (20–250 משתתפים)
-     */
     function buildCrowdLobbyWallHtml(lobby) {
         const data = getData();
         const fallbackHouses = data ? data.getHouses() : [];
@@ -739,7 +754,7 @@
 
                 <div id="lobbyUnmappedContainer">${buildLobbyUnmappedHtml(lobby)}</div>
 
-                <div id="lobbyHousesGrid" class="${isCrowd ? 'crowd-players-wall flex-1 min-h-0' : `grid ${lobbyGridCols} gap-2.5 flex-1 min-h-0 content-center overflow-y-auto pr-0.5`}">
+                <div id="lobbyHousesGrid" class="${isCrowd ? 'crowd-players-wall flex-1 min-h-0' : `grid ${lobbyGridCols} gap-2.5 flex-1 min-h-0 content-start overflow-y-auto pr-0.5`}">
                     ${isCrowd ? buildCrowdLobbyWallHtml(lobby) : buildLobbyHouseCardsHtml(lobby)}
                 </div>
 
@@ -778,7 +793,7 @@
             grid.className = 'crowd-players-wall flex-1 min-h-0';
             grid.innerHTML = buildCrowdLobbyWallHtml(lobby);
         } else {
-            grid.className = `grid ${getLobbyGridColsClass(lobby.totalHouses || 10)} gap-2.5 flex-1 min-h-0 content-center overflow-y-auto pr-0.5`;
+            grid.className = `grid ${getLobbyGridColsClass(lobby.totalHouses || 10)} gap-2.5 flex-1 min-h-0 content-start overflow-y-auto pr-0.5`;
             grid.innerHTML = buildLobbyHouseCardsHtml(lobby);
         }
 
@@ -874,7 +889,7 @@
                 </div>
                 <div class="flex items-center justify-between text-[11px] font-black pt-1 border-t border-white/10">
                     <span class="${isLockedDemo ? 'text-amber-300' : isLit ? 'text-emerald-300' : 'text-slate-400'}">
-                        ${isLockedDemo ? '🔒 לפתיחה בפורטל' : isLit ? doneTag : `${branding.preset.unitIcon} לחצו לפתיחה`}
+                        ${isLockedDemo ? '🔒 לפתיחה באזור האישי' : isLit ? doneTag : `${branding.preset.unitIcon} לחצו לפתיחה`}
                     </span>
                     <span class="text-amber-300 opacity-80 group-hover:opacity-100">${isLockedDemo ? '🔒' : '⬅️'}</span>
                 </div>
@@ -1042,9 +1057,9 @@
                             <span>${litCount}/${stages.length} ${escapeHtml(unitPlural)}</span>
                         </span>
                         ${isPreview ? `
-                            <a href="/portal" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs sm:text-sm font-black shadow hover:brightness-110 transition">
+                            <button type="button" onclick="GameApp.openAccountOrUpgrade()" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs sm:text-sm font-black shadow hover:brightness-110 transition">
                                 👀 מצב הצצה חי (3 שאלות פתוחות) • 🚀 פתח אירוע מלא
-                            </a>
+                            </button>
                         ` : `
                             <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-emerald-100 text-xs sm:text-sm font-black">
                                 <span>☎️ קו המשחק:</span>
@@ -1086,6 +1101,9 @@
         }
     }
 
+    // =========================================================================
+    // 6. לוח השאלות הממוקד (מתוקן ללפטופ – ללא חפיפת תשובות + זוהר דחוף!)
+    // =========================================================================
     function updateHouseLockMeter(votes) {
         const data = getData();
         if (!data) return;
@@ -1094,7 +1112,6 @@
         const total = Math.max(1, houses.length);
         const lockedIds = new Set((Array.isArray(votes) ? votes : []).map((v) => Number(v.houseId)));
 
-        // v5.0: במצב קהל גדול / יחידים מעדכנים מד מילוי נקי במקום 100 נקודות LED
         const crowdFill = document.getElementById('crowdAnswerFill');
         const crowdTxt = document.getElementById('crowdAnswerCountText');
         if (crowdFill || crowdTxt) {
@@ -1133,7 +1150,11 @@
         const card = document.getElementById('quizStageCard');
         if (!card) return;
         card.classList.remove('phase-glow-read', 'phase-glow-answer', 'phase-glow-urgent', 'phase-glow-reveal');
-        if (phase === 'reading' || phase === 'golden_alert') {
+        const isBodyUrgent = Boolean(document && document.body && document.body.classList.contains('mood-urgent'));
+
+        if (phase === 'urgent' || (phase === 'answering' && isBodyUrgent)) {
+            card.classList.add('phase-glow-urgent');
+        } else if (phase === 'reading' || phase === 'golden_alert') {
             card.classList.add('phase-glow-read');
         } else if (phase === 'answering') {
             card.classList.add('phase-glow-answer');
@@ -1154,11 +1175,11 @@
             container.innerHTML = `
                 <div class="premium-card border-2 border-amber-400/50 rounded-3xl p-8 text-center max-w-xl">
                     <div class="text-5xl mb-3">📝</div>
-                    <h2 class="font-display text-2xl font-black text-amber-300 mb-2">אין עדיין שאלות בנר זה</h2>
-                    <p class="text-slate-300 text-sm font-bold mb-5">ניתן להוסיף שאלות או לשחזר את שאלות המקור מתוך מגירת הבמאי ← עורך שאלות.</p>
+                    <h2 class="font-display text-2xl font-black text-amber-300 mb-2">אין עדיין שאלות בשלב זה</h2>
+                    <p class="text-slate-300 text-sm font-bold mb-5">ניתן להוסיף שאלות או לשחזר את שאלות המקור מתוך עורך השאלות.</p>
                     <div class="flex justify-center gap-3">
                         <button onclick="QuestionEditor.openModal('questions')" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black">⚙️ פתח עורך שאלות</button>
-                        <button onclick="GameApp.goHome()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-white font-bold">🏠 חזרה לחנוכייה</button>
+                        <button onclick="GameApp.goHome()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-white font-bold">🏠 חזרה לבמה</button>
                     </div>
                 </div>
             `;
@@ -1175,7 +1196,6 @@
         const totalHouses = houses.length;
         const isCrowd = isCrowdModeSafe();
 
-        // חישוב זמן קריאה ומענה חכם לפי אורך השאלה ו-4 התשובות
         const timings = typeof data.computeQuestionTimings === 'function'
             ? data.computeQuestionTimings(item)
             : { readSec: 8, answerSec: 10, extraTimeLabel: '' };
@@ -1224,7 +1244,7 @@
         const cleanStageTitle = String(stage.title || '').replace(' (קליקרים!)', '');
 
         container.innerHTML = `
-            <div id="quizStageCard" class="question-stage-card phase-glow-read ${stageSpecialClass} w-full h-full max-w-5xl rounded-3xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 overflow-hidden fade-slide-in">
+            <div id="quizStageCard" class="question-stage-card phase-glow-read ${stageSpecialClass} w-full h-full max-w-5xl rounded-3xl p-3 sm:p-4 flex flex-col justify-between gap-2 overflow-hidden fade-slide-in">
 
                 <!-- שורה 1: כותרת אחת נקייה + נקודות אור LED + כפתורי ניווט שקטים -->
                 <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -1237,7 +1257,6 @@
 
                     <div class="flex items-center gap-2">
                         ${isCrowd ? `
-                            <!-- מד מילוי נקי לקהל גדול (20–250 משתתפים) -->
                             <div class="hidden sm:inline-flex crowd-answer-meter" aria-label="מד הצבעות קהל גדול">
                                 <span class="text-[11px] font-black text-emerald-300">🏟️ ענו:</span>
                                 <div class="crowd-answer-track">
@@ -1246,7 +1265,6 @@
                                 <span id="crowdAnswerCountText" class="text-[11px] font-display font-black text-yellow-200 tabular-nums">0/${totalHouses} (0%)</span>
                             </div>
                         ` : `
-                            <!-- נקודות אור מינימליסטיות (LED Dots) לכל הקבוצות (2–20) -->
                             <div class="hidden sm:inline-flex items-center gap-2">
                                 <div class="led-dots-bar" aria-label="סטטוס נעילת ${totalHouses} הקבוצות">
                                     ${houses.map((h) => `<span id="houseLedDot_${h.id}" class="led-house-dot" style="--dot-color:${h.color || '#34d399'};" title="${escapeHtml(h.shortName)}"></span>`).join('')}
@@ -1282,7 +1300,7 @@
                     </div>
                 </div>
 
-                <!-- שורה 1.5: מד התקדמות מנצנץ ("פתיל האור" - v3.9) -->
+                <!-- שורה 1.5: מד התקדמות מנצנץ ("פתיל האור") -->
                 ${buildSparkleProgressHtml(items, safeIdx, isCert)}
 
                 ${item.roundBanner ? `
@@ -1291,9 +1309,9 @@
                     </div>
                 ` : ''}
 
-                <!-- שורה 2: כרטיס השאלה/התעודה המרווח + שעון עצר עגול -->
-                <div class="question-prompt-box question-zoom-in rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 shrink-0">
-                    <div class="flex-1 min-w-0 space-y-1.5 text-right">
+                <!-- שורה 2: כרטיס השאלה/התעודה + שעון עצר עגול -->
+                <div class="question-prompt-box question-zoom-in rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 shrink-0">
+                    <div class="flex-1 min-w-0 space-y-1 text-right">
                         <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-black ${isPoll ? 'text-pink-300' : 'text-amber-300'}">
                             <span>${escapeHtml(item.tag || (isCert ? '🎓 תעודת הסמכה משפחתית' : 'שאלת קליקרים'))}</span>
                             ${timings.extraTimeLabel ? `
@@ -1303,7 +1321,7 @@
                             ` : ''}
                         </div>
                         ${isCert && item.title ? `
-                            <h2 class="font-display font-black text-xl sm:text-3xl text-yellow-200 leading-snug drop-shadow">
+                            <h2 class="font-display font-black text-xl sm:text-2xl text-yellow-200 leading-snug drop-shadow">
                                 🎓 ${escapeHtml(item.title)}
                             </h2>
                             <p class="${qFontClass} font-bold text-slate-100">
@@ -1321,8 +1339,8 @@
                     </div>
                 </div>
 
-                <!-- שורה 3: 4 תיבות התשובה התלת-ממדיות (תואמות 1:1 לצבעי /play) -->
-                <div id="quizOptionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-0 content-center">
+                <!-- שורה 3: 4 תיבות התשובה התלת-ממדיות (content-start + overflow-y-auto נגד חפיפה!) -->
+                <div id="quizOptionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 flex-1 min-h-0 content-start overflow-y-auto py-0.5 pr-0.5">
                     ${optList.map((optText, i) => {
                         const digit = String(i + 1);
                         return `
@@ -1353,8 +1371,8 @@
                     }).join('')}
                 </div>
 
-                <!-- שורה 4: שורת סטטוס והסבר נקייה (ללא חיתוך טקסט) + כפתור פעולה מרכזי -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-400/20 shrink-0">
+                <!-- שורה 4: שורת סטטוס והסבר נקייה + כפתור פעולה מרכזי -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-400/20 shrink-0">
                     <div id="quizRevealSummaryBar" class="flex-1 min-w-[220px] text-xs sm:text-sm font-bold text-slate-300 leading-snug">
                         ⏳ זמן קריאה והנפשת תשובות – מיד נפתחים הקליקרים בארץ ובחו״ל!
                     </div>
@@ -1368,6 +1386,8 @@
                 </div>
             </div>
         `;
+
+        attachUrgentMoodObserver();
 
         if (clickers) {
             clickers.startQuestionFlow(
@@ -1541,10 +1561,9 @@
 
         const nextBtn = document.getElementById('overlayNextBtn');
         if (nextBtn) {
-            nextBtn.textContent = isLastItem ? 'למצעד המהפכים של הנר 🏁' : 'לשאלה הבאה ⬅️';
+            nextBtn.textContent = isLastItem ? 'למצעד המהפכים של השלב 🏁' : 'לשאלה הבאה ⬅️';
         }
 
-        // נשימה של 1.2 שנ׳ על לוח השאלות כדי לראות בבירור את התשובה נדלקת לפני מסך הזוכים (v3.9)
         const giantEnabled = data ? data.getSettings().giantWinnerEnabled !== false : true;
         if (giantEnabled) {
             setTimeout(() => {
@@ -1557,7 +1576,7 @@
     }
 
     // =========================================================================
-    // 7. מסך חשיפת התשובה והזוכים ב-3 קומות נקיות ללא גלילה (#giantWinnerOverlay - v3.9)
+    // 7. מסך חשיפת התשובה והזוכים ב-3 קומות נקיות ללא גלילה (#giantWinnerOverlay)
     // =========================================================================
     function showGiantWinnerOverlay(summary) {
         const overlay = document.getElementById('giantWinnerOverlay');
@@ -1576,20 +1595,15 @@
         const winners = Array.isArray(summary.winners) ? summary.winners : [];
         const branding = getBrandingSafe();
 
-        // קומה 1: באנר מאוחד אחד לתשובה הנכונה + הסבר (ללא כפילות של 3 שורות)
-        if (badgeEl) {
-            badgeEl.classList.add('hidden');
-        }
-        if (textEl) {
-            textEl.textContent = '';
-        }
+        if (badgeEl) badgeEl.classList.add('hidden');
+        if (textEl) textEl.textContent = '';
 
         if (optionHighlightEl) {
             optionHighlightEl.className = `giant-tier-1-banner ${summary.isPoll ? 'is-poll-banner' : ''} max-w-4xl mx-auto text-center space-y-1`;
             const topTag = summary.isPoll
                 ? '<span class="inline-block px-3 py-0.5 rounded-full bg-pink-500/25 border border-pink-300/70 text-pink-100 text-xs font-black">💖 סקר משפחתי הושלם!</span>'
                 : summary.isGolden
-                    ? '<span class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">⚡ נר הזהב ×2 • תשובה נכונה</span>'
+                    ? '<span class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">⚡ שאלת זהב ×2 • תשובה נכונה</span>'
                     : '<span class="inline-block px-3 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/60 text-emerald-200 text-xs font-black">✅ התשובה הנכונה</span>';
 
             const mainHeadline = summary.isPoll
@@ -1607,7 +1621,6 @@
             `;
         }
 
-        // קומה 2: במת הזוכים המסודרת (גרף עמודות לסקרים / פודיום מהירות + שורת צ'יפים לרגיל)
         if (summary.isPoll) {
             if (noWinnersEl) noWinnersEl.classList.add('hidden');
             if (otherGridEl) otherGridEl.innerHTML = '';
@@ -1642,7 +1655,7 @@
                         </div>
                         <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/70 text-emerald-200 font-display font-black text-xs sm:text-sm">
                             <span>💖</span>
-                            <span>${winners.length > 0 ? `כל ${winners.length} הבתים שהצביעו קיבלו +${pts} נק׳ מתנה!` : 'סקר הושלם בהצלחה!'}</span>
+                            <span>${winners.length > 0 ? `כל ${winners.length} המשתתפים שהצביעו קיבלו +${pts} נק׳ מתנה!` : 'סקר הושלם בהצלחה!'}</span>
                         </div>
                     </div>
                 `;
@@ -1720,7 +1733,6 @@
             }
         }
 
-        // קומה 3: פס שלישיית הצמרת המעודכן בטורניר
         updateTop3Bars(viewState.leaderChangedOnLastReveal);
 
         overlay.classList.remove('hidden');
@@ -1754,7 +1766,7 @@
     }
 
     // =========================================================================
-    // 8. נר 3: אבא המורה (באזזר 0–9 + קולות בתים ועקיצות + חסימת ציון כפול)
+    // 8. נר 3: באזזר חי (0–9 + קולות בתים ועקיצות + חסימת ציון כפול)
     // =========================================================================
     function updateBuzzerGradeButtonsUI() {
         const disabled = viewState.buzzerGraded;
@@ -1821,9 +1833,9 @@
 
                 ${buildSparkleProgressHtml(items, safeIdx, false)}
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 items-center">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 items-center overflow-y-auto">
                     <div class="lg:col-span-7 question-prompt-box question-zoom-in rounded-2xl p-5 space-y-4">
-                        <div class="text-xs sm:text-sm font-black text-rose-300">${escapeHtml(item.tag || 'אתגר חי מול אבא המורה')}</div>
+                        <div class="text-xs sm:text-sm font-black text-rose-300">${escapeHtml(item.tag || 'אתגר באזזר חי')}</div>
                         <h2 class="font-display font-black text-2xl sm:text-3xl text-amber-300 leading-tight">${escapeHtml(item.title)}</h2>
                         <p class="text-base sm:text-xl font-bold text-white leading-relaxed">${escapeHtml(item.prompt)}</p>
 
@@ -1856,12 +1868,12 @@
                         </button>
 
                         <div id="buzzerWinnerBox" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 p-3 text-sm font-bold text-slate-300">
-                            לחץ על הכפתור האדום כדי לפתוח באזזר בטלפונים ובחו״ל, או בחר בית ידנית:
+                            לחץ על הכפתור האדום כדי לפתוח באזזר בטלפונים ובחו״ל, או בחר קבוצה ידנית:
                         </div>
 
                         <select id="manualBuzzerSelect" onchange="GameViews.pickManualBuzzerHouse(this.value)"
                                 class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-600 text-sm font-bold text-amber-200">
-                            <option value="">-- או בחר בית ידנית למתן ציון --</option>
+                            <option value="">-- או בחר קבוצה ידנית למתן ציון --</option>
                             ${houses.map((h) => `<option value="${h.id}">${h.icon} ${escapeHtml(h.name)}</option>`).join('')}
                         </select>
                     </div>
@@ -2009,13 +2021,13 @@
         const settings = data ? data.getSettings() : {};
 
         if (viewState.buzzerGraded) {
-            if (app) app.showToast('✅ ציון כבר הוענק לאתגר זה! (פתח באזזר מחדש או בחר בית אחר לסיבוב נוסף)');
+            if (app) app.showToast('✅ ציון כבר הוענק לאתגר זה! (פתח באזזר מחדש או בחר קבוצה אחרת)');
             return;
         }
 
         const houseId = viewState.buzzerSelectedHouseId;
         if (!houseId && grade > 0) {
-            if (app) app.showToast('👆 בחר קודם בית (דרך הבאזזר או מהרשימה) כדי להעניק ציון!');
+            if (app) app.showToast('👆 בחר קודם קבוצה (דרך הבאזזר או מהרשימה) כדי להעניק ציון!');
             return;
         }
 
@@ -2064,15 +2076,15 @@
             if (clickers) clickers.syncStateToServer();
             if (app) {
                 app.renderScoreboard(deltas);
-                app.showToast(`👨‍🏫 אבא המורה נתן ${grade}! +${pts} נק׳ ל-${updated.shortName} (סה״כ ${updated.score} נק׳)`);
+                app.showToast(`💯 ציון ${grade}! +${pts} נק׳ ל-${updated.shortName} (סה״כ ${updated.score} נק׳)`);
             }
         } else if (grade === 0 && app) {
-            app.showToast('🚨 "ללוח! לצאת החוצה!" אומר אבא המורה 😂');
+            app.showToast('🚨 "ללוח! לצאת החוצה!" 😂');
         }
     }
 
     // =========================================================================
-    // 9. נר 7: גלגל המשימות + Fade-Out חלק + הכרזת שם הבית + קלף 3D מתהפך
+    // 9. נר 7: גלגל המשימות + Fade-Out חלק + הכרזת שם הקבוצה + קלף 3D מתהפך
     // =========================================================================
     const WHEEL_SLICE_COLORS = [
         '#2563eb', '#d97706', '#059669', '#dc2626', '#7c3aed',
@@ -2150,7 +2162,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 items-center">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 items-center overflow-y-auto">
                     <div class="lg:col-span-6 flex flex-col items-center justify-center gap-3">
                         <div class="relative flex items-center justify-center">
                             <div class="absolute -top-3 z-20 text-3xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">🔻</div>
@@ -2174,7 +2186,7 @@
                                         קלף המשימה הסודי • ${escapeHtml(branding.honoreeName)}
                                     </div>
                                     <p class="text-sm sm:text-base text-slate-200 font-bold max-w-md mx-auto">
-                                        לחצו על "סובבי את הגלגל" (או Space) — ברגע שהגלגל ייעצר, הקלף יתהפך באוויר ויחשוף את המשימה!
+                                        לחצו על "סובבו את הגלגל" (או Space) — ברגע שהגלגל ייעצר, הקלף יתהפך באוויר ויחשוף את המשימה!
                                     </p>
                                 </div>
 
@@ -2296,7 +2308,7 @@
     function pickRandomWheelTask() {
         const items = (viewState.wheelStage && viewState.wheelStage.items) || [];
         if (items.length === 0) {
-            return { tag: 'משימת בונוס', text: 'מתנה מנועה! +15 נקודות בונוס!', points: 15 };
+            return { tag: 'משימת בונוס', text: 'מתנת בונוס! +15 נקודות!', points: 15 };
         }
         return items[Math.floor(Math.random() * items.length)];
     }
@@ -2505,7 +2517,7 @@
     }
 
     // =========================================================================
-    // 10. נר 8: הבחירה של נועה + מעבר לפודיום המדורג
+    // 10. שלב 8: בחירת הגמר + מעבר לפודיום המדורג
     // =========================================================================
     function renderNoaStage(stage) {
         cleanup();
@@ -2580,7 +2592,7 @@
 
         const effectiveChoiceId = viewState.noaBonusGiven && viewState.noaChosenId ? viewState.noaChosenId : choiceId;
         const choice = stage && stage.choices && stage.choices.find((c) => c.id === effectiveChoiceId);
-        const label = choice ? `${choice.icon} ${choice.title}` : '🎁 מתנה מנועה!';
+        const label = choice ? `${choice.icon} ${choice.title}` : '🎁 מתנת גמר!';
 
         if (!viewState.noaBonusGiven) {
             viewState.noaBonusGiven = true;
@@ -2615,7 +2627,7 @@
     }
 
     // =========================================================================
-    // 11. מצעד המהפכים המונפש בסוף כל שלב/נר (v4.1: תמיכה ב-2–20 קבוצות וערכות אירועים)
+    // 11. מצעד המהפכים המונפש בסוף כל שלב (content-start נגד חיתוך גלילה!)
     // =========================================================================
     function renderStageSummary(stage) {
         cleanup();
@@ -2717,7 +2729,7 @@
                     ` : ''}
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 flex-1 min-h-0 content-center overflow-y-auto pr-1">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 flex-1 min-h-0 content-start overflow-y-auto pr-1">
                     ${displaySorted.map((h, idx) => {
                         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
                         const targetPct = Math.max(8, Math.round((h.score / maxScore) * 100));
@@ -2765,10 +2777,10 @@
                         ${homeReturnLabel}
                     </button>
                     ${isPreview ? `
-                        <a href="/portal"
+                        <button type="button" onclick="GameApp.openAccountOrUpgrade()"
                            class="gold-sheen px-7 py-2.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition">
                             🚀 אהבתם? פתחו את האירוע המלא שלכם!
-                        </a>
+                        </button>
                     ` : nextStageId ? `
                         <button onclick="GameApp.openStage(${nextStageId})"
                                 class="gold-sheen px-7 py-2.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-base sm:text-lg shadow-xl transition">
@@ -2791,7 +2803,6 @@
             });
         }, 120);
 
-        // v5.0: טייס אוטומטי מלא – מעבר חלק אוטומטי לשלב הבא בלי שאף אחד יקום מהספה!
         if (autopilotStageSec > 0) {
             clearStageAutoAdvance();
             viewState.stageAutoAdvanceSec = autopilotStageSec;
@@ -2814,7 +2825,7 @@
     }
 
     // =========================================================================
-    // 12. טקס פודיום המנצחים המדורג (v3.7: פסקול דרמה + פתיח + 3 המנצחים + טקס הודיה)
+    // 12. טקס פודיום המנצחים המדורג
     // =========================================================================
     function revealPodiumStepElement(id) {
         const el = document.getElementById(id);
@@ -2977,18 +2988,19 @@
     }
 
     // =========================================================================
-    // 12B. טקס ההודיה לאבא ואמא וסיום הערב המלא (v3.7 – דעיכה רכה + 7 קטעי Voice Queue)
+    // 12B. טקס ההודיה והסיום (דינמי ללקוחות מסחריים + שמור מלא לחדר 2026!)
     // =========================================================================
     function showFinaleCard(icon, title, subtitle, stepText = '') {
         const overlay = document.getElementById('finaleCeremonyOverlay');
         if (!overlay) return;
 
+        const branding = getBrandingSafe();
         const iconEl = document.getElementById('finaleCardIcon');
         const stepEl = document.getElementById('finaleCardStep');
         const titleEl = document.getElementById('finaleCardTitle');
         const subEl = document.getElementById('finaleCardSubtitle');
 
-        if (iconEl) iconEl.textContent = icon || '❤️🕎';
+        if (iconEl) iconEl.textContent = icon || '❤️✨';
         if (stepEl) {
             if (stepText) {
                 stepEl.textContent = stepText;
@@ -2997,7 +3009,7 @@
                 stepEl.classList.add('hidden');
             }
         }
-        if (titleEl) titleEl.textContent = title || 'תודה למשפחת תורג׳מן!';
+        if (titleEl) titleEl.textContent = title || `תודה לכל המשתתפים ב${branding.eventTitle}!`;
         if (subEl) subEl.textContent = subtitle || '';
 
         overlay.classList.remove('hidden');
@@ -3016,10 +3028,30 @@
         clearPodiumTimers();
         const audio = getAudio();
         const app = getApp();
+        const data = getData();
+        const branding = getBrandingSafe();
         viewState.finaleCeremonyActive = true;
 
         triggerAutoDjScene('thanks_ceremony', { fadeMs: 2200 });
 
+        // בחדרי לקוחות מסחריים – טקס סיום נקי ודינמי לפי שם האירוע (בלי אזכורי תורג׳מן)
+        if (branding.commercialMode) {
+            const count = data ? data.getHouses().length : 0;
+            showFinaleCard(
+                '🏆✨',
+                `תודה ענקית לכל המשתתפים ב${branding.eventTitle}!`,
+                `איזה ערב בלתי נשכח של שמחה, צחוק ופרגון — ${count > 0 ? `כל ${count} המשתתפים ניצחו הערב` : 'ניפגש תמיד בשמחות'}!`,
+                branding.eventSubtitle || 'סיום חגיגי'
+            );
+            if (audio) {
+                audio.playSfx('fanfare');
+                audio.burstConfetti(190);
+                audio.burstGoldSparks(90);
+            }
+            return;
+        }
+
+        // בחדר 2026 הפרטי – טקס ההודיה המלא והמרגש של משפחת תורג׳מן
         const steps = [
             {
                 key: 'host_grand_finale_summary',
@@ -3268,6 +3300,7 @@
         renderStageSummary,
         renderPodium,
 
+        applyQuizPhaseGlow,
         buildTop3StripHtml,
         updateTop3Bars,
         updateHouseLockMeter,

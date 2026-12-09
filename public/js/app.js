@@ -897,79 +897,10 @@
         if (footerHomeBtn) {
             footerHomeBtn.textContent = isMenorah ? 'חנוכייה' : 'במה ראשית';
         }
-    }
 
-    function getScoreboardGridClass(count) {
-        if (count <= 4) return 'grid grid-cols-2 sm:grid-cols-4 gap-1.5';
-        if (count <= 6) return 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5';
-        if (count <= 8) return 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5';
-        if (count <= 10) return 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5';
-        if (count <= 14) return 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-7 gap-1';
-        return 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1';
-    }
-
-    function applyThemeUI(themeName) {
-        const resolved = THEME_CYCLE.includes(themeName) ? themeName : 'studio';
-        if (document && document.body) {
-            document.body.classList.remove('theme-obsidian', 'theme-studio', 'theme-daylight');
-            document.body.classList.add(`theme-${resolved}`);
-        }
-        const labels = {
-            studio: '🎭 תאורה: אולפן מואר (D)',
-            daylight: '☀️ תאורה: אולם מואר (D)',
-            obsidian: '🌑 תאורה: כהה עמוק (D)'
-        };
-        const btn = document.getElementById('themeToggleBtn');
-        if (btn) btn.textContent = labels[resolved] || labels.studio;
-
-        document.querySelectorAll('#proAccountDrawer [data-pro-theme]').forEach((el) => {
-            el.classList.toggle('is-active', el.getAttribute('data-pro-theme') === resolved);
-        });
-        syncFloatingPillUI();
-    }
-
-    function toggleTheme(forceTheme) {
-        const data = getData();
-        const audio = getAudio();
-        const current = (data && data.getSettings().theme) || 'studio';
-        const curIdx = THEME_CYCLE.indexOf(current);
-        const next = forceTheme && THEME_CYCLE.includes(forceTheme)
-            ? forceTheme
-            : THEME_CYCLE[(curIdx + 1) % THEME_CYCLE.length];
-
-        if (data) data.saveSettings({ theme: next });
-        applyThemeUI(next);
-
-        if (audio) audio.playSfx('click');
-        const toastByTheme = {
-            studio: 'תאורת אולפן מואר',
-            daylight: 'תאורת אולם מואר (בהיר)',
-            obsidian: 'תאורה כהה עמוקה'
-        };
-        showToast(toastByTheme[next] || toastByTheme.studio);
-        return next;
-    }
-
-    // =========================================================================
-    // 3C. גלולת 4 הכפתורים הנעלמת (#floatingMiniPill)
-    // =========================================================================
-    function syncFloatingPillUI() {
-        const pauseBtn = document.getElementById('pillPauseBtn');
-        const muteBtn = document.getElementById('pillMuteBtn');
-        const themeBtn = document.getElementById('pillThemeBtn');
-        const data = getData();
-        const audio = getAudio();
-
-        if (pauseBtn) {
-            pauseBtn.textContent = appState.globalFrozen ? '▶️ המשך' : '⏸️ עצור';
-        }
-        if (muteBtn) {
-            const muted = Boolean(audio && typeof audio.isMasterMuted === 'function' && audio.isMasterMuted());
-            muteBtn.textContent = muted ? '🔇 מושתק' : '🔊 שמע';
-        }
-        if (themeBtn) {
-            const curTheme = (data && data.getSettings().theme) || 'studio';
-            themeBtn.textContent = curTheme === 'daylight' ? '☀️ בהיר' : curTheme === 'obsidian' ? '🌑 כהה' : '🎭 אולפן';
+        const finaleBtn = document.getElementById('drawerFinaleCeremonyBtn');
+        if (finaleBtn) {
+            finaleBtn.classList.toggle('hidden', Boolean(b.commercialMode));
         }
     }
 
@@ -1120,6 +1051,7 @@
         drawer.classList.toggle('drawer-open', next);
         if (backdrop) backdrop.classList.toggle('hidden', !next);
         if (next) {
+            toggleAccountDrawer(false);
             syncDrawerTogglesUI();
             syncAutoDjUI();
             syncHybridAiUI();
