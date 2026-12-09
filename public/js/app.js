@@ -1,15 +1,14 @@
 /* ============================================================================
-   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v6.0 Pro – שלב 3)
+   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v6.0 Pro – מלא ומאומת)
    מנהל המשחק הראשי, כניסת Google ישירה, פאנל אזור אישי ו-Share Sheet: public/js/app.js
    חושף את האובייקט הגלובלי: window.GameApp
 
-   שדרוגי v6.0 Pro:
-   1. כניסה ישירה עם Google (או קוד למייל) ישר לתוך האולפן האישי – ללא "פתיחת חדר"!
-   2. פאנל אזור אישי נשלף (#proAccountDrawer) עם 4 אריחים נקיים:
-      האירועים שלי (+ יצירת אירוע בשם אחד), שאלות ו-AI, מראה ואווירה, החבילה שלי
+   כולל:
+   1. כניסה ישירה עם Google (או קוד למייל) ישר לתוך האולפן האישי – ללא "פתיחת חדר"
+   2. פאנל אזור אישי נשלף (#proAccountDrawer) עם 4 אריחים נקיים + תיאום מלא מול מגירה B
    3. חלון הזמנת אורחים אחיד (#proShareSheetModal): QR אחד + כפתור וואטסאפ אחד
-   4. שימור 100% של כל המנוע הקיים: 3 מצבי תאורה, Top 10 לקהל גדול (250),
-      גלולת 4 הכפתורים הנעלמת, Auto-DJ, שדרן AI היברידי, שלט-ספה וקיצורי מקלדת
+   4. מנוע 3 מצבי התאורה (applyThemeUI / toggleTheme), גלולת 4 הכפתורים (syncFloatingPillUI),
+      לוח ניקוד גמיש (getScoreboardGridClass + Top 10 עד 250 משתתפים), Auto-DJ, AI ושלט-ספה
    ============================================================================ */
 
 (function () {
@@ -139,7 +138,6 @@
         if (workspaceState.googleClientId) {
             loadProGoogleSignIn(workspaceState.googleClientId);
         } else {
-            // אם Google עדיין לא הוגדר – מציג מיד את שדה המייל לקוד חד-פעמי
             const otpBox = document.getElementById('proOtpBox');
             if (otpBox) otpBox.classList.remove('hidden');
         }
@@ -226,7 +224,6 @@
         const explicitRoom = getExplicitRoomParamFromUrl();
         const activeEv = workspaceState.activeEvent;
 
-        // אם הלקוח נכנס ל-/studio או /app בלי ?room= ספציפי, מפנים אותו ישירות למרחב האישי שלו!
         if (activeEv && activeEv.roomCode && (!explicitRoom || explicitRoom !== activeEv.roomCode) && explicitRoom !== 'DEMO' && explicitRoom !== '2026') {
             if (activeEv.roomCode !== currentRoom) {
                 const nextQs = new URLSearchParams();
@@ -237,7 +234,6 @@
             }
         }
 
-        // סנכרון פרטי האירוע הפעיל לתוך המנוע המקומי
         if (activeEv && data && activeEv.roomCode === currentRoom) {
             if (typeof data.setRoomAccessState === 'function') {
                 data.setRoomAccessState({
@@ -389,7 +385,6 @@
                     applyWorkspacePayload(boot.user, savedToken, boot, shouldOpenPanel);
                     return;
                 }
-                // טוקן פג תוקף
                 workspaceState.token = '';
                 try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (e) {}
             } catch (err) {}
@@ -397,7 +392,6 @@
 
         renderAccountDrawer();
 
-        // אם המשתמש הגיע ל-/studio או /app בלי חדר מפורש (או דרך /portal), מציגים שער Google נקי
         const isGuestAllowedDirect = explicitRoom === 'DEMO' || explicitRoom === '2026';
         if (!isGuestAllowedDirect || shouldOpenPanel) {
             openProAuthOverlay();
@@ -413,7 +407,6 @@
         const activeEv = workspaceState.activeEvent;
         const currentRoom = (data && data.ACTIVE_ROOM_CODE) || '2026';
 
-        // עדכון האווטאר בסרגל העליון ובכותרת המגירה
         const topAvatar = document.getElementById('proAvatarCircle');
         const topName = document.getElementById('proAvatarName');
         const drwAvatar = document.getElementById('proDrawerAvatar');
@@ -441,7 +434,6 @@
             if (drwAdmin) drwAdmin.classList.add('hidden');
         }
 
-        // אריח 1: האירועים שלי
         const listEl = document.getElementById('proMyEventsList');
         const newEventBtn = document.getElementById('proToggleNewEventBtn');
         if (newEventBtn) newEventBtn.classList.toggle('hidden', !user);
@@ -478,7 +470,6 @@
             }
         }
 
-        // אריח 3: שם אירוע מהיר + מתגי תאורה ומשתתפים
         const titleInput = document.getElementById('proQuickEventTitle');
         if (titleInput && data && typeof data.getEventBranding === 'function') {
             titleInput.value = data.getEventBranding().eventTitle || '';
@@ -494,7 +485,6 @@
             btn.classList.toggle('is-active', btn.getAttribute('data-pro-pmode') === curMode);
         });
 
-        // אריח 4: החבילה שלי + כפתורי כניסה/יציאה/שדרוג
         const planBadge = document.getElementById('proPlanStatusBadge');
         const adminUnlockBtn = document.getElementById('proAdminUnlockBtn');
         const upgradeBtn = document.getElementById('proUpgradePlanBtn');
@@ -756,7 +746,7 @@
     }
 
     // =========================================================================
-    // 3. עולמות הצבע ל-8 השלבים, תאורה, Clean TV Mode ומגירת הגדרות מתקדמות
+    // 3. עולמות הצבע ל-8 השלבים, 3 מצבי תאורה, Clean TV Mode ומגירה מתקדמת
     // =========================================================================
     function applyCandleTheme(themeKey) {
         if (!document || !document.body) return;
@@ -768,6 +758,86 @@
             : `candle-theme-${Number(themeKey)}`;
         if (CANDLE_THEME_CLASSES.includes(cls)) {
             document.body.classList.add(cls);
+        }
+    }
+
+    function applyThemeUI(themeName) {
+        const safeTheme = THEME_CYCLE.includes(themeName) ? themeName : 'studio';
+        if (document && document.body) {
+            document.body.classList.remove('theme-studio', 'theme-daylight', 'theme-obsidian');
+            document.body.classList.add(`theme-${safeTheme}`);
+        }
+
+        const themeBtn = document.getElementById('themeToggleBtn');
+        if (themeBtn) {
+            const labels = {
+                studio: '🎭 תאורה: אולפן מואר (D)',
+                daylight: '☀️ תאורה: אולם מואר (D)',
+                obsidian: '🌑 תאורה: כהה עמוק (D)'
+            };
+            themeBtn.textContent = labels[safeTheme] || labels.studio;
+        }
+
+        document.querySelectorAll('#proAccountDrawer [data-pro-theme]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-pro-theme') === safeTheme);
+        });
+
+        syncFloatingPillUI();
+        return safeTheme;
+    }
+
+    function toggleTheme(targetTheme) {
+        const data = getData();
+        const audio = getAudio();
+        const current = (data && data.getSettings().theme) || 'studio';
+
+        let nextTheme = '';
+        if (typeof targetTheme === 'string' && THEME_CYCLE.includes(targetTheme)) {
+            nextTheme = targetTheme;
+        } else {
+            const curIdx = THEME_CYCLE.indexOf(current);
+            nextTheme = THEME_CYCLE[(curIdx + 1) % THEME_CYCLE.length];
+        }
+
+        if (data && typeof data.saveSettings === 'function') {
+            data.saveSettings({ theme: nextTheme });
+        }
+        applyThemeUI(nextTheme);
+        if (audio) audio.playSfx('click');
+
+        const toastLabels = {
+            studio: '🎭 תאורת אולפן מואר הופעלה',
+            daylight: '☀️ תאורת אולם מואר (בהיר) הופעלה',
+            obsidian: '🌑 תאורה כהה עמוקה הופעלה'
+        };
+        showToast(toastLabels[nextTheme] || 'תאורת המסך עודכנה');
+        return nextTheme;
+    }
+
+    function syncFloatingPillUI() {
+        const data = getData();
+        const audio = getAudio();
+
+        const pauseBtn = document.getElementById('pillPauseBtn');
+        if (pauseBtn) {
+            pauseBtn.textContent = appState.globalFrozen ? '▶️ המשך' : '⏸️ עצור';
+        }
+
+        const muteBtn = document.getElementById('pillMuteBtn');
+        if (muteBtn) {
+            const isMuted = Boolean(audio && typeof audio.isMasterMuted === 'function' && audio.isMasterMuted());
+            muteBtn.textContent = isMuted ? '🔇 מושתק' : '🔊 שמע';
+        }
+
+        const themeBtn = document.getElementById('pillThemeBtn');
+        if (themeBtn) {
+            const curTheme = (data && data.getSettings().theme) || 'studio';
+            const pillLabels = {
+                studio: '🎭 אולפן',
+                daylight: '☀️ בהיר',
+                obsidian: '🌑 כהה'
+            };
+            themeBtn.textContent = pillLabels[curTheme] || '🎭 אולפן';
         }
     }
 
@@ -1643,6 +1713,19 @@
     // =========================================================================
     // 7. לוח הניקוד התחתון החכם (2–20 קבוצות, או Top 10 לקהל גדול עד 250)
     // =========================================================================
+    function getScoreboardGridClass(count) {
+        const n = Number(count) || 0;
+        if (n <= 2) return 'grid grid-cols-2 gap-1.5';
+        if (n <= 4) return 'grid grid-cols-2 sm:grid-cols-4 gap-1.5';
+        if (n <= 5) return 'grid grid-cols-2 sm:grid-cols-5 gap-1.5';
+        if (n <= 6) return 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5';
+        if (n <= 8) return 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5';
+        if (n <= 10) return 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5';
+        if (n <= 12) return 'grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-1';
+        if (n <= 16) return 'grid grid-cols-4 sm:grid-cols-8 gap-1';
+        return 'grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-1';
+    }
+
     function renderScoreboard(scoreDeltas = {}) {
         const grid = document.getElementById('scoreboardGrid');
         const data = getData();
@@ -2037,6 +2120,7 @@
         shareToWhatsApp,
 
         applyCandleTheme,
+        applyThemeUI,
         syncPhoneDisplays,
         syncEventBrandingUI,
         toggleTheme,
