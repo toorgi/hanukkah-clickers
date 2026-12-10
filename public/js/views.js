@@ -1089,7 +1089,7 @@
                         🎥 וידאו חי חו״ל (V)
                     </button>
                     <button onclick="QuestionEditor.openModal('questions')"
-                            class="clean-tv-hide px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-200 font-extrabold text-xs sm:text-sm transition">
+                            class="px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-200 font-extrabold text-xs sm:text-sm transition">
                         📝 עריכת שאלות
                     </button>
                 </div>

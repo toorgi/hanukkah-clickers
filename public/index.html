@@ -101,7 +101,7 @@
     <!-- =====================================================================
          שער הפתיחה של האולפן (#studioStartGate)
          ===================================================================== -->
-    <div id="studioStartGate" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/45 backdrop-blur-md p-4">
+    <div id="studioStartGate" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 backdrop-blur-md p-4">
         <div class="studio-gate-card max-w-xl w-full rounded-[2rem] p-6 sm:p-8 text-center space-y-5 pop-bounce-in">
             <div class="space-y-2">
                 <div id="gateBrandIcon" class="text-5xl sm:text-6xl drop-shadow">✨</div>
@@ -249,6 +249,10 @@
                             class="px-2.5 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 transition">
                         🤖 מפיק AI
                     </button>
+                    <button type="button" onclick="QuestionEditor.openModal('questions')"
+                            class="px-2.5 py-0.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-900 transition">
+                        📝 עריכת שאלות
+                    </button>
                     <button type="button" onclick="GameApp.toggleDirectorDrawer()"
                             class="px-2.5 py-0.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 transition">
                         ⚙️ מתקדם (B)
@@ -391,7 +395,7 @@
     <!-- =====================================================================
          חלונית 1: חלון הזמנת משתתפים אחיד (#proShareSheetModal)
          ===================================================================== -->
-    <div id="proShareSheetModal" class="fixed inset-0 z-[88] hidden items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
+    <div id="proShareSheetModal" class="fixed inset-0 z-[97] hidden items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
         <div class="pro-share-sheet text-center space-y-4">
             <div class="flex items-center justify-between pb-2 border-b border-slate-200">
                 <h3 class="font-display font-black text-lg text-slate-900">📲 הזמנת אורחים למשחק</h3>
@@ -429,7 +433,7 @@
     <!-- =====================================================================
          חלונית 2: מרכז הקליקרים ומיפוי הטלפונים (#clickerModal)
          ===================================================================== -->
-    <div id="clickerModal" class="fixed inset-0 z-[87] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-3 sm:p-5">
+    <div id="clickerModal" class="fixed inset-0 z-[97] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-3 sm:p-5">
         <div class="premium-card w-full max-w-5xl max-h-[92vh] rounded-3xl flex flex-col overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-200 bg-slate-50">
                 <div class="flex items-center gap-2.5">
@@ -525,7 +529,7 @@
     <!-- =====================================================================
          חלונית 3: עורך המשחק, צ׳אט מפיק AI (8 שלבים), קבוצות וטייס אוטומטי
          ===================================================================== -->
-    <div id="settingsModal" class="fixed inset-0 z-[86] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3 sm:p-5">
+    <div id="settingsModal" class="fixed inset-0 z-[97] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3 sm:p-5">
         <div class="premium-card w-full max-w-5xl max-h-[92vh] rounded-3xl border border-slate-200 flex flex-col overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50">
                 <h3 class="font-display text-lg sm:text-xl font-black text-slate-900">עריכת המשחק והאולפן</h3>
@@ -851,7 +855,7 @@
     <!-- =====================================================================
          חלונית 4: קיצורי מקלדת (#shortcutsModal)
          ===================================================================== -->
-    <div id="shortcutsModal" class="fixed inset-0 z-[89] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+    <div id="shortcutsModal" class="fixed inset-0 z-[97] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
         <div class="premium-card max-w-lg w-full rounded-3xl p-6 space-y-4">
             <div class="flex items-center justify-between pb-2 border-b border-slate-200">
                 <h3 class="font-display font-black text-lg text-slate-900">⌨️ קיצורי מקלדת לשליטה מהירה</h3>
@@ -873,7 +877,7 @@
     <!-- =====================================================================
          חלונית 5: סיום הצצה מבוקרת / שדרוג לאירוע מלא (#demoUpgradeModal)
          ===================================================================== -->
-    <div id="demoUpgradeModal" class="fixed inset-0 z-[91] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+    <div id="demoUpgradeModal" class="fixed inset-0 z-[97] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
         <div class="demo-upgrade-card max-w-lg w-full rounded-[2rem] p-7 text-center space-y-4">
             <div class="text-5xl">🎉✨</div>
             <h3 class="font-display font-black text-2xl sm:text-3xl text-slate-900">אהבתם את חוויית האולפן?</h3>
@@ -894,7 +898,7 @@
     <!-- =====================================================================
          חלונית 6: מודאל אישור מותאם (במקום alert/confirm) (#customModal)
          ===================================================================== -->
-    <div id="customModal" class="fixed inset-0 z-[93] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+    <div id="customModal" class="fixed inset-0 z-[98] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
         <div class="premium-card max-w-md w-full rounded-3xl p-6 text-center space-y-4">
             <div id="modalIcon" class="text-5xl">🔄</div>
             <h3 id="modalTitle" class="font-display font-black text-xl text-slate-900">אישור פעולה</h3>
@@ -1180,10 +1184,10 @@
                         class="hidden pro-action-btn w-full py-2 text-xs text-rose-700">
                     יציאה מהחשבון
                 </button>
-            </div>
-        </div>
-
-        <div class="p-3 border-t border-slate-200 bg-slate-50">
+        <div class="p-3 border-t border-slate-200 bg-slate-50 space-y-1.5">
+            <a href="/portal" class="pro-action-btn w-full py-2 text-xs text-blue-800">
+                🏢 דף הניהול המלא (/portal)
+            </a>
             <button type="button" onclick="GameApp.toggleDirectorDrawer(true)"
                     class="pro-action-btn w-full py-2 text-xs">
                 ⚙️ הגדרות מתקדמות (Auto-DJ, קליקרים ווידאו)
