@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>אור האירוע Pro ✨ שעשועון קליקרים חי לכל שמחה</title>
+    <!-- דף נחיתה שיווקי Pro (v7.0) -->
+    <title>אור האירוע Pro ✨ שעשועון קליקרים חי לכל אירוע</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -119,43 +120,6 @@
             transform: translateY(-1px);
         }
 
-        /* מצב אולפן כהה חלופי */
-        body.landing-studio-dark {
-            background: linear-gradient(165deg, #071433 0%, #0e2458 50%, #071433 100%);
-            color: #f8fafc;
-        }
-
-        body.landing-studio-dark .pro-nav {
-            background: rgba(7, 20, 51, 0.86);
-            border-bottom-color: rgba(255, 255, 255, 0.1);
-        }
-
-        body.landing-studio-dark .pro-card {
-            background: rgba(13, 27, 64, 0.86);
-            border-color: rgba(255, 255, 255, 0.12);
-            color: #f8fafc;
-        }
-
-        body.landing-studio-dark .pro-secondary-btn {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(255, 255, 255, 0.18);
-            color: #f8fafc;
-        }
-
-        body.landing-studio-dark .text-slate-600,
-        body.landing-studio-dark .text-slate-700 {
-            color: #cbd5e1 !important;
-        }
-
-        body.landing-studio-dark .text-slate-900 {
-            color: #ffffff !important;
-        }
-
-        body.landing-studio-dark .landing-footer {
-            background: rgba(6, 13, 32, 0.92);
-            border-top-color: rgba(255, 255, 255, 0.1);
-        }
-
         .demo-opt-1 { background: linear-gradient(145deg, #2563eb, #1e40af); border-color: rgba(147, 197, 253, 0.7); }
         .demo-opt-2 { background: linear-gradient(145deg, #059669, #065f46); border-color: rgba(110, 231, 183, 0.7); }
         .demo-opt-3 { background: linear-gradient(145deg, #d97706, #92400e); border-color: rgba(253, 230, 138, 0.7); }
@@ -185,10 +149,6 @@
             </nav>
 
             <div class="flex items-center gap-2">
-                <button id="landingThemeBtn" type="button" onclick="LandingDemo.toggleTheme()"
-                        class="pro-secondary-btn px-3 py-1.5 rounded-xl text-xs" title="החלף תאורה">
-                    אולפן
-                </button>
                 <a href="/studio" class="pro-cta px-4 py-2 rounded-xl text-xs sm:text-sm">
                     כניסה לאולפן
                 </a>
@@ -243,9 +203,9 @@
                         <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"></path>
                     </svg>
                 </div>
-                <h3 class="font-display font-black text-lg text-slate-900">משחק אישי ב-AI תוך 60 שנ׳</h3>
+                <h3 class="font-display font-black text-lg text-slate-900">מפיק AI בצ׳אט — כל 8 השלבים!</h3>
                 <p class="text-sm font-bold text-slate-600 leading-relaxed">
-                    מוסיפים כמה סיפורים משפחתיים — והמערכת כותבת שאלות, תעודות אוסקר ומשימות גלגל מותאמות בול לאירוע.
+                    מספרים למפיק ה-AI בצ׳אט על האנשים, בוחרים סגנון (עוקצני, ציני, מחבר או מפרגן) — והוא בונה משחק שלם מותאם אישית.
                 </p>
             </div>
 
@@ -402,8 +362,6 @@
         (function () {
             'use strict';
 
-            const THEME_KEY = 'or_haerua_landing_dark_v6';
-
             const DEMO_QUESTIONS = [
                 {
                     question: 'מה היתרון הכי גדול של אור האירוע לעומת השכרת שלטים פיזיים?',
@@ -428,34 +386,21 @@
                     explanation: 'מצב קבוצות (2–20) ומצב קהל גדול (עד 250) עם Top 10 חי.'
                 },
                 {
-                    question: 'לאיזו שמחה קרובה תרצו להרים את המשחק?',
+                    question: 'לאיזו שמחה או אירוע קרוב תרצו להרים את המשחק?',
                     options: [
                         'שבע ברכות / אירוסין / חתונה',
                         'יום הולדת / בר מצווה',
-                        'חנוכה או חג משפחתי',
-                        'שבת גיבוש / בית ספר / צוות'
+                        'שבת גיבוש / בית ספר / צוות',
+                        'מפגש משפחתי או חג'
                     ],
                     correct: -1,
-                    explanation: 'אשף ה-AI בונה לכם משחק מותאם אישית תוך 60 שניות.'
+                    explanation: 'בוחרים סוג אירוע — ומפיק ה-AI בונה לכם את כל 8 השלבים עם התפאורה המתאימה!'
                 }
             ];
 
             let idx = 0;
             let score = 0;
             let answered = false;
-            let darkMode = false;
-
-            function applyThemeUI() {
-                document.body.classList.toggle('landing-studio-dark', darkMode);
-                const btn = document.getElementById('landingThemeBtn');
-                if (btn) btn.textContent = darkMode ? 'בהיר' : 'אולפן';
-            }
-
-            function toggleTheme() {
-                darkMode = !darkMode;
-                try { localStorage.setItem(THEME_KEY, darkMode ? '1' : '0'); } catch (e) {}
-                applyThemeUI();
-            }
 
             function renderDemoQuestion() {
                 const container = document.getElementById('demoQuestionContainer');
@@ -537,11 +482,9 @@
             function next() { idx += 1; renderDemoQuestion(); }
             function restart() { idx = 0; score = 0; renderDemoQuestion(); }
 
-            try { darkMode = localStorage.getItem(THEME_KEY) === '1'; } catch (e) {}
-            applyThemeUI();
             renderDemoQuestion();
 
-            window.LandingDemo = { pick, next, restart, toggleTheme };
+            window.LandingDemo = { pick, next, restart };
         })();
     </script>
 </body>

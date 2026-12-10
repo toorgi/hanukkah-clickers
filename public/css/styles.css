@@ -1,21 +1,32 @@
 /* ============================================================================
-   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v6.0 Pro – פעימה 1 מאומתת)
+   אור האירוע Pro (מהדורת v7.0 – Bright Luxury Pro, צ׳אט AI ותפאורה אוניברסלית)
    קובץ עיצוב ראשי: public/css/styles.css
    ============================================================================ */
 
 :root {
     --font-body: 'Heebo', system-ui, -apple-system, sans-serif;
     --font-display: 'Rubik', 'Heebo', sans-serif;
+
+    /* פלטת Bright Luxury Pro – אור גדול, ניגודיות חדה ויוקרה */
+    --bg-base: #f7f9fc;
+    --surface-card: rgba(255, 255, 255, 0.96);
+    --surface-soft: #f1f5f9;
+    --surface-royal-1: #1e3a8a;
+    --surface-royal-2: #152862;
+    --ink-primary: #0f172a;
+    --ink-secondary: #475569;
+
     --gold-bright: #fef08a;
-    --gold-main: #fbbf24;
-    --gold-deep: #d97706;
-    --card-bg-dark: rgba(6, 10, 22, 0.92);
-    --card-bg-soft: rgba(12, 18, 36, 0.88);
-    --pro-border: rgba(255, 255, 255, 0.14);
-    --pro-border-gold: rgba(251, 191, 36, 0.42);
-    --pro-glass: rgba(10, 18, 42, 0.78);
-    --pro-shadow-lg: 0 24px 64px -12px rgba(2, 6, 23, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
-    --pro-shadow-md: 0 14px 34px -8px rgba(2, 6, 23, 0.56), 0 1px 0 rgba(255, 255, 255, 0.1) inset;
+    --gold-main: #f59e0b;
+    --gold-deep: #b45309;
+    --accent-primary: #2563eb;
+    --accent-soft: rgba(37, 99, 235, 0.14);
+    --accent-gold-border: rgba(217, 119, 6, 0.36);
+
+    --pro-border: rgba(15, 23, 42, 0.1);
+    --pro-border-strong: rgba(15, 23, 42, 0.18);
+    --pro-shadow-lg: 0 22px 54px -14px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.85) inset;
+    --pro-shadow-md: 0 12px 28px -8px rgba(15, 23, 42, 0.12), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
 }
 
 * {
@@ -28,8 +39,8 @@ body {
     margin: 0;
     padding: 0;
     font-family: var(--font-body);
-    background-color: #071433;
-    color: #f8fafc;
+    background-color: var(--bg-base);
+    color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -39,63 +50,73 @@ body {
 }
 
 /* ============================================================================
-   1. רקעי האולפן, ערכות התאורה ותאורת המתח החכמה
+   1. רקע בהיר ומאיר קבוע (Bright Luxury Pro) + תפאורה דינמית לפי סוג אירוע
    ============================================================================ */
 .studio-bg {
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    transition: background 0.85s ease, filter 0.6s ease;
-}
-
-body.theme-obsidian {
-    background-color: #02040a;
-}
-
-body.theme-obsidian .studio-bg {
+    transition: background 0.75s ease, filter 0.5s ease;
     background:
-        radial-gradient(ellipse 70% 44% at 50% -4%, rgba(251, 191, 36, 0.14), transparent 64%),
-        radial-gradient(ellipse 46% 36% at 12% 88%, rgba(30, 64, 175, 0.18), transparent 68%),
-        radial-gradient(ellipse 46% 36% at 88% 88%, rgba(16, 185, 129, 0.12), transparent 68%),
-        linear-gradient(168deg, #02040a 0%, #060b18 52%, #020409 100%);
+        radial-gradient(ellipse 84% 52% at 50% -6%, rgba(251, 191, 36, 0.3), transparent 64%),
+        radial-gradient(ellipse 56% 44% at 12% 86%, rgba(56, 189, 248, 0.22), transparent 68%),
+        radial-gradient(ellipse 56% 44% at 88% 86%, rgba(99, 102, 241, 0.16), transparent 68%),
+        linear-gradient(168deg, #fffdf9 0%, #f5f2e8 46%, #eaf1fc 100%);
 }
 
-body.theme-obsidian .app-header,
-body.theme-obsidian .app-footer {
-    background: rgba(3, 6, 15, 0.9);
-}
-
-body.theme-studio {
-    background-color: #0b1b44;
-}
-
-body.theme-studio .studio-bg {
+/* תפאורה אוניברסלית (ברירת מחדל נקייה לכל אירוע חדש) */
+body[data-event-theme="universal"] .studio-bg {
     background:
-        radial-gradient(ellipse 80% 50% at 50% -6%, rgba(254, 240, 138, 0.28), transparent 64%),
-        radial-gradient(ellipse 56% 44% at 14% 86%, rgba(56, 189, 248, 0.26), transparent 70%),
-        radial-gradient(ellipse 56% 44% at 86% 86%, rgba(99, 102, 241, 0.26), transparent 70%),
-        linear-gradient(165deg, #0b1c47 0%, #132d6e 48%, #0c1f4d 100%);
+        radial-gradient(ellipse 84% 52% at 50% -6%, rgba(251, 191, 36, 0.28), transparent 64%),
+        radial-gradient(ellipse 56% 44% at 12% 86%, rgba(56, 189, 248, 0.22), transparent 68%),
+        radial-gradient(ellipse 56% 44% at 88% 86%, rgba(59, 130, 246, 0.16), transparent 68%),
+        linear-gradient(168deg, #ffffff 0%, #f5f7fc 48%, #ebf2fe 100%);
 }
 
-body.theme-studio .app-header,
-body.theme-studio .app-footer {
-    background: rgba(9, 22, 56, 0.86);
-    border-color: rgba(255, 255, 255, 0.14);
+/* תפאורת שבע ברכות / חתונה / אירוסין – שמנת, זהב-רוז ושמפניה */
+body[data-event-theme="sheva_brachot"] .studio-bg {
+    background:
+        radial-gradient(ellipse 84% 52% at 50% -6%, rgba(251, 191, 36, 0.34), transparent 64%),
+        radial-gradient(ellipse 56% 44% at 14% 86%, rgba(244, 114, 182, 0.2), transparent 68%),
+        radial-gradient(ellipse 56% 44% at 86% 86%, rgba(251, 146, 60, 0.18), transparent 68%),
+        linear-gradient(168deg, #fffdf9 0%, #fdf4eb 50%, #fceef3 100%);
 }
 
-body.theme-studio .studio-vignette {
-    background: radial-gradient(circle at 50% 50%, transparent 64%, rgba(4, 10, 28, 0.34) 100%);
+/* תפאורת יום הולדת / בר מצווה / יום נישואין – תכלת מואר, זהב וסגול חגיגי */
+body[data-event-theme="birthday_barmitzvah"] .studio-bg {
+    background:
+        radial-gradient(ellipse 84% 52% at 50% -6%, rgba(250, 204, 21, 0.32), transparent 64%),
+        radial-gradient(ellipse 56% 44% at 14% 86%, rgba(56, 189, 248, 0.26), transparent 68%),
+        radial-gradient(ellipse 56% 44% at 86% 86%, rgba(168, 85, 247, 0.2), transparent 68%),
+        linear-gradient(168deg, #fffefb 0%, #eff6ff 50%, #f5f0ff 100%);
 }
 
-body.theme-studio .question-stage-card {
-    background: linear-gradient(158deg, rgba(11, 24, 58, 0.9) 0%, rgba(17, 35, 82, 0.86) 100%);
-    border-color: rgba(253, 224, 71, 0.42);
+/* תפאורת שבת גיבוש / ערב צוות / בתי ספר – טורקיז, אזמרגד וזהב אליפות */
+body[data-event-theme="gibush_corporate"] .studio-bg {
+    background:
+        radial-gradient(ellipse 84% 52% at 50% -6%, rgba(251, 191, 36, 0.28), transparent 64%),
+        radial-gradient(ellipse 56% 44% at 14% 86%, rgba(16, 185, 129, 0.22), transparent 68%),
+        radial-gradient(ellipse 56% 44% at 86% 86%, rgba(14, 165, 233, 0.24), transparent 68%),
+        linear-gradient(168deg, #f8fffd 0%, #ecfdf5 48%, #e0f2fe 100%);
 }
 
-body.theme-studio .question-prompt-box {
-    background: linear-gradient(145deg, rgba(18, 37, 88, 0.92) 0%, rgba(10, 21, 52, 0.95) 100%);
-    border-color: rgba(253, 224, 71, 0.38);
+/* תפאורת חגי ישראל – שמנת ממלכתית, אזמרגד, בורדו עדין וזהב */
+body[data-event-theme="holidays"] .studio-bg {
+    background:
+        radial-gradient(ellipse 84% 52% at 50% -6%, rgba(245, 158, 11, 0.32), transparent 64%),
+        radial-gradient(ellipse 56% 44% at 14% 86%, rgba(16, 185, 129, 0.2), transparent 68%),
+        radial-gradient(ellipse 56% 44% at 86% 86%, rgba(225, 29, 72, 0.14), transparent 68%),
+        linear-gradient(168deg, #fffdf7 0%, #f7f2e7 50%, #eef7f3 100%);
+}
+
+/* תפאורת חנוכה (רק כשנבחר חנוכה!) – זהב להבות ותכלת-אולפן מואר */
+body[data-event-theme="hanukkah"] .studio-bg {
+    background:
+        radial-gradient(ellipse 86% 54% at 50% -6%, rgba(251, 191, 36, 0.4), transparent 64%),
+        radial-gradient(ellipse 56% 44% at 14% 86%, rgba(59, 130, 246, 0.24), transparent 68%),
+        radial-gradient(ellipse 56% 44% at 86% 86%, rgba(245, 158, 11, 0.24), transparent 68%),
+        linear-gradient(168deg, #fffdf5 0%, #fef6e4 48%, #e8f0fe 100%);
 }
 
 .studio-beams {
@@ -104,9 +125,9 @@ body.theme-studio .question-prompt-box {
     z-index: 0;
     pointer-events: none;
     background:
-        conic-gradient(from 195deg at 18% -10%, rgba(251, 191, 36, 0.09) 0deg, transparent 24deg, transparent 360deg),
-        conic-gradient(from 142deg at 82% -10%, rgba(56, 189, 248, 0.09) 0deg, transparent 24deg, transparent 360deg);
-    opacity: 0.8;
+        conic-gradient(from 195deg at 18% -10%, rgba(251, 191, 36, 0.14) 0deg, transparent 26deg, transparent 360deg),
+        conic-gradient(from 142deg at 82% -10%, rgba(56, 189, 248, 0.12) 0deg, transparent 26deg, transparent 360deg);
+    opacity: 0.65;
     animation: studioBeamSway 11s ease-in-out infinite alternate;
 }
 
@@ -115,218 +136,156 @@ body.theme-studio .question-prompt-box {
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(0, 0, 0, 0.56) 100%);
+    background: radial-gradient(circle at 50% 50%, transparent 68%, rgba(30, 58, 138, 0.09) 100%);
 }
 
 @keyframes studioBeamSway {
-    0%   { opacity: 0.62; transform: scale(1) translateX(-1%); }
-    100% { opacity: 0.92; transform: scale(1.03) translateX(1%); }
+    0%   { opacity: 0.5; transform: scale(1) translateX(-1%); }
+    100% { opacity: 0.78; transform: scale(1.03) translateX(1%); }
 }
 
-body.mood-reading .studio-beams {
-    filter: hue-rotate(-14deg) brightness(1.05);
-}
-
-body.mood-answering .studio-beams {
-    filter: hue-rotate(48deg) brightness(1.18);
-}
-
+/* חיוויי מצב עדינים בזמן קריאה, מענה, שאלת זהב ושניות אחרונות */
 body.mood-golden .studio-bg {
     background:
-        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(253, 224, 71, 0.34), transparent 64%),
-        radial-gradient(ellipse 54% 42% at 15% 85%, rgba(217, 119, 6, 0.28), transparent 68%),
-        linear-gradient(165deg, #1b1104 0%, #331f07 50%, #140c03 100%);
-}
-
-body.mood-reveal .studio-beams {
-    filter: brightness(1.3);
-}
-
-body.show-frozen #mainContainer {
-    filter: saturate(0.68) brightness(0.78);
-    transition: filter 0.35s ease;
-}
-
-/* ============================================================================
-   1B. 8 עולמות צבע יוקרתיים לכל שלב/נר
-   ============================================================================ */
-body.candle-theme-1 .studio-bg {
-    background:
-        radial-gradient(ellipse 74% 48% at 50% -4%, rgba(56, 189, 248, 0.26), transparent 64%),
-        radial-gradient(ellipse 48% 40% at 12% 86%, rgba(37, 99, 235, 0.26), transparent 68%),
-        radial-gradient(ellipse 48% 40% at 88% 86%, rgba(251, 191, 36, 0.14), transparent 68%),
-        linear-gradient(165deg, #06132e 0%, #0d2556 48%, #061126 100%);
-}
-body.candle-theme-1 .question-stage-card { border-color: rgba(56, 189, 248, 0.5); }
-
-body.candle-theme-2 .studio-bg {
-    background:
-        radial-gradient(ellipse 74% 48% at 50% -4%, rgba(192, 132, 252, 0.26), transparent 64%),
-        radial-gradient(ellipse 48% 40% at 12% 86%, rgba(126, 34, 206, 0.26), transparent 68%),
-        radial-gradient(ellipse 48% 40% at 88% 86%, rgba(244, 114, 182, 0.16), transparent 68%),
-        linear-gradient(165deg, #110824 0%, #24114a 48%, #0e061e 100%);
-}
-body.candle-theme-2 .question-stage-card { border-color: rgba(192, 132, 252, 0.52); }
-
-body.candle-theme-3 .studio-bg {
-    background:
-        radial-gradient(ellipse 76% 48% at 50% -4%, rgba(244, 63, 94, 0.26), transparent 64%),
-        radial-gradient(ellipse 48% 40% at 12% 86%, rgba(185, 28, 28, 0.26), transparent 68%),
-        radial-gradient(ellipse 48% 40% at 88% 86%, rgba(245, 158, 11, 0.18), transparent 68%),
-        linear-gradient(165deg, #1c060d 0%, #360c19 48%, #150409 100%);
-}
-body.candle-theme-3 .question-stage-card { border-color: rgba(251, 113, 133, 0.56); }
-
-body.candle-theme-4 .studio-bg {
-    background:
-        radial-gradient(ellipse 76% 48% at 50% -4%, rgba(251, 146, 60, 0.26), transparent 64%),
-        radial-gradient(ellipse 48% 40% at 12% 86%, rgba(180, 62, 18, 0.26), transparent 68%),
-        radial-gradient(ellipse 48% 40% at 88% 86%, rgba(234, 179, 8, 0.18), transparent 68%),
-        linear-gradient(165deg, #1b0c04 0%, #341808 48%, #140803 100%);
-}
-body.candle-theme-4 .question-stage-card { border-color: rgba(251, 146, 60, 0.54); }
-
-body.candle-theme-5 .studio-bg {
-    background:
-        radial-gradient(ellipse 76% 48% at 50% -4%, rgba(52, 211, 153, 0.24), transparent 64%),
-        radial-gradient(ellipse 48% 40% at 12% 86%, rgba(6, 120, 88, 0.26), transparent 68%),
-        radial-gradient(ellipse 48% 40% at 88% 86%, rgba(251, 191, 36, 0.14), transparent 68%),
-        linear-gradient(165deg, #041914 0%, #092e25 48%, #03120f 100%);
-}
-body.candle-theme-5 .question-stage-card { border-color: rgba(52, 211, 153, 0.5); }
-
-body.candle-theme-6 .studio-bg {
-    background:
-        radial-gradient(ellipse 76% 48% at 50% -4%, rgba(253, 224, 71, 0.24), transparent 64%),
-        radial-gradient(ellipse 48% 40% at 12% 86%, rgba(67, 56, 202, 0.26), transparent 68%),
-        radial-gradient(ellipse 48% 40% at 88% 86%, rgba(245, 158, 11, 0.18), transparent 68%),
-        linear-gradient(165deg, #0a102e 0%, #172359 48%, #080d24 100%);
-}
-body.candle-theme-6 .question-stage-card { border-color: rgba(253, 224, 71, 0.56); }
-
-body.candle-theme-7 .studio-bg {
-    background:
-        radial-gradient(ellipse 76% 48% at 50% -4%, rgba(232, 121, 249, 0.24), transparent 64%),
-        radial-gradient(ellipse 48% 40% at 12% 86%, rgba(162, 28, 175, 0.24), transparent 68%),
-        radial-gradient(ellipse 48% 40% at 88% 86%, rgba(34, 211, 238, 0.18), transparent 68%),
-        linear-gradient(165deg, #190620 0%, #320c3f 48%, #120519 100%);
-}
-body.candle-theme-7 .question-stage-card { border-color: rgba(244, 114, 182, 0.56); }
-
-body.candle-theme-8 .studio-bg,
-body.candle-theme-podium .studio-bg {
-    background:
-        radial-gradient(ellipse 80% 52% at 50% -2%, rgba(254, 240, 138, 0.3), transparent 64%),
-        radial-gradient(ellipse 52% 42% at 15% 84%, rgba(180, 83, 9, 0.24), transparent 68%),
-        radial-gradient(ellipse 52% 42% at 85% 84%, rgba(217, 119, 6, 0.22), transparent 68%),
-        linear-gradient(165deg, #1b1004 0%, #331e07 48%, #130b03 100%);
+        radial-gradient(ellipse 86% 54% at 50% 0%, rgba(250, 204, 21, 0.45), transparent 64%),
+        radial-gradient(ellipse 54% 42% at 15% 85%, rgba(245, 158, 11, 0.28), transparent 68%),
+        linear-gradient(168deg, #fffbeb 0%, #fef3c7 52%, #fde68a 100%) !important;
 }
 
 body.mood-urgent .studio-bg {
     background:
-        radial-gradient(ellipse 80% 52% at 50% 0%, rgba(244, 63, 94, 0.38), transparent 64%),
-        radial-gradient(ellipse 58% 45% at 15% 65%, rgba(249, 115, 22, 0.26), transparent 68%),
-        linear-gradient(165deg, #18040c 0%, #300818 50%, #100309 100%) !important;
+        radial-gradient(ellipse 84% 52% at 50% 0%, rgba(244, 63, 94, 0.28), transparent 64%),
+        radial-gradient(ellipse 58% 45% at 15% 65%, rgba(249, 115, 22, 0.22), transparent 68%),
+        linear-gradient(168deg, #fff5f5 0%, #ffe4e6 50%, #ffedd5 100%) !important;
 }
 
 body.mood-urgent .studio-vignette {
-    box-shadow: inset 0 0 90px rgba(244, 63, 94, 0.45);
+    box-shadow: inset 0 0 84px rgba(244, 63, 94, 0.34);
     animation: urgentEdgePulse 0.65s ease-in-out infinite alternate;
 }
 
 @keyframes urgentEdgePulse {
-    0%   { box-shadow: inset 0 0 60px rgba(244, 63, 94, 0.28); }
-    100% { box-shadow: inset 0 0 125px rgba(244, 63, 94, 0.58); }
+    0%   { box-shadow: inset 0 0 46px rgba(244, 63, 94, 0.2); }
+    100% { box-shadow: inset 0 0 98px rgba(244, 63, 94, 0.44); }
 }
+
+body.show-frozen #mainContainer {
+    filter: saturate(0.75) brightness(0.92);
+    transition: filter 0.35s ease;
+}
+
+/* גווני דגש עדינים למסגרת הבמה לפי שלב 1..8 */
+body.candle-theme-1 .question-stage-card { border-color: rgba(37, 99, 235, 0.42); }
+body.candle-theme-2 .question-stage-card { border-color: rgba(147, 51, 234, 0.42); }
+body.candle-theme-3 .question-stage-card { border-color: rgba(225, 29, 72, 0.48); }
+body.candle-theme-4 .question-stage-card { border-color: rgba(234, 88, 12, 0.46); }
+body.candle-theme-5 .question-stage-card { border-color: rgba(5, 150, 105, 0.44); }
+body.candle-theme-6 .question-stage-card { border-color: rgba(217, 119, 6, 0.52); }
+body.candle-theme-7 .question-stage-card { border-color: rgba(219, 39, 119, 0.48); }
+body.candle-theme-8 .question-stage-card,
+body.candle-theme-podium .question-stage-card { border-color: rgba(217, 119, 6, 0.6); }
 
 /* ============================================================================
-   1C. מגירת ההגדרות המתקדמות (אטומה ומעל הכול!) + מסך נקי + כרזות
-   ============================================================================ */
-#directorDrawerBackdrop {
-    z-index: 94 !important;
-}
-
-.director-drawer-panel {
-    position: fixed !important;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 95 !important;
-    background-color: #060b1a;
-    background-image: linear-gradient(170deg, #060b1a 0%, #0e1834 100%);
-    box-shadow: 24px 0 68px rgba(0, 0, 0, 0.85);
-    transform: translateX(-108%);
-    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.director-drawer-panel.drawer-open {
-    transform: translateX(0);
-}
-
-.drawer-section {
-    padding: 0.78rem;
-    border-radius: 1rem;
-    background: rgba(15, 23, 42, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-body.clean-tv-mode .clean-tv-hide {
-    display: none !important;
-}
-
-.stage-bumper-card {
-    background:
-        radial-gradient(circle at 50% 15%, rgba(254, 240, 138, 0.26), transparent 60%),
-        linear-gradient(145deg, rgba(12, 18, 42, 0.96) 0%, rgba(24, 34, 74, 0.94) 55%, rgba(6, 10, 24, 0.98) 100%);
-    box-shadow: 0 0 80px rgba(251, 191, 36, 0.42), 0 28px 70px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    animation: goldenAlertPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.ai-roast-card {
-    background: linear-gradient(135deg, rgba(46, 16, 101, 0.95) 0%, rgba(15, 23, 42, 0.96) 58%, rgba(88, 28, 135, 0.94) 100%);
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.85), 0 0 36px rgba(217, 70, 239, 0.44);
-    animation: popBounceIn 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-/* ============================================================================
-   2. כרטיסי זכוכית פרימיום, מסך כניסה, התרעת נר הזהב ואנימציות בסיס
+   2. כרטיסי הבמה, תיבת השאלה המלכותית, מודאלים ואנימציות בסיס
    ============================================================================ */
 .studio-gate-card,
 .premium-card {
-    background: linear-gradient(155deg, rgba(10, 18, 42, 0.96) 0%, rgba(18, 30, 66, 0.94) 100%);
-    box-shadow: var(--pro-shadow-lg);
+    background: linear-gradient(158deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.97) 100%);
+    color: var(--ink-primary);
+    border: 1.5px solid var(--accent-gold-border);
+    box-shadow: 0 28px 70px -16px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.9) inset;
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
 }
 
+.studio-gate-card .text-white,
+.premium-card .text-white { color: #0f172a; }
+.studio-gate-card .text-slate-200,
+.studio-gate-card .text-slate-300,
+.premium-card .text-slate-200,
+.premium-card .text-slate-300 { color: #334155; }
+.studio-gate-card .text-amber-200,
+.studio-gate-card .text-amber-300,
+.premium-card .text-amber-200,
+.premium-card .text-amber-300 { color: #b45309; }
+.studio-gate-card .text-yellow-200,
+.premium-card .text-yellow-200 { color: #92400e; }
+
 .question-stage-card {
     min-height: 0;
-    background: linear-gradient(158deg, rgba(8, 14, 34, 0.92) 0%, rgba(14, 24, 52, 0.88) 100%);
-    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.94) 100%);
+    color: var(--ink-primary);
+    border: 2px solid var(--accent-gold-border);
     box-shadow: var(--pro-shadow-lg);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    transition: border-color 0.55s ease, box-shadow 0.55s ease, background 0.55s ease;
+    transition: border-color 0.45s ease, box-shadow 0.45s ease, background 0.45s ease;
+}
+
+.question-stage-card > div .text-slate-300,
+.question-stage-card > div .text-slate-400 {
+    color: #475569;
 }
 
 .question-stage-golden {
-    border-color: rgba(253, 224, 71, 0.88) !important;
-    box-shadow: 0 0 48px rgba(251, 191, 36, 0.34), 0 24px 62px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(254, 240, 138, 0.35) !important;
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 42px rgba(245, 158, 11, 0.3), 0 22px 54px -14px rgba(15, 23, 42, 0.18) !important;
 }
 
+/* תיבת השאלה המרכזית בכחול-רויאל פרימיום חד לקריאה מ-10 מטר */
 .question-prompt-box {
     flex-shrink: 0;
-    background: linear-gradient(145deg, rgba(17, 28, 56, 0.92) 0%, rgba(8, 14, 32, 0.96) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 14px 30px rgba(0, 0, 0, 0.42);
+    background: linear-gradient(142deg, #1e3a8a 0%, #172a68 58%, #101f4d 100%);
+    color: #ffffff;
+    border: 2px solid #f59e0b;
+    box-shadow: 0 16px 36px -8px rgba(30, 58, 138, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.question-prompt-box .text-white { color: #ffffff !important; }
+.question-prompt-box .text-slate-100 { color: #f1f5f9 !important; }
+.question-prompt-box .text-amber-300 { color: #fde047 !important; }
+.question-prompt-box .text-yellow-200 { color: #fef08a !important; }
+.question-prompt-box .text-sky-200 { color: #bae6fd !important; }
+.question-prompt-box .text-pink-300 { color: #f9a8d4 !important; }
+
+.question-stage-poll .question-prompt-box {
+    background: linear-gradient(142deg, #831843 0%, #500724 62%, #1e1b4b 100%);
+    border-color: #f472b6;
+}
+
+.question-stage-twist .question-prompt-box {
+    background: linear-gradient(142deg, #9a3412 0%, #7c2d12 58%, #1e293b 100%);
+    border-color: #fb923c;
+}
+
+.question-stage-cert .question-prompt-box {
+    background: linear-gradient(142deg, #1e3a8a 0%, #312e81 55%, #78350f 100%);
+    border: 2px solid #fbbf24;
 }
 
 .golden-alert-card {
     background:
-        radial-gradient(circle at 50% 20%, rgba(254, 240, 138, 0.38), transparent 60%),
-        linear-gradient(140deg, #78350f 0%, #b45309 38%, #d97706 72%, #713f12 100%);
-    box-shadow: 0 0 90px rgba(251, 191, 36, 0.7), 0 28px 70px rgba(0, 0, 0, 0.88), inset 0 2px 12px rgba(255, 255, 255, 0.45);
+        radial-gradient(circle at 50% 20%, rgba(254, 240, 138, 0.52), transparent 60%),
+        linear-gradient(140deg, #b45309 0%, #d97706 42%, #f59e0b 78%, #92400e 100%);
+    color: #ffffff;
+    box-shadow: 0 0 85px rgba(245, 158, 11, 0.55), 0 28px 70px rgba(15, 23, 42, 0.45), inset 0 2px 12px rgba(255, 255, 255, 0.48);
     animation: goldenAlertPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.stage-bumper-card {
+    background:
+        radial-gradient(circle at 50% 15%, rgba(254, 240, 138, 0.3), transparent 60%),
+        linear-gradient(145deg, #1e3a8a 0%, #172554 60%, #0f172a 100%);
+    color: #ffffff;
+    box-shadow: 0 0 70px rgba(245, 158, 11, 0.38), 0 28px 70px rgba(15, 23, 42, 0.55);
+    animation: goldenAlertPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ai-roast-card {
+    background: linear-gradient(135deg, #4c1d95 0%, #1e1b4b 58%, #701a75 100%);
+    color: #ffffff;
+    box-shadow: 0 18px 46px rgba(15, 23, 42, 0.48), 0 0 32px rgba(192, 38, 211, 0.36);
+    animation: popBounceIn 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 @keyframes goldenAlertPop {
@@ -346,7 +305,7 @@ body.clean-tv-mode .clean-tv-hide {
     left: -135%;
     width: 65%;
     height: 150%;
-    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.42) 50%, transparent 80%);
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.48) 50%, transparent 80%);
     transform: skewX(-22deg);
     animation: goldSheenSweep 4.2s ease-in-out infinite;
     pointer-events: none;
@@ -381,13 +340,13 @@ body.clean-tv-mode .clean-tv-hide {
     justify-content: center;
     padding: 0.2rem 0.55rem;
     border-radius: 0.5rem;
-    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-    border: 1px solid rgba(251, 191, 36, 0.55);
-    color: #fef08a;
+    background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
     font-family: var(--font-display);
     font-weight: 900;
     font-size: 0.75rem;
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.75);
+    box-shadow: 0 2px 0 #cbd5e1;
 }
 
 .q-text-dynamic { font-size: clamp(1.2rem, 2.2vw, 2.04rem); line-height: 1.28; }
@@ -395,7 +354,53 @@ body.clean-tv-mode .clean-tv-hide {
 .opt-text-dynamic { font-size: clamp(0.94rem, 1.38vw, 1.26rem); line-height: 1.28; }
 
 /* ============================================================================
-   3. בועות הצבעה משפריצות ב-16 אזורי שוליים בטוחים
+   3. מגירות אטומות בהירות ומעל הכול (#directorDrawer + #proAccountDrawer)
+   ============================================================================ */
+#directorDrawerBackdrop {
+    z-index: 94 !important;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.director-drawer-panel {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 95 !important;
+    background-color: #ffffff;
+    background-image: linear-gradient(175deg, #ffffff 0%, #f8fafc 100%);
+    color: #0f172a;
+    border-right: 1px solid #cbd5e1;
+    box-shadow: 24px 0 64px rgba(15, 23, 42, 0.22);
+    transform: translateX(-108%);
+    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.director-drawer-panel.drawer-open {
+    transform: translateX(0);
+}
+
+.drawer-section {
+    padding: 0.78rem;
+    border-radius: 1rem;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+}
+
+.director-drawer-panel .text-amber-300,
+.director-drawer-panel .text-amber-200 { color: #b45309; }
+.director-drawer-panel .text-slate-200,
+.director-drawer-panel .text-slate-300,
+.director-drawer-panel .text-slate-400 { color: #334155; }
+.director-drawer-panel .bg-black\/50 { background-color: #f8fafc; }
+
+body.clean-tv-mode .clean-tv-hide {
+    display: none !important;
+}
+
+/* ============================================================================
+   4. בועות הצבעה משפריצות ב-16 אזורי שוליים בטוחים
    ============================================================================ */
 .splash-anchor {
     position: fixed;
@@ -427,9 +432,10 @@ body.clean-tv-mode .clean-tv-hide {
     position: relative;
     border-radius: 1.2rem;
     padding: 0.55rem 0.78rem;
-    background: linear-gradient(135deg, rgba(6, 12, 28, 0.97) 0%, rgba(18, 42, 78, 0.95) 100%);
-    border: 2.5px solid var(--splash-color, #fbbf24);
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.82), 0 0 32px var(--splash-glow, rgba(251, 191, 36, 0.6)), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+    color: #ffffff;
+    border: 2.5px solid var(--splash-color, #f59e0b);
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.35), 0 0 24px var(--splash-glow, rgba(245, 158, 11, 0.45));
     animation: splashPopLifecycle 2.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     transform-origin: center center;
 }
@@ -441,8 +447,8 @@ body.clean-tv-mode .clean-tv-hide {
     width: var(--p-size, 9px);
     height: var(--p-size, 9px);
     border-radius: 999px;
-    background: var(--p-color, #fde047);
-    box-shadow: 0 0 12px var(--p-color, #fde047);
+    background: var(--p-color, #f59e0b);
+    box-shadow: 0 0 10px var(--p-color, #f59e0b);
     pointer-events: none;
     animation: splashDropletFly var(--p-dur, 0.85s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -459,7 +465,7 @@ body.clean-tv-mode .clean-tv-hide {
     position: absolute;
     inset: -4px;
     border-radius: 1.4rem;
-    border: 2.5px solid var(--splash-color, #fde047);
+    border: 2.5px solid var(--splash-color, #f59e0b);
     pointer-events: none;
     animation: splashRingBurst 0.68s ease-out forwards;
 }
@@ -468,7 +474,7 @@ body.clean-tv-mode .clean-tv-hide {
     position: absolute;
     inset: -8px;
     border-radius: 1.65rem;
-    border: 1.5px solid #fef08a;
+    border: 1.5px solid #fde047;
     pointer-events: none;
     animation: splashRingBurst 0.92s ease-out 0.08s forwards;
 }
@@ -495,17 +501,17 @@ body.clean-tv-mode .clean-tv-hide {
 .cheer-bubble-item {
     border-radius: 1.1rem;
     padding: 0.6rem 0.85rem;
-    background: linear-gradient(135deg, rgba(8, 47, 73, 0.96) 0%, rgba(15, 23, 42, 0.95) 100%);
-    border: 2px solid rgba(34, 211, 238, 0.72);
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.75), 0 0 24px rgba(34, 211, 238, 0.35);
+    background: linear-gradient(135deg, #0c4a6e 0%, #1e293b 100%);
+    color: #ffffff;
+    border: 2px solid #38bdf8;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.35);
     animation: popBounceIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
     transition: opacity 0.32s ease, transform 0.32s ease;
 }
 
 .cheer-bubble-dup {
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
-    border-color: rgba(148, 163, 184, 0.55);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+    background: #1e293b;
+    border-color: #94a3b8;
 }
 
 .cheer-bubble-leaving {
@@ -514,18 +520,17 @@ body.clean-tv-mode .clean-tv-hide {
 }
 
 /* ============================================================================
-   4. חלונית וידאו ושמע דו-כיווני PiP מרחפת (WebRTC)
+   5. חלונית וידאו ושמע דו-כיווני PiP מרחפת (WebRTC)
    ============================================================================ */
 .video-pip-window {
     width: 340px;
     max-width: 92vw;
     height: 295px;
     border-radius: 1.25rem;
-    border: 1.5px solid rgba(34, 211, 238, 0.68);
-    background: rgba(4, 8, 18, 0.96);
-    box-shadow: 0 20px 52px rgba(0, 0, 0, 0.88), 0 0 34px rgba(34, 211, 238, 0.25);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    border: 2px solid #0ea5e9;
+    background: #0f172a;
+    color: #ffffff;
+    box-shadow: 0 20px 52px rgba(15, 23, 42, 0.45);
     transition: width 0.3s ease, height 0.3s ease, inset 0.3s ease;
 }
 
@@ -536,8 +541,8 @@ body.clean-tv-mode .clean-tv-hide {
     height: auto !important;
     z-index: 82 !important;
     border-width: 3px;
-    border-color: #fde047;
-    box-shadow: 0 0 80px rgba(0, 0, 0, 0.95), 0 0 42px rgba(251, 191, 36, 0.35);
+    border-color: #f59e0b;
+    box-shadow: 0 0 80px rgba(15, 23, 42, 0.65);
 }
 
 .video-mirror {
@@ -545,28 +550,33 @@ body.clean-tv-mode .clean-tv-hide {
 }
 
 /* ============================================================================
-   5. מסך הלובי החי + פס שלישיית הצמרת + מד הבתים
+   6. מסך הלובי החי + פס שלישיית הצמרת (בהיר וברור!)
    ============================================================================ */
 .lobby-house-card {
     border-radius: 1.15rem;
     padding: 0.75rem 0.9rem;
-    background: linear-gradient(155deg, rgba(12, 18, 36, 0.9), rgba(7, 11, 24, 0.95));
-    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    background: #ffffff;
+    color: #0f172a;
+    border: 1.5px solid #cbd5e1;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
     transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.25s ease;
 }
 
+.lobby-house-card .text-white { color: #0f172a !important; }
+.lobby-house-card .text-slate-400 { color: #64748b !important; }
+
 .lobby-status-connected {
-    border-color: #34d399;
-    background: linear-gradient(150deg, rgba(6, 78, 59, 0.55) 0%, rgba(10, 22, 34, 0.94) 100%);
-    box-shadow: 0 0 24px rgba(52, 211, 153, 0.25);
+    border-color: #10b981;
+    background: linear-gradient(150deg, #ecfdf5 0%, #d1fae5 100%);
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.16);
 }
 
 .lobby-status-disconnected {
-    border-color: rgba(244, 63, 94, 0.75);
-    background: linear-gradient(150deg, rgba(136, 19, 55, 0.42) 0%, rgba(15, 15, 28, 0.95) 100%);
+    border-color: #f43f5e;
+    background: linear-gradient(150deg, #fff1f2 0%, #ffe4e6 100%);
 }
 
-.lobby-status-waiting { opacity: 0.82; }
+.lobby-status-waiting { opacity: 0.88; }
 
 .top3-tournament-strip {
     display: flex;
@@ -574,44 +584,43 @@ body.clean-tv-mode .clean-tv-hide {
     align-items: center;
     justify-content: space-between;
     gap: 0.45rem;
-    padding: 0.4rem 0.75rem;
+    padding: 0.45rem 0.8rem;
     border-radius: 0.95rem;
-    background: linear-gradient(90deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.75) 50%, rgba(15, 23, 42, 0.9) 100%);
-    border: 1px solid rgba(251, 191, 36, 0.32);
-    transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    background: linear-gradient(90deg, #fffbeb 0%, #ffffff 50%, #eff6ff 100%);
+    border: 1.5px solid rgba(217, 119, 6, 0.32);
+    color: #0f172a;
 }
 
 .top3-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.2rem 0.6rem;
+    padding: 0.22rem 0.65rem;
     border-radius: 999px;
     font-size: 0.78rem;
     font-weight: 800;
-    color: #f8fafc;
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    background: rgba(2, 6, 23, 0.75);
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
 }
 
 .top3-pill-1 {
-    border-color: rgba(253, 224, 71, 0.8);
-    background: linear-gradient(135deg, rgba(217, 119, 6, 0.35), rgba(15, 23, 42, 0.9));
-    box-shadow: 0 0 14px rgba(251, 191, 36, 0.28);
+    border-color: #f59e0b;
+    background: linear-gradient(135deg, #fef3c7, #fde68a);
 }
 
 .top3-pill-2 {
-    border-color: rgba(203, 213, 225, 0.65);
-    background: linear-gradient(135deg, rgba(100, 116, 139, 0.32), rgba(15, 23, 42, 0.9));
+    border-color: #94a3b8;
+    background: #f1f5f9;
 }
 
 .top3-pill-3 {
-    border-color: rgba(251, 146, 60, 0.65);
-    background: linear-gradient(135deg, rgba(154, 52, 18, 0.32), rgba(15, 23, 42, 0.9));
+    border-color: #fb923c;
+    background: #ffedd5;
 }
 
 /* ============================================================================
-   6. שעון העצר העגול (SVG Stopwatch)
+   7. שעון העצר העגול (SVG Stopwatch)
    ============================================================================ */
 .stopwatch-wrap {
     position: relative;
@@ -621,8 +630,8 @@ body.clean-tv-mode .clean-tv-hide {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.96) 55%, rgba(2, 6, 23, 0.98) 100%);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.75);
+    background: radial-gradient(circle at 50% 50%, #0f172a 55%, #020617 100%);
+    box-shadow: 0 10px 24px rgba(2, 6, 23, 0.45);
     transition: box-shadow 0.3s ease, transform 0.3s ease;
 }
 
@@ -634,7 +643,7 @@ body.clean-tv-mode .clean-tv-hide {
 
 .stopwatch-track {
     fill: none;
-    stroke: rgba(148, 163, 184, 0.2);
+    stroke: rgba(255, 255, 255, 0.18);
     stroke-width: 8;
 }
 
@@ -647,18 +656,16 @@ body.clean-tv-mode .clean-tv-hide {
 }
 
 .stopwatch-phase-read .stopwatch-progress   { stroke: #38bdf8; }
-.stopwatch-phase-read                       { box-shadow: 0 0 24px rgba(56, 189, 248, 0.32), 0 10px 24px rgba(0, 0, 0, 0.7); }
+.stopwatch-phase-read                       { box-shadow: 0 0 22px rgba(56, 189, 248, 0.35), 0 8px 20px rgba(2, 6, 23, 0.4); }
 .stopwatch-phase-answer .stopwatch-progress { stroke: #34d399; }
-.stopwatch-phase-answer                     { box-shadow: 0 0 28px rgba(52, 211, 153, 0.45), 0 10px 24px rgba(0, 0, 0, 0.7); }
+.stopwatch-phase-answer                     { box-shadow: 0 0 26px rgba(52, 211, 153, 0.45), 0 8px 20px rgba(2, 6, 23, 0.4); }
 .stopwatch-phase-urgent .stopwatch-progress { stroke: #fb7185; }
 .stopwatch-phase-urgent {
-    box-shadow: 0 0 36px rgba(244, 63, 94, 0.72), 0 10px 24px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 0 34px rgba(244, 63, 94, 0.7), 0 8px 20px rgba(2, 6, 23, 0.5);
     animation: urgentWatchPulse 0.48s ease-in-out infinite alternate;
 }
 .stopwatch-phase-paused .stopwatch-progress { stroke: #fbbf24; }
-.stopwatch-phase-paused                     { box-shadow: 0 0 26px rgba(251, 191, 36, 0.45); }
 .stopwatch-phase-done .stopwatch-progress   { stroke: #fde047; }
-.stopwatch-phase-done                       { box-shadow: 0 0 28px rgba(253, 224, 71, 0.5); }
 
 @keyframes urgentWatchPulse {
     0%   { transform: scale(1); }
@@ -666,7 +673,7 @@ body.clean-tv-mode .clean-tv-hide {
 }
 
 /* ============================================================================
-   7. תיבות 4 התשובות התלת-ממדיות (עם הגנת גובה נגד חפיפה ללפטופ!)
+   8. תיבות 4 התשובות התלת-ממדיות (בהירות, חדות וללא חפיפה ללפטופ!)
    ============================================================================ */
 #quizOptionsGrid {
     align-content: start !important;
@@ -683,16 +690,19 @@ body.clean-tv-mode .clean-tv-hide {
     gap: 0.85rem;
     padding: 0.8rem 1rem;
     border-radius: 1.2rem;
-    background: linear-gradient(155deg, rgba(16, 26, 52, 0.94) 0%, rgba(11, 18, 38, 0.96) 100%);
-    border: 1.5px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    transition: transform 0.35s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    background: linear-gradient(155deg, #ffffff 0%, #f8fafc 100%);
+    color: #0f172a;
+    border: 2px solid #cbd5e1;
+    box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff;
+    transition: transform 0.32s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.32s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.answer-card-3d.answer-opt-1 { border-color: rgba(59, 130, 246, 0.55); }
-.answer-card-3d.answer-opt-2 { border-color: rgba(16, 185, 129, 0.55); }
-.answer-card-3d.answer-opt-3 { border-color: rgba(245, 158, 11, 0.56); }
-.answer-card-3d.answer-opt-4 { border-color: rgba(244, 63, 94, 0.55); }
+.answer-card-3d .text-white { color: #0f172a !important; }
+.answer-card-3d .text-amber-200 { color: #92400e !important; }
+.answer-card-3d.answer-opt-1 { border-color: rgba(37, 99, 235, 0.65); }
+.answer-card-3d.answer-opt-2 { border-color: rgba(5, 150, 105, 0.65); }
+.answer-card-3d.answer-opt-3 { border-color: rgba(217, 119, 6, 0.68); }
+.answer-card-3d.answer-opt-4 { border-color: rgba(225, 29, 72, 0.65); }
 
 .option-hidden-pre {
     opacity: 0;
@@ -719,10 +729,10 @@ body.clean-tv-mode .clean-tv-hide {
     justify-content: center;
     font-family: var(--font-display);
     font-weight: 900;
-    color: #ffffff;
+    color: #ffffff !important;
     line-height: 1;
     flex-shrink: 0;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.35);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.24), inset 0 1px 2px rgba(255, 255, 255, 0.4);
 }
 
 .answer-key-1 { background: linear-gradient(145deg, #3b82f6, #1d4ed8); }
@@ -731,27 +741,33 @@ body.clean-tv-mode .clean-tv-hide {
 .answer-key-4 { background: linear-gradient(145deg, #f43f5e, #be123c); }
 
 .answer-card-correct {
-    border-color: #fde047 !important;
-    background: linear-gradient(145deg, rgba(6, 95, 70, 0.96) 0%, rgba(16, 185, 129, 0.52) 100%) !important;
-    box-shadow: 0 0 38px rgba(52, 211, 153, 0.62), 0 0 24px rgba(253, 224, 71, 0.48), 0 14px 32px rgba(0, 0, 0, 0.68) !important;
+    border-color: #f59e0b !important;
+    background: linear-gradient(145deg, #047857 0%, #10b981 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 36px rgba(16, 185, 129, 0.45), 0 14px 30px rgba(15, 23, 42, 0.24) !important;
     transform: scale(1.015);
     z-index: 5;
 }
 
+.answer-card-correct .text-white { color: #ffffff !important; }
+.answer-card-correct .text-amber-200 { color: #fef08a !important; }
+
 .answer-card-dimmed {
-    opacity: 0.28;
+    opacity: 0.34;
     filter: saturate(0.4);
     transform: scale(0.97);
 }
 
 /* ============================================================================
-   8. מסך הזוכים הענק ב-3 קומות (#giantWinnerOverlay)
+   9. מסך הזוכים הענק ב-3 קומות (#giantWinnerOverlay)
    ============================================================================ */
 .giant-winner-shell {
     background:
         radial-gradient(ellipse 75% 40% at 50% 0%, rgba(251, 191, 36, 0.24), transparent 62%),
-        linear-gradient(160deg, rgba(8, 14, 34, 0.98) 0%, rgba(18, 30, 62, 0.97) 100%);
-    box-shadow: 0 0 80px rgba(251, 191, 36, 0.26), 0 30px 75px rgba(0, 0, 0, 0.88);
+        linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+    color: #0f172a;
+    border: 2px solid #f59e0b;
+    box-shadow: 0 0 70px rgba(245, 158, 11, 0.25), 0 30px 75px rgba(15, 23, 42, 0.32);
     animation: popBounceIn 0.4s cubic-bezier(0.34, 1.45, 0.64, 1) both;
 }
 
@@ -766,14 +782,15 @@ body.clean-tv-mode .clean-tv-hide {
 .giant-tier-1-banner {
     border-radius: 1.35rem;
     padding: 0.85rem 1.25rem;
-    background: linear-gradient(135deg, rgba(6, 95, 70, 0.65) 0%, rgba(15, 23, 42, 0.92) 55%, rgba(16, 185, 129, 0.28) 100%);
-    border: 2px solid rgba(52, 211, 153, 0.78);
-    box-shadow: 0 0 34px rgba(16, 185, 129, 0.24), 0 12px 28px rgba(0, 0, 0, 0.52);
+    background: linear-gradient(135deg, #065f46 0%, #047857 55%, #059669 100%);
+    color: #ffffff;
+    border: 2px solid #34d399;
+    box-shadow: 0 14px 28px rgba(5, 150, 105, 0.25);
 }
 
 .giant-tier-1-banner.is-poll-banner {
-    background: linear-gradient(135deg, rgba(131, 24, 67, 0.6) 0%, rgba(15, 23, 42, 0.92) 55%, rgba(217, 119, 6, 0.3) 100%);
-    border-color: rgba(244, 114, 182, 0.82);
+    background: linear-gradient(135deg, #9d174d 0%, #be185d 55%, #d97706 100%);
+    border-color: #f472b6;
 }
 
 .giant-podium-row {
@@ -794,26 +811,27 @@ body.clean-tv-mode .clean-tv-hide {
     align-items: center;
     text-align: center;
     gap: 0.35rem;
+    color: #0f172a;
     animation: popBounceIn 0.42s cubic-bezier(0.34, 1.45, 0.64, 1) both;
 }
 
 .giant-podium-card-1 {
-    background: linear-gradient(145deg, rgba(120, 53, 15, 0.64) 0%, rgba(15, 23, 42, 0.94) 52%, rgba(6, 78, 59, 0.5) 100%);
-    border: 2.5px solid #fde047;
-    box-shadow: 0 0 42px rgba(251, 191, 36, 0.36), 0 16px 34px rgba(0, 0, 0, 0.68);
+    background: linear-gradient(145deg, #fef3c7 0%, #fde68a 60%, #fffbeb 100%);
+    border: 2.5px solid #f59e0b;
+    box-shadow: 0 16px 34px rgba(245, 158, 11, 0.28);
     padding: 1rem 1.05rem;
 }
 
+.giant-podium-card-1 .text-yellow-200 { color: #78350f !important; }
 .giant-podium-card-2 {
-    background: linear-gradient(145deg, rgba(51, 65, 85, 0.65), rgba(15, 23, 42, 0.94));
-    border: 2px solid rgba(203, 213, 225, 0.75);
-    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.6);
+    background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+    border: 2px solid #94a3b8;
 }
-
+.giant-podium-card-2 .text-white,
+.giant-podium-card-3 .text-white { color: #0f172a !important; }
 .giant-podium-card-3 {
-    background: linear-gradient(145deg, rgba(124, 45, 18, 0.58), rgba(15, 23, 42, 0.94));
-    border: 2px solid rgba(251, 146, 60, 0.72);
-    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.6);
+    background: linear-gradient(145deg, #fff7ed, #fed7aa);
+    border: 2px solid #fb923c;
 }
 
 .giant-runners-chips {
@@ -830,11 +848,11 @@ body.clean-tv-mode .clean-tv-hide {
     gap: 0.35rem;
     padding: 0.25rem 0.65rem;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: #ecfdf5;
+    border: 1px solid #34d399;
     font-size: 0.78rem;
     font-weight: 800;
-    color: #e2e8f0;
+    color: #065f46;
 }
 
 .giant-poll-chart {
@@ -858,8 +876,8 @@ body.clean-tv-mode .clean-tv-hide {
     max-width: 96px;
     height: 112px;
     border-radius: 0.9rem;
-    background: rgba(2, 6, 23, 0.8);
-    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: #e2e8f0;
+    border: 1px solid #cbd5e1;
     display: flex;
     align-items: flex-end;
     padding: 4px;
@@ -879,7 +897,7 @@ body.clean-tv-mode .clean-tv-hide {
 .giant-poll-fill-4 { background: linear-gradient(180deg, #fb7185, #e11d48); }
 
 /* ============================================================================
-   9. החנוכייה המלכותית התלת-ממדית (3D Parallax Menorah)
+   10. החנוכייה המלכותית התלת-ממדית (מוצגת אך ורק כשנבחר סוג אירוע חנוכה)
    ============================================================================ */
 .menorah-stage { perspective: 1100px; }
 
@@ -898,7 +916,7 @@ body.clean-tv-mode .clean-tv-hide {
     width: 78%;
     height: 220px;
     border-radius: 999px;
-    background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.24) 0%, rgba(245, 158, 11, 0.08) 50%, transparent 74%);
+    background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.32) 0%, rgba(245, 158, 11, 0.1) 50%, transparent 74%);
     filter: blur(22px);
     pointer-events: none;
     z-index: 0;
@@ -930,7 +948,7 @@ body.clean-tv-mode .clean-tv-hide {
     width: 44px;
     height: 44px;
     border-radius: 999px;
-    background: radial-gradient(circle, rgba(254, 240, 138, 0.68) 0%, rgba(249, 115, 22, 0.2) 52%, transparent 72%);
+    background: radial-gradient(circle, rgba(254, 240, 138, 0.78) 0%, rgba(249, 115, 22, 0.25) 52%, transparent 72%);
     animation: flameHaloBeat 1.5s ease-in-out infinite alternate;
 }
 
@@ -940,7 +958,7 @@ body.clean-tv-mode .clean-tv-hide {
     height: 30px;
     border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
     background: linear-gradient(180deg, #ffffff 0%, #fef08a 38%, #f59e0b 78%, #ea580c 100%);
-    box-shadow: 0 0 18px rgba(251, 191, 36, 0.92), 0 -4px 12px rgba(249, 115, 22, 0.7);
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.9), 0 -4px 12px rgba(249, 115, 22, 0.65);
     transform-origin: center bottom;
     animation: candleFlameDance 1.25s ease-in-out infinite alternate;
     display: flex;
@@ -977,25 +995,25 @@ body.clean-tv-mode .clean-tv-hide {
 .menorah-candle-lit {
     background: linear-gradient(90deg, #d97706 0%, #fde047 45%, #fef08a 58%, #f59e0b 100%);
     border-color: #fef9c3;
-    box-shadow: 0 0 32px rgba(251, 191, 36, 0.58), inset 0 2px 8px rgba(255, 255, 255, 0.72);
+    box-shadow: 0 0 30px rgba(245, 158, 11, 0.5), inset 0 2px 8px rgba(255, 255, 255, 0.72);
 }
 
 .menorah-candle-unlit {
-    background: linear-gradient(90deg, #132245 0%, #2b4276 48%, #132245 100%);
-    border-color: rgba(148, 163, 184, 0.5);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55), inset 0 1px 4px rgba(255, 255, 255, 0.22);
+    background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 48%, #1e3a8a 100%);
+    border-color: rgba(147, 197, 253, 0.7);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.22), inset 0 1px 4px rgba(255, 255, 255, 0.3);
 }
 
 .menorah-candle-btn:hover .menorah-candle-unlit {
-    border-color: #fbbf24;
-    box-shadow: 0 0 22px rgba(251, 191, 36, 0.35), 0 12px 26px rgba(0, 0, 0, 0.65);
+    border-color: #f59e0b;
+    box-shadow: 0 0 22px rgba(245, 158, 11, 0.35), 0 12px 26px rgba(15, 23, 42, 0.28);
 }
 
 .menorah-cup {
     border-radius: 0.25rem 0.25rem 0.75rem 0.75rem;
     background: linear-gradient(90deg, #78350f 0%, #fde047 46%, #fef08a 54%, #92400e 100%);
-    border: 1px solid rgba(254, 240, 138, 0.7);
-    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(217, 119, 6, 0.75);
+    box-shadow: 0 5px 12px rgba(15, 23, 42, 0.22);
 }
 
 .menorah-knob {
@@ -1009,8 +1027,8 @@ body.clean-tv-mode .clean-tv-hide {
     height: 14px;
     border-radius: 999px;
     background: linear-gradient(90deg, #78350f 0%, #f59e0b 18%, #fef08a 50%, #f59e0b 82%, #78350f 100%);
-    border: 1.5px solid rgba(254, 240, 138, 0.78);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.75), 0 0 20px rgba(251, 191, 36, 0.28);
+    border: 1.5px solid rgba(217, 119, 6, 0.78);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.26);
 }
 
 .menorah-stem {
@@ -1018,15 +1036,15 @@ body.clean-tv-mode .clean-tv-hide {
     height: 30px;
     margin: -1px auto 0;
     background: linear-gradient(90deg, #78350f 0%, #fde047 48%, #78350f 100%);
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.24);
 }
 
 .menorah-base-tier {
     margin: 0 auto;
     border-radius: 999px;
     background: linear-gradient(90deg, #78350f 0%, #d97706 20%, #fef08a 50%, #d97706 80%, #78350f 100%);
-    border: 1px solid rgba(254, 240, 138, 0.75);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.8);
+    border: 1px solid rgba(217, 119, 6, 0.75);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24);
 }
 
 .menorah-reflection {
@@ -1034,29 +1052,29 @@ body.clean-tv-mode .clean-tv-hide {
     height: 14px;
     margin: 4px auto 0;
     border-radius: 999px;
-    background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.34), transparent 72%);
+    background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.28), transparent 72%);
     filter: blur(4px);
 }
 
 /* ============================================================================
-   10. שלב 3 (באזזר) + שלב 7 (גלגל המזל וקלף 3D מתהפך)
+   11. שלב 3 (באזזר), שלב 7 (גלגל המשימות וקלף 3D) ומצעד המהפכים / פודיום
    ============================================================================ */
 .buzzer-btn-glow {
     background: radial-gradient(circle at 35% 30%, #fb7185 0%, #e11d48 56%, #881337 100%);
-    box-shadow: 0 0 42px rgba(244, 63, 94, 0.65), 0 16px 34px rgba(0, 0, 0, 0.75), inset 0 2px 10px rgba(255, 255, 255, 0.38);
+    box-shadow: 0 0 38px rgba(244, 63, 94, 0.55), 0 14px 30px rgba(15, 23, 42, 0.35), inset 0 2px 10px rgba(255, 255, 255, 0.38);
     animation: buzzerGlowPulse 1.4s ease-in-out infinite alternate;
 }
 
 @keyframes buzzerGlowPulse {
-    0%   { transform: scale(1);    box-shadow: 0 0 30px rgba(244, 63, 94, 0.55), 0 14px 30px rgba(0, 0, 0, 0.7); }
-    100% { transform: scale(1.04); box-shadow: 0 0 54px rgba(244, 63, 94, 0.85), 0 18px 36px rgba(0, 0, 0, 0.8); }
+    0%   { transform: scale(1); }
+    100% { transform: scale(1.04); }
 }
 
 .wheel-frame {
     padding: 8px;
     border-radius: 999px;
     background: linear-gradient(135deg, #fde047 0%, #b45309 45%, #fef08a 75%, #92400e 100%);
-    box-shadow: 0 0 42px rgba(251, 191, 36, 0.38), 0 18px 40px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 0 36px rgba(245, 158, 11, 0.34), 0 18px 36px rgba(15, 23, 42, 0.26);
 }
 
 .flip-card-scene {
@@ -1085,25 +1103,23 @@ body.clean-tv-mode .clean-tv-hide {
     display: flex;
     flex-direction: column;
     justify-content: center;
+    color: #ffffff;
 }
 
 .flip-card-front {
-    background: linear-gradient(145deg, rgba(88, 28, 135, 0.72), rgba(15, 23, 42, 0.94));
-    border: 2px solid rgba(251, 191, 36, 0.55);
+    background: linear-gradient(145deg, #4c1d95, #1e3a8a);
+    border: 2px solid #fbbf24;
     text-align: center;
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.28);
 }
 
 .flip-card-back {
     transform: rotateY(180deg);
-    background: linear-gradient(145deg, rgba(131, 24, 67, 0.65), rgba(15, 23, 42, 0.96));
-    border: 2px solid rgba(253, 224, 71, 0.8);
-    box-shadow: 0 0 36px rgba(236, 72, 153, 0.35), 0 18px 40px rgba(0, 0, 0, 0.75);
+    background: linear-gradient(145deg, #9d174d, #1e293b);
+    border: 2px solid #fde047;
+    box-shadow: 0 18px 38px rgba(15, 23, 42, 0.32);
 }
 
-/* ============================================================================
-   11. מצעד המהפכים ופודיום המנצחים המדורג
-   ============================================================================ */
 .bar-grow-anim { transition: width 1.15s cubic-bezier(0.16, 1, 0.3, 1); }
 
 .podium-step-hidden {
@@ -1121,45 +1137,65 @@ body.clean-tv-mode .clean-tv-hide {
 .podium-pillar-1 {
     background: linear-gradient(180deg, #fef08a 0%, #fbbf24 45%, #d97706 100%);
     border: 2px solid #fef9c3;
-    box-shadow: 0 0 46px rgba(251, 191, 36, 0.55), 0 16px 32px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 0 42px rgba(245, 158, 11, 0.45), 0 14px 28px rgba(15, 23, 42, 0.25);
 }
 
 .podium-pillar-2 {
-    background: linear-gradient(180deg, #f1f5f9 0%, #cbd5e1 48%, #64748b 100%);
+    background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 52%, #64748b 100%);
     border: 2px solid #ffffff;
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.2);
 }
 
 .podium-pillar-3 {
     background: linear-gradient(180deg, #fdba74 0%, #ea580c 52%, #9a3412 100%);
     border: 2px solid #ffedd5;
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.2);
 }
 
 /* ============================================================================
-   12. לוח הניקוד התחתון + פסי גלילה
+   12. לוח הניקוד התחתון החי (בהיר, נקי וקריא!) + פסי גלילה
    ============================================================================ */
+.app-header,
+.app-footer {
+    background: rgba(255, 253, 248, 0.94);
+    border-color: rgba(217, 119, 6, 0.26);
+    color: #0f172a;
+    transition: opacity 0.35s ease, background 0.35s ease;
+}
+
+.app-footer .text-slate-300 { color: #475569; }
+.app-footer .text-amber-300 { color: #b45309; }
+.app-footer .text-amber-200 { color: #92400e; }
+.app-footer .text-emerald-200 { color: #047857; }
+.app-footer .text-yellow-200 { color: #92400e; }
+
 .house-card {
     position: relative;
-    background: linear-gradient(155deg, rgba(16, 26, 52, 0.9), rgba(9, 15, 32, 0.94));
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(155deg, #ffffff 0%, #f8fafc 100%);
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
     transition: transform 0.18s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
+.house-card .text-white { color: #0f172a !important; }
+.house-card .text-amber-300 { color: #b45309 !important; }
+.house-card .text-yellow-300 { color: #92400e !important; }
+
 .house-card:hover {
     transform: translateY(-2px);
-    border-color: rgba(251, 191, 36, 0.75);
+    border-color: #f59e0b;
 }
 
 .house-card-leading {
-    border-color: #fde047 !important;
-    background: linear-gradient(145deg, rgba(120, 53, 15, 0.48), rgba(18, 28, 56, 0.96)) !important;
-    box-shadow: 0 0 18px rgba(251, 191, 36, 0.38);
+    border-color: #d97706 !important;
+    background: linear-gradient(145deg, #fef3c7, #fde68a) !important;
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.32);
 }
 
 .house-card-voted {
-    border-color: #34d399 !important;
-    box-shadow: 0 0 14px rgba(52, 211, 153, 0.35);
+    border-color: #10b981 !important;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.28);
 }
 
 .score-float-pop {
@@ -1169,13 +1205,13 @@ body.clean-tv-mode .clean-tv-hide {
     transform: translateX(-50%);
     padding: 0.1rem 0.5rem;
     border-radius: 999px;
-    background: #34d399;
-    color: #020617;
+    background: #10b981;
+    color: #ffffff;
     font-family: var(--font-display);
     font-weight: 900;
     font-size: 0.75rem;
     white-space: nowrap;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.25);
     pointer-events: none;
     animation: scoreFloatUp 1.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     z-index: 30;
@@ -1193,82 +1229,49 @@ body.clean-tv-mode .clean-tv-hide {
     gap: 0.3rem;
     padding: 0.12rem 0.55rem;
     border-radius: 999px;
-    background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(14, 165, 233, 0.25));
-    border: 1px solid rgba(253, 224, 71, 0.6);
-    color: #fef08a;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #92400e;
     font-size: 0.68rem;
     font-weight: 900;
 }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: rgba(2, 6, 23, 0.45); border-radius: 999px; }
-::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.38); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(251, 191, 36, 0.7); }
+::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 999px; }
+::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #64748b; }
 
 /* ============================================================================
    13. פוקוס קולנועי, פתיל האור המנצנץ, LED Dots ומסגרות שלב
    ============================================================================ */
-.app-header,
-.app-footer {
-    transition: opacity 0.35s ease, background 0.35s ease;
-}
-
-body.mood-reading .app-footer,
-body.mood-answering .app-footer,
-body.mood-urgent .app-footer {
-    opacity: 0.78;
-}
-
-body.mood-reading .app-footer:hover,
-body.mood-answering .app-footer:hover,
-body.mood-urgent .app-footer:hover,
-.app-footer:focus-within {
-    opacity: 1 !important;
-}
-
-.quiz-quiet-controls { opacity: 0.72; transition: opacity 0.25s ease; }
+.quiz-quiet-controls { opacity: 0.8; transition: opacity 0.25s ease; }
 .quiz-quiet-controls:hover,
 .quiz-quiet-controls:focus-within { opacity: 1; }
 
 .question-stage-card.phase-glow-read {
-    border-color: rgba(56, 189, 248, 0.74) !important;
-    box-shadow: 0 0 38px rgba(56, 189, 248, 0.24), 0 24px 62px rgba(0, 0, 0, 0.74), inset 0 1px 0 rgba(186, 230, 253, 0.18);
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 32px rgba(56, 189, 248, 0.22), var(--pro-shadow-lg);
 }
 
 .question-stage-card.phase-glow-answer {
-    border-color: rgba(52, 211, 153, 0.85) !important;
-    box-shadow: 0 0 44px rgba(16, 185, 129, 0.3), 0 24px 62px rgba(0, 0, 0, 0.74), inset 0 1px 0 rgba(167, 243, 208, 0.22);
+    border-color: #10b981 !important;
+    box-shadow: 0 0 36px rgba(16, 185, 129, 0.26), var(--pro-shadow-lg);
 }
 
 .question-stage-card.phase-glow-urgent {
-    border-color: rgba(251, 113, 133, 0.94) !important;
-    box-shadow: 0 0 54px rgba(244, 63, 94, 0.44), 0 24px 62px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(254, 205, 211, 0.28);
+    border-color: #f43f5e !important;
+    box-shadow: 0 0 46px rgba(244, 63, 94, 0.36), var(--pro-shadow-lg);
     animation: phaseUrgentBorderPulse 0.65s ease-in-out infinite alternate;
 }
 
 .question-stage-card.phase-glow-reveal {
-    border-color: rgba(253, 224, 71, 0.9) !important;
-    box-shadow: 0 0 48px rgba(251, 191, 36, 0.36), 0 24px 62px rgba(0, 0, 0, 0.76);
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 40px rgba(245, 158, 11, 0.3), var(--pro-shadow-lg);
 }
 
 @keyframes phaseUrgentBorderPulse {
-    0%   { box-shadow: 0 0 36px rgba(244, 63, 94, 0.32), 0 24px 62px rgba(0, 0, 0, 0.78); }
-    100% { box-shadow: 0 0 64px rgba(251, 146, 60, 0.54), 0 24px 62px rgba(0, 0, 0, 0.84); }
-}
-
-.question-stage-poll .question-prompt-box {
-    background: linear-gradient(145deg, rgba(131, 24, 67, 0.45) 0%, rgba(15, 23, 42, 0.94) 65%, rgba(120, 53, 15, 0.38) 100%);
-    border-color: rgba(244, 114, 182, 0.68);
-}
-
-.question-stage-twist .question-prompt-box {
-    background: linear-gradient(145deg, rgba(154, 52, 18, 0.48) 0%, rgba(15, 23, 42, 0.94) 65%, rgba(120, 53, 15, 0.42) 100%);
-    border-color: rgba(251, 146, 60, 0.8);
-}
-
-.question-stage-cert .question-prompt-box {
-    background: linear-gradient(145deg, rgba(120, 53, 15, 0.36) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(67, 56, 202, 0.3) 100%);
-    border: 2px solid rgba(253, 224, 71, 0.65);
+    0%   { box-shadow: 0 0 28px rgba(244, 63, 94, 0.26), var(--pro-shadow-lg); }
+    100% { box-shadow: 0 0 54px rgba(249, 115, 22, 0.44), var(--pro-shadow-lg); }
 }
 
 .sparkle-progress-wrap {
@@ -1278,14 +1281,17 @@ body.mood-urgent .app-footer:hover,
     padding: 0.1rem 0.15rem;
 }
 
+.sparkle-progress-wrap .text-amber-200 { color: #92400e !important; }
+.sparkle-progress-wrap .text-yellow-300 { color: #b45309 !important; }
+
 .sparkle-progress-track {
     position: relative;
     flex: 1;
     height: 11px;
     border-radius: 999px;
-    background: linear-gradient(90deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.86));
-    border: 1px solid rgba(251, 191, 36, 0.32);
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.68);
+    background: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.1);
     overflow: visible;
 }
 
@@ -1293,8 +1299,8 @@ body.mood-urgent .app-footer:hover,
     position: relative;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #d97706 0%, #fbbf24 45%, #fef08a 85%, #ffffff 100%);
-    box-shadow: 0 0 16px rgba(251, 191, 36, 0.65), 0 0 6px rgba(254, 240, 138, 0.85);
+    background: linear-gradient(90deg, #d97706 0%, #f59e0b 48%, #fbbf24 85%, #fde047 100%);
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.5);
     transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
     min-width: 14px;
 }
@@ -1304,7 +1310,7 @@ body.mood-urgent .app-footer:hover,
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.7) 50%, transparent 100%);
     background-size: 200% 100%;
     animation: sparkleTrackShimmer 2.4s linear infinite;
 }
@@ -1333,7 +1339,7 @@ body.mood-urgent .app-footer:hover,
     height: 16px;
     background: radial-gradient(circle, #ffffff 0%, #fef08a 48%, #f59e0b 100%);
     clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
-    filter: drop-shadow(0 0 8px #fef08a) drop-shadow(0 0 14px #f59e0b);
+    filter: drop-shadow(0 0 6px #f59e0b);
     animation: sparkleStarSpin 2.8s ease-in-out infinite alternate;
 }
 
@@ -1349,15 +1355,14 @@ body.mood-urgent .app-footer:hover,
     width: 5px;
     height: 5px;
     border-radius: 999px;
-    background: #fef08a;
-    box-shadow: 0 0 8px #fde047;
+    background: #f59e0b;
     animation: sparkleMoteFloat 1.6s ease-out infinite;
 }
 
 .sparkle-mote-1 { --mx: -12px; --my: -14px; animation-delay: 0s; }
-.sparkle-mote-2 { --mx: -6px;  --my: 13px;  animation-delay: 0.38s; background: #ffffff; }
-.sparkle-mote-3 { --mx: 10px;  --my: -12px; animation-delay: 0.78s; background: #fbbf24; }
-.sparkle-mote-4 { --mx: -16px; --my: 3px;   animation-delay: 1.15s; background: #bae6fd; }
+.sparkle-mote-2 { --mx: -6px;  --my: 13px;  animation-delay: 0.38s; background: #fbbf24; }
+.sparkle-mote-3 { --mx: 10px;  --my: -12px; animation-delay: 0.78s; background: #d97706; }
+.sparkle-mote-4 { --mx: -16px; --my: 3px;   animation-delay: 1.15s; background: #38bdf8; }
 
 @keyframes sparkleMoteFloat {
     0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
@@ -1372,8 +1377,7 @@ body.mood-urgent .app-footer:hover,
     width: 6px;
     height: 6px;
     border-radius: 999px;
-    background: #fef08a;
-    box-shadow: 0 0 10px #fbbf24;
+    background: #f59e0b;
     animation: sparkleBurstFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -1390,9 +1394,9 @@ body.mood-urgent .app-footer:hover,
     width: 5px;
     height: 5px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.38);
+    background: #94a3b8;
 }
-.sparkle-milestone-dot.is-passed { background: rgba(254, 240, 138, 0.85); box-shadow: 0 0 6px rgba(254, 240, 138, 0.9); }
+.sparkle-milestone-dot.is-passed { background: #d97706; }
 
 .sparkle-milestone-special {
     position: absolute;
@@ -1406,12 +1410,12 @@ body.mood-urgent .app-footer:hover,
     justify-content: center;
     font-size: 10px;
     line-height: 1;
-    background: rgba(15, 23, 42, 0.96);
-    border: 1.5px solid rgba(253, 224, 71, 0.85);
-    box-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+    background: #ffffff;
+    border: 1.5px solid #f59e0b;
+    box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
 }
-.sparkle-milestone-special.is-poll { border-color: rgba(244, 114, 182, 0.88); }
-.sparkle-milestone-special.is-passed { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #020617; }
+.sparkle-milestone-special.is-poll { border-color: #ec4899; }
+.sparkle-milestone-special.is-passed { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #0f172a; }
 
 .led-dots-bar {
     display: inline-flex;
@@ -1419,29 +1423,29 @@ body.mood-urgent .app-footer:hover,
     gap: 0.38rem;
     padding: 0.25rem 0.65rem;
     border-radius: 999px;
-    background: rgba(2, 6, 23, 0.72);
-    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
 }
 
 .led-house-dot {
     width: 12px;
     height: 12px;
     border-radius: 999px;
-    background: rgba(100, 116, 139, 0.34);
-    border: 1.5px solid rgba(148, 163, 184, 0.45);
+    background: #cbd5e1;
+    border: 1.5px solid #94a3b8;
     transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.28s ease, box-shadow 0.28s ease;
 }
 
 .led-house-dot.led-dot-locked {
-    background: var(--dot-color, #34d399);
-    border-color: #ffffff;
-    box-shadow: 0 0 10px var(--dot-color, #34d399);
-    transform: scale(1.25);
+    background: var(--dot-color, #10b981);
+    border-color: #0f172a;
+    box-shadow: 0 0 8px var(--dot-color, #10b981);
+    transform: scale(1.22);
 }
 
 .led-house-dot.led-dot-waiting {
-    background: rgba(251, 191, 36, 0.35);
-    border-color: #fde047;
+    background: #fde68a;
+    border-color: #d97706;
     animation: ledWaitPulse 0.75s ease-in-out infinite alternate;
 }
 
@@ -1451,7 +1455,7 @@ body.mood-urgent .app-footer:hover,
 }
 
 /* ============================================================================
-   14. קהל גדול (20–250), גלולת 4 הכפתורים, DEMO וערכת "☀️ אולם מואר"
+   14. קהל גדול (20–250), גלולת השליטה הנעלמת ומסך DEMO
    ============================================================================ */
 .crowd-players-wall {
     display: flex;
@@ -1460,8 +1464,8 @@ body.mood-urgent .app-footer:hover,
     gap: 0.45rem;
     padding: 0.5rem;
     border-radius: 1.1rem;
-    background: rgba(2, 6, 23, 0.45);
-    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
     overflow-y: auto;
 }
 
@@ -1471,13 +1475,13 @@ body.mood-urgent .app-footer:hover,
     gap: 0.35rem;
     padding: 0.28rem 0.65rem;
     border-radius: 999px;
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.88));
-    border: 1.5px solid var(--chip-color, #38bdf8);
-    color: #f8fafc;
+    background: #ffffff;
+    border: 1.5px solid var(--chip-color, #2563eb);
+    color: #0f172a;
     font-family: var(--font-display);
     font-weight: 800;
     font-size: 0.82rem;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
     animation: popBounceIn 0.3s ease both;
 }
 
@@ -1487,22 +1491,23 @@ body.mood-urgent .app-footer:hover,
     gap: 0.55rem;
     padding: 0.24rem 0.7rem;
     border-radius: 999px;
-    background: rgba(2, 6, 23, 0.72);
-    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: #ecfdf5;
+    border: 1px solid #34d399;
+    color: #065f46;
 }
 
 .crowd-answer-track {
     width: 112px;
     height: 8px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.22);
+    background: #d1fae5;
     overflow: hidden;
 }
 
 .crowd-answer-fill {
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #10b981, #34d399, #fef08a);
+    background: linear-gradient(90deg, #059669, #10b981, #f59e0b);
     transition: width 0.25s ease;
 }
 
@@ -1518,9 +1523,9 @@ body.mood-urgent .app-footer:hover,
     gap: 0.35rem;
     padding: 0.35rem 0.55rem;
     border-radius: 999px;
-    background: rgba(6, 12, 28, 0.88);
-    border: 1px solid rgba(251, 191, 36, 0.55);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    background: rgba(255, 255, 255, 0.96);
+    border: 1.5px solid rgba(217, 119, 6, 0.45);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     opacity: 0;
@@ -1538,11 +1543,11 @@ body.mood-urgent .app-footer:hover,
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.35rem 0.75rem;
+    padding: 0.35rem 0.78rem;
     border-radius: 999px;
-    background: rgba(30, 41, 59, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.32);
-    color: #f8fafc;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
     font-family: var(--font-display);
     font-weight: 800;
     font-size: 0.76rem;
@@ -1551,12 +1556,12 @@ body.mood-urgent .app-footer:hover,
 }
 
 .floating-pill-btn:hover {
-    background: rgba(251, 191, 36, 0.25);
-    border-color: #fde047;
+    background: #fef3c7;
+    border-color: #f59e0b;
     transform: translateY(-1px);
 }
 
-.stage-locked-demo { position: relative; opacity: 0.62; filter: grayscale(0.32); }
+.stage-locked-demo { position: relative; opacity: 0.62; filter: grayscale(0.28); }
 
 .demo-lock-pill {
     position: absolute;
@@ -1565,8 +1570,8 @@ body.mood-urgent .app-footer:hover,
     z-index: 20;
     padding: 0.12rem 0.45rem;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid rgba(251, 191, 36, 0.7);
+    background: #0f172a;
+    border: 1px solid #f59e0b;
     color: #fef08a;
     font-size: 0.65rem;
     font-weight: 900;
@@ -1574,12 +1579,16 @@ body.mood-urgent .app-footer:hover,
 
 .demo-upgrade-card {
     background:
-        radial-gradient(circle at 50% 10%, rgba(251, 191, 36, 0.28), transparent 60%),
-        linear-gradient(155deg, rgba(12, 24, 58, 0.98) 0%, rgba(15, 23, 42, 0.98) 100%);
-    border: 2px solid rgba(253, 224, 71, 0.82);
-    box-shadow: 0 0 70px rgba(251, 191, 36, 0.32), 0 28px 68px rgba(0, 0, 0, 0.88);
+        radial-gradient(circle at 50% 10%, rgba(251, 191, 36, 0.26), transparent 60%),
+        linear-gradient(155deg, #ffffff 0%, #f8fafc 100%);
+    color: #0f172a;
+    border: 2px solid #f59e0b;
+    box-shadow: 0 28px 68px rgba(15, 23, 42, 0.32);
     animation: popBounceIn 0.42s cubic-bezier(0.34, 1.45, 0.64, 1) both;
 }
+
+.demo-upgrade-card .text-white { color: #0f172a !important; }
+.demo-upgrade-card .text-slate-300 { color: #475569 !important; }
 
 .autopilot-countdown-pill {
     display: inline-flex;
@@ -1587,115 +1596,31 @@ body.mood-urgent .app-footer:hover,
     gap: 0.5rem;
     padding: 0.4rem 0.9rem;
     border-radius: 999px;
-    background: rgba(16, 185, 129, 0.22);
-    border: 1.5px solid rgba(52, 211, 153, 0.75);
-    color: #a7f3d0;
+    background: #ecfdf5;
+    border: 1.5px solid #10b981;
+    color: #065f46;
     font-family: var(--font-display);
     font-weight: 900;
     font-size: 0.84rem;
 }
 
-/* ערכת "☀️ אולם מואר" (theme-daylight) – כולל ניגודיות מלאה בסרגל ובמגירות */
-body.theme-daylight {
-    background-color: #f8f5ec;
-    color: #0f172a;
-}
-
-body.theme-daylight .studio-bg {
-    background:
-        radial-gradient(ellipse 84% 50% at 50% -4%, rgba(251, 191, 36, 0.32), transparent 64%),
-        radial-gradient(ellipse 56% 42% at 12% 86%, rgba(56, 189, 248, 0.22), transparent 68%),
-        radial-gradient(ellipse 56% 42% at 88% 86%, rgba(16, 185, 129, 0.16), transparent 68%),
-        linear-gradient(168deg, #fffdf8 0%, #f5efe0 50%, #eaeff9 100%) !important;
-}
-
-body.theme-daylight .studio-beams   { opacity: 0.38; }
-body.theme-daylight .studio-vignette { background: radial-gradient(circle at 50% 50%, transparent 68%, rgba(30, 58, 138, 0.1) 100%); }
-
-body.theme-daylight .app-header,
-body.theme-daylight .app-footer {
-    background: rgba(255, 253, 248, 0.94) !important;
-    border-color: rgba(217, 119, 6, 0.28) !important;
-    color: #0f172a;
-}
-
-body.theme-daylight #headerBrandTitle { color: #0f172a !important; }
-body.theme-daylight #headerBrandSubtitle { color: #475569 !important; }
-body.theme-daylight #headerStageBadge {
-    background: rgba(15, 23, 42, 0.07) !important;
-    border-color: rgba(15, 23, 42, 0.15) !important;
-    color: #92400e !important;
-}
-
-body.theme-daylight .question-stage-card {
-    background: linear-gradient(158deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.95) 100%);
-    border-color: rgba(217, 119, 6, 0.45);
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
-    color: #0f172a;
-}
-
-body.theme-daylight .question-prompt-box {
-    background: linear-gradient(145deg, #1e3a8a 0%, #172554 100%);
-    border-color: #f59e0b;
-    color: #ffffff;
-}
-
-body.theme-daylight .answer-card-3d {
-    background: linear-gradient(155deg, #ffffff 0%, #f1f5f9 100%);
-    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
-}
-
-body.theme-daylight .answer-card-3d .text-white { color: #0f172a !important; }
-body.theme-daylight .answer-card-correct .text-white { color: #ffffff !important; }
-
-body.theme-daylight .house-card {
-    background: linear-gradient(155deg, #ffffff, #f8fafc);
-    border-color: rgba(148, 163, 184, 0.55);
-}
-body.theme-daylight .house-card .text-white { color: #0f172a !important; }
-body.theme-daylight .house-card-leading {
-    background: linear-gradient(145deg, #fef3c7, #fde68a) !important;
-    border-color: #d97706 !important;
-}
-body.theme-daylight .house-card-leading .text-amber-300,
-body.theme-daylight .house-card-leading .text-yellow-300 { color: #92400e !important; }
-
-body.theme-daylight .lobby-house-card { background: #ffffff; border-color: #cbd5e1; color: #0f172a; }
-body.theme-daylight .lobby-house-card .text-white { color: #0f172a !important; }
-body.theme-daylight .lobby-status-connected { background: linear-gradient(150deg, #ecfdf5, #d1fae5); border-color: #10b981; }
-body.theme-daylight .crowd-players-wall { background: rgba(241, 245, 249, 0.9); border-color: #cbd5e1; }
-body.theme-daylight .crowd-player-chip { background: #ffffff; color: #0f172a; }
-
-body.theme-daylight .director-drawer-panel {
-    background-color: #ffffff;
-    background-image: linear-gradient(170deg, #ffffff 0%, #f1f5f9 100%);
-    color: #0f172a;
-    border-right: 1px solid #cbd5e1;
-}
-body.theme-daylight .drawer-section {
-    background: #f8fafc;
-    border-color: #e2e8f0;
-}
-body.theme-daylight .floating-mini-pill {
-    background: rgba(255, 255, 255, 0.95);
-    border-color: rgba(217, 119, 6, 0.45);
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
-}
-body.theme-daylight .floating-pill-btn {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #0f172a;
-}
-
 /* ============================================================================
-   15. שפת עיצוב v6.0 Pro Broadcast UI (סרגל עליון, פאנל אזור אישי, Auth ו-Share)
+   15. שפת עיצוב Pro Broadcast UI (סרגל עליון, פאנל אזור אישי, Auth ו-Share)
    ============================================================================ */
 .pro-topbar {
-    background: rgba(7, 15, 36, 0.78);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(255, 253, 248, 0.92);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.1);
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
-    box-shadow: 0 8px 32px rgba(2, 6, 23, 0.35);
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.07);
+}
+
+#headerBrandTitle { color: #0f172a !important; }
+#headerBrandSubtitle { color: #475569 !important; }
+#headerStageBadge {
+    background: rgba(251, 191, 36, 0.16) !important;
+    border-color: rgba(217, 119, 6, 0.36) !important;
+    color: #92400e !important;
 }
 
 .pro-action-btn {
@@ -1705,9 +1630,9 @@ body.theme-daylight .floating-pill-btn {
     gap: 0.45rem;
     padding: 0.45rem 0.9rem;
     border-radius: 0.85rem;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.06);
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    color: #0f172a;
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 0.82rem;
@@ -1716,8 +1641,8 @@ body.theme-daylight .floating-pill-btn {
 }
 
 .pro-action-btn:hover {
-    background: rgba(255, 255, 255, 0.15);
-    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(15, 23, 42, 0.12);
+    border-color: rgba(15, 23, 42, 0.25);
     transform: translateY(-1px);
 }
 
@@ -1735,16 +1660,16 @@ body.theme-daylight .floating-pill-btn {
     font-family: var(--font-display);
     font-weight: 900;
     font-size: 0.86rem;
-    border: 1px solid rgba(254, 249, 195, 0.85);
-    box-shadow: 0 8px 22px rgba(245, 158, 11, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    border: 1px solid rgba(217, 119, 6, 0.55);
+    box-shadow: 0 8px 20px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.72);
     cursor: pointer;
     transition: filter 0.18s ease, transform 0.14s ease, box-shadow 0.2s ease;
 }
 
 .pro-cta-primary:hover {
-    filter: brightness(1.07);
+    filter: brightness(1.06);
     transform: translateY(-1px);
-    box-shadow: 0 12px 28px rgba(245, 158, 11, 0.48);
+    box-shadow: 0 12px 26px rgba(245, 158, 11, 0.44);
 }
 
 .pro-cta-primary:active { transform: scale(0.96); }
@@ -1762,16 +1687,16 @@ body.theme-daylight .floating-pill-btn {
     gap: 0.5rem;
     padding: 0.25rem 0.3rem 0.25rem 0.7rem;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.06);
+    border: 1px solid rgba(15, 23, 42, 0.15);
+    color: #0f172a;
     cursor: pointer;
     transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
 }
 
 .pro-avatar-btn:hover {
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(251, 191, 36, 0.65);
+    background: rgba(15, 23, 42, 0.12);
+    border-color: #f59e0b;
     transform: translateY(-1px);
 }
 
@@ -1779,7 +1704,7 @@ body.theme-daylight .floating-pill-btn {
     width: 30px;
     height: 30px;
     border-radius: 999px;
-    background: linear-gradient(135deg, #38bdf8, #6366f1);
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
     color: #ffffff;
     font-family: var(--font-display);
     font-weight: 900;
@@ -1789,17 +1714,18 @@ body.theme-daylight .floating-pill-btn {
     justify-content: center;
     overflow: hidden;
     flex-shrink: 0;
-    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
 }
 
 .pro-avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
 
-/* פאנל אזור אישי נשלף (#proAccountDrawer) – אטום ומעל הכול! */
+/* פאנל אזור אישי נשלף (#proAccountDrawer) – בהיר, אטום ומעל הכול! */
 .pro-account-backdrop {
     position: fixed;
     inset: 0;
     z-index: 95 !important;
-    background: rgba(2, 6, 23, 0.62);
+    background: rgba(15, 23, 42, 0.42);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
     opacity: 0;
@@ -1819,10 +1745,11 @@ body.theme-daylight .floating-pill-btn {
     max-width: 92vw;
     display: flex;
     flex-direction: column;
-    background-color: #060b1a;
-    background-image: linear-gradient(170deg, #060b1a 0%, #0f1d3e 100%);
-    border-right: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 24px 0 70px rgba(0, 0, 0, 0.82);
+    background-color: #ffffff;
+    background-image: linear-gradient(175deg, #ffffff 0%, #f8fafc 100%);
+    color: #0f172a;
+    border-right: 1px solid #cbd5e1;
+    box-shadow: 24px 0 64px rgba(15, 23, 42, 0.22);
     transform: translateX(-106%);
     transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -1831,7 +1758,7 @@ body.theme-daylight .floating-pill-btn {
 
 .pro-account-header {
     padding: 1.15rem 1.25rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid #e2e8f0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1841,18 +1768,18 @@ body.theme-daylight .floating-pill-btn {
 .pro-tile-card {
     border-radius: 1.1rem;
     padding: 0.95rem 1rem;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
     transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.pro-tile-card:hover { border-color: rgba(255, 255, 255, 0.2); }
+.pro-tile-card:hover { border-color: #cbd5e1; }
 
 .pro-tile-title {
     font-family: var(--font-display);
     font-weight: 800;
     font-size: 0.82rem;
-    color: #94a3b8;
+    color: #475569;
     margin-bottom: 0.65rem;
     display: flex;
     align-items: center;
@@ -1867,22 +1794,22 @@ body.theme-daylight .floating-pill-btn {
     gap: 0.5rem;
     padding: 0.6rem 0.75rem;
     border-radius: 0.85rem;
-    background: rgba(2, 6, 23, 0.48);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #f8fafc;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
     text-align: right;
     cursor: pointer;
     transition: background 0.16s ease, border-color 0.16s ease;
 }
 
 .pro-event-row:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 255, 255, 0.22);
+    background: #f8fafc;
+    border-color: #94a3b8;
 }
 
 .pro-event-row.is-active {
-    background: rgba(251, 191, 36, 0.14);
-    border-color: rgba(251, 191, 36, 0.65);
+    background: #fffbeb;
+    border-color: #f59e0b;
 }
 
 .pro-seg-control {
@@ -1891,8 +1818,8 @@ body.theme-daylight .floating-pill-btn {
     gap: 0.25rem;
     padding: 0.22rem;
     border-radius: 0.8rem;
-    background: rgba(2, 6, 23, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: #e2e8f0;
+    border: 1px solid #cbd5e1;
 }
 
 .pro-seg-control.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1903,7 +1830,7 @@ body.theme-daylight .floating-pill-btn {
     font-family: var(--font-display);
     font-weight: 800;
     font-size: 0.74rem;
-    color: #cbd5e1;
+    color: #334155;
     background: transparent;
     border: none;
     cursor: pointer;
@@ -1911,9 +1838,9 @@ body.theme-daylight .floating-pill-btn {
 }
 
 .pro-seg-btn.is-active {
-    background: #fbbf24;
+    background: #f59e0b;
     color: #090d16;
-    box-shadow: 0 4px 12px rgba(251, 191, 36, 0.35);
+    box-shadow: 0 4px 10px rgba(245, 158, 11, 0.3);
 }
 
 /* שער כניסה ישיר עם Google בתוך האולפן (#proAuthOverlay) */
@@ -1925,9 +1852,9 @@ body.theme-daylight .floating-pill-btn {
     align-items: center;
     justify-content: center;
     padding: 1rem;
-    background: rgba(4, 10, 26, 0.84);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
 }
 
 .pro-auth-overlay.hidden { display: none !important; }
@@ -1937,12 +1864,17 @@ body.theme-daylight .floating-pill-btn {
     max-width: 420px;
     border-radius: 1.75rem;
     padding: 2rem 1.85rem;
-    background: linear-gradient(160deg, rgba(13, 24, 54, 0.97) 0%, rgba(7, 13, 30, 0.99) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 32px 84px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(251, 191, 36, 0.18) inset;
+    background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+    color: #0f172a;
+    border: 1.5px solid rgba(217, 119, 6, 0.38);
+    box-shadow: 0 32px 84px rgba(15, 23, 42, 0.28);
     text-align: center;
     animation: popBounceIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+.pro-auth-card .text-white { color: #0f172a !important; }
+.pro-auth-card .text-slate-300 { color: #475569 !important; }
+.pro-auth-card .text-amber-300 { color: #b45309 !important; }
 
 .pro-auth-logo {
     width: 56px;
@@ -1954,16 +1886,16 @@ body.theme-daylight .floating-pill-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 12px 30px rgba(245, 158, 11, 0.4);
+    box-shadow: 0 12px 26px rgba(245, 158, 11, 0.36);
 }
 
 .pro-auth-input {
     width: 100%;
     padding: 0.72rem 0.95rem;
     border-radius: 0.9rem;
-    background: rgba(2, 6, 23, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #ffffff;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
     font-weight: 700;
     font-size: 0.92rem;
     text-align: center;
@@ -1972,8 +1904,8 @@ body.theme-daylight .floating-pill-btn {
 }
 
 .pro-auth-input:focus {
-    border-color: #fbbf24;
-    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
 }
 
 /* חלון הזמנת משתתפים אחיד (#proShareSheetModal) */
@@ -1982,18 +1914,24 @@ body.theme-daylight .floating-pill-btn {
     max-width: 440px;
     border-radius: 1.75rem;
     padding: 1.65rem;
-    background: linear-gradient(160deg, rgba(12, 23, 52, 0.98), rgba(7, 13, 30, 0.99));
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: var(--pro-shadow-lg);
+    background: linear-gradient(160deg, #ffffff, #f8fafc);
+    color: #0f172a;
+    border: 1.5px solid rgba(217, 119, 6, 0.38);
+    box-shadow: 0 28px 68px rgba(15, 23, 42, 0.32);
     animation: popBounceIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+.pro-share-sheet .text-white { color: #0f172a !important; }
+.pro-share-sheet .text-slate-300 { color: #475569 !important; }
+.pro-share-sheet .text-amber-200 { color: #92400e !important; }
 
 .pro-qr-frame {
     display: inline-flex;
     padding: 0.85rem;
     border-radius: 1.35rem;
     background: #ffffff;
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+    border: 1.5px solid #e2e8f0;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
 }
 
 .pro-qr-frame img {
@@ -2012,54 +1950,182 @@ body.theme-daylight .floating-pill-btn {
     padding: 0.85rem 1.2rem;
     border-radius: 1rem;
     background: linear-gradient(135deg, #22c55e, #16a34a);
-    color: #052e16;
+    color: #ffffff;
     font-family: var(--font-display);
     font-weight: 900;
     font-size: 0.95rem;
     border: none;
-    box-shadow: 0 10px 26px rgba(34, 197, 94, 0.36);
+    box-shadow: 0 10px 24px rgba(34, 197, 94, 0.32);
     cursor: pointer;
     transition: filter 0.18s ease, transform 0.14s ease;
 }
 
-.pro-wa-cta:hover  { filter: brightness(1.07); transform: translateY(-1px); }
+.pro-wa-cta:hover  { filter: brightness(1.06); transform: translateY(-1px); }
 .pro-wa-cta:active { transform: scale(0.97); }
 
-/* התאמת רכיבי Pro למצב אולם מואר (theme-daylight) */
-body.theme-daylight .pro-topbar {
-    background: rgba(255, 253, 248, 0.92) !important;
-    border-bottom-color: rgba(15, 23, 42, 0.1) !important;
-    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+/* ============================================================================
+   16. ממשק צ׳אט מפיק ה-AI החכם (v7.0 AI Event Producer Chat – כל 8 השלבים)
+   ============================================================================ */
+.ai-chat-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 420px;
+    max-height: 68vh;
+    border-radius: 1.35rem;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 #ffffff, 0 12px 28px rgba(15, 23, 42, 0.08);
 }
-body.theme-daylight .pro-action-btn,
-body.theme-daylight .pro-avatar-btn {
-    background: rgba(15, 23, 42, 0.06);
-    border-color: rgba(15, 23, 42, 0.14);
-    color: #0f172a;
-}
-body.theme-daylight .pro-action-btn:hover,
-body.theme-daylight .pro-avatar-btn:hover { background: rgba(15, 23, 42, 0.12); }
 
-body.theme-daylight .pro-account-drawer {
-    background-color: #ffffff;
-    background-image: linear-gradient(170deg, #ffffff 0%, #f8fafc 100%);
-    border-right-color: rgba(15, 23, 42, 0.12);
-    color: #0f172a;
+.ai-chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
 }
-body.theme-daylight .pro-account-drawer .pro-auth-input {
+
+.ai-msg-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    max-width: 88%;
+    animation: fadeSlideIn 0.25s ease both;
+}
+
+.ai-msg-row.is-bot  { align-self: flex-start; }
+.ai-msg-row.is-user { align-self: flex-end; flex-direction: row-reverse; }
+
+.ai-msg-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.26);
+}
+
+.ai-msg-row.is-user .ai-msg-avatar {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+}
+
+.ai-msg-bubble {
+    padding: 0.72rem 1rem;
+    border-radius: 1.15rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.55;
+    white-space: pre-wrap;
+}
+
+.ai-msg-row.is-bot .ai-msg-bubble {
     background: #ffffff;
-    border-color: #cbd5e1;
     color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-bottom-right-radius: 0.3rem;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
 }
-body.theme-daylight .pro-account-header { border-bottom-color: rgba(15, 23, 42, 0.08); }
-body.theme-daylight .pro-tile-card { background: #f1f5f9; border-color: rgba(15, 23, 42, 0.08); }
-body.theme-daylight .pro-tile-title { color: #475569; }
-body.theme-daylight .pro-event-row { background: #ffffff; border-color: #cbd5e1; color: #0f172a; }
-body.theme-daylight .pro-seg-control { background: #e2e8f0; border-color: #cbd5e1; }
-body.theme-daylight .pro-seg-btn { color: #334155; }
+
+.ai-msg-row.is-user .ai-msg-bubble {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff;
+    border-bottom-left-radius: 0.3rem;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+}
+
+.ai-style-chips-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.65rem 0.9rem;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+}
+
+.ai-style-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.34rem 0.72rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1.5px solid #cbd5e1;
+    color: #334155;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 0.76rem;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.ai-style-chip:hover {
+    background: #eff6ff;
+    border-color: #3b82f6;
+    color: #1d4ed8;
+}
+
+.ai-style-chip.is-selected {
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    border-color: #d97706;
+    color: #0f172a;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.32);
+}
+
+.ai-chat-input-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    background: #ffffff;
+    border-top: 1px solid #cbd5e1;
+}
+
+.ai-typing-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+}
+
+.ai-typing-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #2563eb;
+    animation: aiTypingBounce 1.1s infinite ease-in-out;
+}
+
+.ai-typing-dot:nth-child(2) { animation-delay: 0.18s; }
+.ai-typing-dot:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes aiTypingBounce {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40%           { transform: scale(1.1); opacity: 1; }
+}
+
+.ai-stage-preview-card {
+    border-radius: 1rem;
+    padding: 0.75rem 0.9rem;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
 
 /* ============================================================================
-   16. התאמת גבהים מלאה למסכי לפטופ (760px ו-660px – אפס חפיפת שאלות ותשובות!)
+   17. התאמת גבהים מלאה למסכי לפטופ (760px ו-660px – אפס חפיפת שאלות ותשובות!)
    ============================================================================ */
 @media (max-height: 760px) {
     .app-header.pro-topbar { padding-top: 0.35rem; padding-bottom: 0.35rem; }

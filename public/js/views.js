@@ -137,27 +137,27 @@
         }
         return {
             preset: {
-                id: 'hanukkah',
-                icon: '🕎',
-                layout: 'menorah',
-                stageUnitName: 'נר',
-                stageUnitPlural: 'נרות',
-                stageActionVerb: 'הדליקו',
-                stageDoneTag: 'הודלק ✓',
-                unitIcon: '🕯️',
-                greetingBanner: '✨ חנוכה שמח! ✨',
-                homeHeading: 'בחרו נר להדלקה – המרוץ לאור! 🕎',
-                shamashTitle: 'השמש הראשי',
-                accentClass: 'from-yellow-200 via-amber-300 to-orange-400'
+                id: 'universal',
+                icon: '✨',
+                layout: 'festive_grid',
+                stageUnitName: 'שלב',
+                stageUnitPlural: 'שלבים',
+                stageActionVerb: 'פתחו',
+                stageDoneTag: 'הושלם ✓',
+                unitIcon: '⚡',
+                greetingBanner: '✨ ברוכים הבאים למשחק החי! ✨',
+                homeHeading: 'בחרו שלב וצאו לדרך! ✨',
+                shamashTitle: 'השלב הבא',
+                accentClass: 'from-blue-700 via-indigo-600 to-amber-500'
             },
-            eventPreset: 'hanukkah',
-            eventTitle: 'המרוץ לאור',
-            eventSubtitle: 'משפחת תורג׳מן',
-            honoreeName: 'נועה',
-            stageUnitName: 'נר',
-            stageUnitPlural: 'נרות',
+            eventPreset: 'universal',
+            eventTitle: 'אור האירוע',
+            eventSubtitle: 'שעשועון קליקרים חי',
+            honoreeName: 'כוכב הערב',
+            stageUnitName: 'שלב',
+            stageUnitPlural: 'שלבים',
             customLogoDataUrl: '',
-            commercialMode: false
+            commercialMode: true
         };
     }
 
@@ -1051,7 +1051,7 @@
                 <div class="text-center space-y-1">
                     ${customLogoHtml}
                     <div class="flex flex-wrap items-center justify-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/45 text-amber-200 text-xs sm:text-sm font-black">
+                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-950 text-xs sm:text-sm font-black shadow-sm">
                             <span>${greetingText}</span>
                             <span>•</span>
                             <span>${litCount}/${stages.length} ${escapeHtml(unitPlural)}</span>
@@ -1061,14 +1061,14 @@
                                 👀 מצב הצצה חי (3 שאלות פתוחות) • 🚀 פתח אירוע מלא
                             </button>
                         ` : `
-                            <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-emerald-100 text-xs sm:text-sm font-black">
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-400 text-emerald-950 text-xs sm:text-sm font-black shadow-sm">
                                 <span>☎️ קו המשחק:</span>
-                                <span dir="ltr" class="text-yellow-300 js-phone-display">${info.phone}</span>
+                                <span dir="ltr" class="text-emerald-800 js-phone-display">${info.phone}</span>
                                 <span>(שלוחה <span class="js-ext-display">${info.ext}</span>)</span>
                             </span>
                         `}
                     </div>
-                    <h1 class="font-display font-black text-2xl sm:text-4xl lg:text-5xl text-transparent bg-clip-text bg-gradient-to-l ${branding.preset.accentClass} drop-shadow">
+                    <h1 class="font-display font-black text-2xl sm:text-4xl lg:text-5xl text-transparent bg-clip-text bg-gradient-to-l ${branding.preset.accentClass} drop-shadow-sm">
                         ${mainHeadingText}
                     </h1>
                 </div>

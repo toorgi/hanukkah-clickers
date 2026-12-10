@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>אור האירוע 🛋️ שלט-ספה מינימלי (v5.0)</title>
+    <title>אור האירוע 🛋️ שלט-ספה מינימלי (v7.0)</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -23,11 +23,10 @@
             margin: 0;
             padding: 0;
             font-family: 'Heebo', system-ui, sans-serif;
-            background: linear-gradient(165deg, #0d2154 0%, #163580 50%, #0f2459 100%);
-            color: #f8fafc;
+            background: linear-gradient(168deg, #fffdf9 0%, #f5f2e8 48%, #eaf1fc 100%);
+            color: #0f172a;
             min-height: 100dvh;
             overflow-x: hidden;
-            transition: background 0.35s ease, color 0.3s ease;
         }
 
         .font-display {
@@ -40,49 +39,39 @@
             pointer-events: none;
             z-index: 0;
             background:
-                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(254, 240, 138, 0.28), transparent 64%),
-                radial-gradient(ellipse 58% 42% at 15% 88%, rgba(56, 189, 248, 0.24), transparent 68%),
-                radial-gradient(ellipse 58% 42% at 85% 88%, rgba(168, 85, 247, 0.2), transparent 68%);
+                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(251, 191, 36, 0.32), transparent 64%),
+                radial-gradient(ellipse 58% 42% at 15% 88%, rgba(56, 189, 248, 0.22), transparent 68%),
+                radial-gradient(ellipse 58% 42% at 85% 88%, rgba(168, 85, 247, 0.16), transparent 68%);
         }
 
         .glass-panel {
-            background: linear-gradient(155deg, rgba(13, 26, 62, 0.92), rgba(20, 38, 86, 0.88));
-            border: 1.5px solid rgba(253, 224, 71, 0.42);
-            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+            background: rgba(255, 255, 255, 0.96);
+            border: 1.5px solid rgba(217, 119, 6, 0.38);
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
             backdrop-filter: blur(16px);
-        }
-
-        /* מצב תאורה בהירה (☀️ אולם מואר) */
-        body.remote-daylight {
-            background: linear-gradient(168deg, #fffdf8 0%, #f5efe0 50%, #e8effc 100%);
             color: #0f172a;
         }
 
-        body.remote-daylight .studio-glow {
-            background:
-                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(251, 191, 36, 0.32), transparent 64%),
-                radial-gradient(ellipse 58% 42% at 15% 88%, rgba(56, 189, 248, 0.2), transparent 68%);
-        }
-
-        body.remote-daylight .glass-panel {
-            background: rgba(255, 255, 255, 0.94);
-            border-color: rgba(217, 119, 6, 0.4);
-            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12);
-            color: #0f172a;
-        }
-
-        body.remote-daylight .text-slate-300,
-        body.remote-daylight .text-slate-400 {
+        .glass-panel .text-slate-300,
+        .glass-panel .text-slate-400 {
             color: #475569 !important;
         }
 
-        body.remote-daylight .remote-input {
+        .glass-panel .text-amber-300 {
+            color: #b45309;
+        }
+
+        .glass-panel .text-white {
+            color: #0f172a;
+        }
+
+        .remote-input {
             background: #ffffff !important;
             color: #0f172a !important;
             border-color: #cbd5e1 !important;
         }
 
-        body.remote-daylight .remote-hdr-title {
+        .remote-hdr-title {
             color: #0f172a !important;
         }
 
@@ -127,10 +116,10 @@
             box-shadow: 0 14px 32px rgba(124, 58, 237, 0.34);
         }
 
-        .couch-btn-theme {
-            background: linear-gradient(145deg, #0891b2, #0e7490);
-            border-color: #a5f3fc;
-            box-shadow: 0 14px 32px rgba(8, 145, 178, 0.34);
+        .couch-btn-reveal {
+            background: linear-gradient(145deg, #059669, #047857);
+            border-color: #6ee7b7;
+            box-shadow: 0 14px 32px rgba(5, 150, 105, 0.34);
         }
 
         .pop-in {
@@ -154,23 +143,19 @@
          ===================================================================== -->
     <section id="connectView" class="relative z-10 flex-1 flex items-center justify-center p-4">
         <div class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-5 pop-in">
-            <div class="flex items-center justify-between gap-2">
-                <span class="px-3 py-0.5 rounded-full bg-purple-500/25 border border-purple-300/60 text-purple-200 font-black text-xs">
+            <div class="flex items-center justify-center gap-2">
+                <span class="px-3 py-0.5 rounded-full bg-purple-100 border border-purple-300 text-purple-900 font-black text-xs">
                     🛋️ שליטה מהספה • 4 כפתורים
                 </span>
-                <button id="connectThemeBtn" type="button" onclick="RemoteApp.toggleDaylight()"
-                        class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-amber-400/45 text-amber-200 text-xs font-black transition">
-                    ☀️ בהיר
-                </button>
             </div>
 
             <div class="text-center space-y-1.5">
                 <div class="text-5xl">🛋️🎛️</div>
-                <h1 class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-purple-300">
+                <h1 class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-blue-800 via-indigo-700 to-amber-600">
                     שלט-ספה מינימלי
                 </h1>
-                <p class="text-xs sm:text-sm font-bold text-slate-300 leading-relaxed">
-                    עצרו לעוגה, דלגו שאלה או החליפו תאורה ישר מהטלפון — בלי לקום מהספה!
+                <p class="text-xs sm:text-sm font-bold text-slate-600 leading-relaxed">
+                    עצרו לעוגה, דלגו שאלה או חשפו תשובה ישר מהטלפון — בלי לקום מהספה!
                 </p>
             </div>
 
@@ -224,12 +209,8 @@
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-                <button id="remThemeBtn" type="button" onclick="RemoteApp.toggleDaylight()"
-                        class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/45 text-xs font-black" title="החלף תאורה">
-                    ☀️
-                </button>
                 <button type="button" onclick="RemoteApp.disconnectToForm()"
-                        class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-black" title="החלף חדר">
+                        class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-black" title="החלף חדר">
                     ⚙️
                 </button>
             </div>
@@ -275,36 +256,32 @@
                 <span class="text-xs font-bold opacity-90">מוזיקה ומנחה יחד</span>
             </button>
 
-            <!-- 4. החלף תאורת אולם -->
-            <button type="button" onclick="RemoteApp.sendCommand('cycle_theme')"
-                    class="couch-btn couch-btn-theme rounded-3xl border-2 p-5 min-h-[148px] flex flex-col items-center justify-center gap-2 text-white text-center">
-                <span class="text-5xl drop-shadow">☀️</span>
-                <span class="font-display font-black text-xl sm:text-2xl leading-tight">תאורת מסך</span>
-                <span class="text-xs font-bold opacity-90">אולפן / בהיר / כהה</span>
+            <!-- 4. חשוף תשובה מיד -->
+            <button type="button" onclick="RemoteApp.sendCommand('reveal')"
+                    class="couch-btn couch-btn-reveal rounded-3xl border-2 p-5 min-h-[148px] flex flex-col items-center justify-center gap-2 text-white text-center">
+                <span class="text-5xl drop-shadow">🔓</span>
+                <span class="font-display font-black text-xl sm:text-2xl leading-tight">חשוף תשובה</span>
+                <span class="text-xs font-bold opacity-90">נעל שעון וחשוף מיד</span>
             </button>
         </main>
 
         <!-- שורת פקודות משניות עדינה + מעבר מהיר לשלט המשחק (/play) -->
         <footer class="glass-panel rounded-2xl p-3 space-y-2.5 shrink-0">
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="RemoteApp.sendCommand('prev')"
-                        class="py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-black text-xs transition active:scale-95">
+                        class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-black text-xs transition active:scale-95">
                     ➡️ שאלה קודמת
                 </button>
                 <button type="button" onclick="RemoteApp.sendCommand('skip_read')"
-                        class="py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-sky-500/45 text-sky-200 font-black text-xs transition active:scale-95">
-                    ⚡ פתח שעון
-                </button>
-                <button type="button" onclick="RemoteApp.sendCommand('reveal')"
-                        class="py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/45 text-emerald-200 font-black text-xs transition active:scale-95">
-                    🔓 חשוף תשובה
+                        class="py-2 px-2 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-900 font-black text-xs transition active:scale-95">
+                    ⚡ פתח שעון עכשיו
                 </button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-xs font-bold">
-                <span class="text-slate-400">רוצה גם לענות ולשחק מהטלפון?</span>
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200 text-xs font-bold">
+                <span class="text-slate-600">רוצה גם לענות ולשחק מהטלפון?</span>
                 <a id="switchToPlayLink" href="/play"
-                   class="px-3 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/60 text-yellow-200 font-black transition">
+                   class="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-black transition">
                     📱 לשלט המשחק (/play)
                 </a>
             </div>
@@ -313,13 +290,12 @@
 
     <script>
         /* ====================================================================
-           לוגיקת שלט-הספה המינימלי (/remote/:roomCode – v5.0)
+           לוגיקת שלט-הספה המינימלי (/remote/:roomCode – v7.0)
            ==================================================================== */
         (function () {
             'use strict';
 
             const STORAGE_KEY = 'or_haerua_remote_v5';
-            const THEME_KEY = 'or_haerua_remote_daylight_v5';
 
             const PHASE_LABELS = {
                 idle: '🏠 ממתין לבחירת שלב / לובי',
@@ -336,7 +312,6 @@
                 next: '⏭️ עובר לצעד הבא!',
                 prev: '➡️ חוזר לשאלה הקודמת',
                 toggle_mute: '🔊 החלפת השתקת שמע',
-                cycle_theme: '☀️ תאורת המסך הוחלפה!',
                 skip_read: '⚡ פותח שעון מענה מיד!',
                 reveal: '🔓 חושף תשובה כעת!'
             };
@@ -354,7 +329,6 @@
                 stageTitle: '',
                 connectedCount: 0,
                 totalHouses: 10,
-                daylightMode: false,
                 pingTimer: null,
                 reconnectTimer: null,
                 toastTimer: null,
@@ -393,25 +367,8 @@
                 } catch (e) {}
             }
 
-            function applyDaylightUI() {
-                document.body.classList.toggle('remote-daylight', state.daylightMode);
-                const b1 = document.getElementById('connectThemeBtn');
-                const b2 = document.getElementById('remThemeBtn');
-                if (b1) b1.textContent = state.daylightMode ? '🌙 אולפן' : '☀️ בהיר';
-                if (b2) b2.textContent = state.daylightMode ? '🌙' : '☀️';
-            }
-
-            function toggleDaylight() {
-                state.daylightMode = !state.daylightMode;
-                try { localStorage.setItem(THEME_KEY, state.daylightMode ? '1' : '0'); } catch (e) {}
-                applyDaylightUI();
-            }
-
             function detectFromUrlAndStorage() {
                 try {
-                    state.daylightMode = localStorage.getItem(THEME_KEY) === '1';
-                    applyDaylightUI();
-
                     const pathMatch = /^\/remote\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
                     const params = new URLSearchParams(window.location.search || '');
                     const urlRoom = (pathMatch && pathMatch[1]) || params.get('room') || params.get('roomCode') || '';
@@ -703,8 +660,7 @@
             window.RemoteApp = {
                 connectSubmit,
                 sendCommand,
-                disconnectToForm,
-                toggleDaylight
+                disconnectToForm
             };
         })();
     </script>

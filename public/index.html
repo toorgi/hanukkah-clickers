@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>אור האירוע ✨ אולפן המשחק החי (v6.0 Pro)</title>
+    <title>אור האירוע ✨ אולפן המשחק החי (v7.0 Pro)</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -13,43 +13,51 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-    <!-- עיצוב אולפן v6.0 Pro -->
+    <!-- עיצוב אולפן v7.0 Bright Luxury Pro -->
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="theme-studio mood-lobby clean-tv-mode h-screen w-screen overflow-hidden flex flex-col select-none text-slate-100">
+<body data-event-theme="universal" class="mood-lobby clean-tv-mode h-screen w-screen overflow-hidden flex flex-col select-none text-slate-900">
 
     <!-- שכבות תאורה, אלומות אור וניצוצות רקע -->
     <div class="studio-bg" aria-hidden="true"></div>
     <div class="studio-beams" aria-hidden="true"></div>
     <div class="studio-vignette" aria-hidden="true"></div>
-    <canvas id="bgSparksCanvas" class="fixed inset-0 z-0 pointer-events-none" aria-hidden="true"></canvas>
-    <canvas id="confettiCanvas" class="fixed inset-0 z-[90] pointer-events-none" aria-hidden="true"></canvas>
+    <canvas id="bgSparksCanvas" class="fixed inset-0 z-[1] pointer-events-none" aria-hidden="true"></canvas>
+    <canvas id="confettiCanvas" class="fixed inset-0 z-[92] pointer-events-none" aria-hidden="true"></canvas>
 
-    <!-- שכבת בועות הצבעה משפריצות ב-16 אזורי שוליים בטוחים -->
-    <div id="splashBubblesLayer" class="fixed inset-0 z-[42] pointer-events-none overflow-hidden" aria-hidden="true"></div>
-
-    <!-- שכבת ד"שים מחו"ל והודעות הקשה כפולה -->
-    <div id="overseasCheerLayer" class="fixed bottom-24 left-4 z-[60] pointer-events-none flex flex-col gap-2 w-72 max-w-[82vw]" aria-live="polite"></div>
-
-    <!-- נגני שמע נסתרים + בוחר קובץ MP3 מקומי -->
+    <!-- אלמנטי שמע נסתרים -->
     <audio id="bgmAudio" loop preload="auto"></audio>
     <audio id="hostVoiceAudio" preload="auto"></audio>
     <input id="bgmFileInput" type="file" accept="audio/*" class="hidden">
 
+    <!-- שכבות בועות שפריץ, ד״ש מחו״ל ובאנר פרשנות/עקיצת AI -->
+    <div id="splashBubblesLayer" class="fixed inset-0 z-[42] pointer-events-none overflow-hidden" aria-hidden="true"></div>
+    <div id="overseasCheerLayer" class="fixed bottom-24 right-4 z-[45] flex flex-col gap-2 w-72 max-w-[85vw] pointer-events-none"></div>
+
+    <div id="aiRoastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-[62] hidden max-w-2xl w-[92vw] pointer-events-none">
+        <div class="ai-roast-card rounded-2xl border-2 border-fuchsia-300/75 px-4 py-3 flex items-center gap-3">
+            <span id="aiRoastIcon" class="text-3xl sm:text-4xl shrink-0 drop-shadow">🤖🎙️</span>
+            <div class="min-w-0 text-right leading-snug">
+                <div id="aiRoastTitle" class="font-display font-black text-xs sm:text-sm text-amber-300">שדרן ה-AI החי</div>
+                <div id="aiRoastText" class="font-bold text-sm sm:text-base text-white"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- =====================================================================
-         שער כניסה ישיר עם Google בתוך האולפן (v6.0 Pro – אפס חיכוך, בלי "חדרים"!)
+         שער כניסה ישיר עם Google או קוד למייל (#proAuthOverlay)
          ===================================================================== -->
-    <div id="proAuthOverlay" class="pro-auth-overlay hidden">
+    <div id="proAuthOverlay" class="pro-auth-overlay hidden" role="dialog" aria-modal="true" aria-label="כניסה לאולפן">
         <div class="pro-auth-card space-y-5">
             <div>
                 <div class="pro-auth-logo">
-                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"></path>
                     </svg>
                 </div>
-                <h1 class="font-display font-black text-2xl sm:text-3xl text-white">אור האירוע Pro</h1>
-                <p class="text-xs sm:text-sm font-bold text-slate-300 mt-1">
-                    התחבר עם Google — והאולפן האישי שלך מוכן מיד.
+                <h2 class="font-display font-black text-2xl text-slate-900">כניסה לאולפן האישי</h2>
+                <p class="text-xs sm:text-sm font-bold text-slate-500 mt-1">
+                    התחבר בקליק אחד כדי לבנות משחק ב-AI, לשמור את האירועים שלך ולהזמין אורחים.
                 </p>
             </div>
 
@@ -58,113 +66,93 @@
                 <div id="proGoogleBtnContainer" class="flex justify-center"></div>
             </div>
 
-            <!-- התחברות חלופית מהירה בקוד למייל -->
-            <div class="space-y-3">
-                <button id="proOtpToggleBtn" type="button" onclick="GameApp.toggleProOtpBox()"
-                        class="text-xs font-extrabold text-amber-300 hover:text-yellow-200 underline underline-offset-4 transition">
-                    כניסה עם כתובת מייל וקוד חד-פעמי
-                </button>
+            <button type="button" onclick="GameApp.toggleProOtpBox()"
+                    class="pro-action-btn w-full py-2.5 text-xs">
+                📧 או התחבר עם קוד חד-פעמי למייל
+            </button>
 
-                <div id="proOtpBox" class="hidden space-y-2.5 pt-1">
-                    <form onsubmit="GameApp.requestProEmailOtp(event)" class="space-y-2">
-                        <input id="proAuthEmailInput" type="email" dir="ltr" required placeholder="name@gmail.com"
-                               class="pro-auth-input">
-                        <button id="proReqOtpBtn" type="submit" class="pro-cta-primary w-full py-2.5 text-sm">
-                            שלח קוד כניסה למייל
-                        </button>
-                    </form>
+            <!-- טופס קוד חד-פעמי למייל -->
+            <div id="proOtpBox" class="hidden space-y-3 pt-2 border-t border-slate-200 text-right">
+                <form id="proReqOtpForm" onsubmit="GameApp.requestProEmailOtp(event)" class="space-y-2">
+                    <input id="proAuthEmailInput" type="email" dir="ltr" required placeholder="your.email@gmail.com" class="pro-auth-input">
+                    <button id="proReqOtpBtn" type="submit" class="pro-cta-primary w-full py-2.5 text-sm">
+                        שלח קוד כניסה למייל
+                    </button>
+                </form>
 
-                    <form id="proVerifyOtpForm" onsubmit="GameApp.verifyProEmailOtp(event)" class="hidden space-y-2 pt-2 border-t border-white/10">
-                        <div id="proOtpHelperBanner" class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 px-3 py-2 text-xs font-bold text-emerald-200"></div>
-                        <input id="proAuthOtpInput" type="tel" inputmode="numeric" maxlength="6" dir="ltr" required placeholder="6 ספרות"
-                               class="pro-auth-input tracking-[0.35em] font-display text-lg">
-                        <button id="proVerifyOtpBtn" type="submit" class="pro-cta-primary w-full py-2.5 text-sm">
-                            אמת והיכנס לאולפן
-                        </button>
-                    </form>
-                </div>
-
-                <div id="proAuthErrorBox" class="hidden rounded-xl bg-rose-500/15 border border-rose-400/50 px-3 py-2 text-xs font-black text-rose-200"></div>
+                <form id="proVerifyOtpForm" onsubmit="GameApp.verifyProEmailOtp(event)" class="hidden space-y-2 pt-2 border-t border-slate-200">
+                    <div id="proOtpHelperBanner" class="rounded-xl bg-emerald-50 border border-emerald-300 p-2.5 text-center text-xs font-bold text-emerald-900"></div>
+                    <input id="proAuthOtpInput" type="tel" inputmode="numeric" maxlength="6" dir="ltr" required placeholder="123456" class="pro-auth-input tracking-[0.35em] text-lg">
+                    <button id="proVerifyOtpBtn" type="submit" class="pro-cta-primary w-full py-2.5 text-sm">
+                        אמת והיכנס לאולפן
+                    </button>
+                </form>
             </div>
 
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs font-bold text-slate-400">
-                <a href="/studio?room=DEMO" class="text-sky-300 hover:text-sky-200 font-black transition">
-                    הצצה חיה (3 שאלות) ⬅️
-                </a>
-                <a href="/" class="hover:text-white transition">חזרה לדף הבית</a>
+            <div id="proAuthErrorBox" class="hidden rounded-xl bg-rose-50 border border-rose-300 px-3 py-2 text-xs font-black text-rose-700"></div>
+
+            <div class="pt-2 border-t border-slate-200 flex items-center justify-between gap-2 text-xs font-bold text-slate-500">
+                <a href="/studio?room=DEMO" class="text-blue-700 hover:underline font-black">👀 הצצה חיה (3 שאלות)</a>
+                <button type="button" onclick="GameApp.closeProAuthOverlay()" class="hover:text-slate-800 transition">המשך כאורח</button>
             </div>
         </div>
     </div>
 
     <!-- =====================================================================
-         מסך הזנקת השידור החי (גרסת Pro נקייה וקצרה – לחיצה אחת והערב מתחיל!)
+         שער הפתיחה של האולפן (#studioStartGate)
          ===================================================================== -->
-    <div id="studioStartGate" class="fixed inset-0 z-[94] flex items-center justify-center bg-slate-950/88 backdrop-blur-xl p-4">
-        <div class="studio-gate-card max-w-lg w-full rounded-[1.85rem] border border-white/15 p-7 sm:p-9 text-center space-y-5">
-            <div id="gateBrandIcon" class="text-5xl sm:text-6xl drop-shadow">✨</div>
-            <div class="space-y-1.5">
-                <span id="gateBrandBadge" class="inline-block px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 font-extrabold text-xs">
-                    אולפן שידור חי • Pro
+    <div id="studioStartGate" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/45 backdrop-blur-md p-4">
+        <div class="studio-gate-card max-w-xl w-full rounded-[2rem] p-6 sm:p-8 text-center space-y-5 pop-bounce-in">
+            <div class="space-y-2">
+                <div id="gateBrandIcon" class="text-5xl sm:text-6xl drop-shadow">✨</div>
+                <span id="gateBrandBadge" class="inline-block px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-xs">
+                    שעשועון קליקרים חי • שידור מלא
                 </span>
-                <h1 id="gateBrandTitle" class="font-display font-black text-3xl sm:text-4xl text-white tracking-tight">
-                    האולפן שלך מוכן!
+                <h1 id="gateBrandTitle" class="font-display font-black text-3xl sm:text-5xl text-slate-900 leading-tight">
+                    אור האירוע
                 </h1>
-                <p class="text-xs sm:text-sm text-slate-300 font-bold">
-                    לחיצה אחת להפעלת השמע והאולפן במסך מלא.
+                <p class="text-xs sm:text-sm font-bold text-slate-600 max-w-md mx-auto leading-relaxed">
+                    מוכנים להזניק את השידור החי? לחיצה אחת פותחת את השמע, המסך המלא ולוח הקליקרים.
                 </p>
             </div>
 
-            <div class="flex flex-col gap-2.5 pt-1">
-                <button id="gateGoHomeBtn" onclick="GameApp.startStudioBroadcast(true, 'home')"
-                        class="pro-cta-primary gold-sheen w-full py-3.5 text-base sm:text-lg rounded-2xl">
-                    <svg class="pro-svg-icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-                    <span>התחל משחק במסך מלא</span>
+            <div class="flex flex-col gap-2.5">
+                <button type="button" onclick="GameApp.startStudioBroadcast(true, 'home')"
+                        class="pro-cta-primary gold-sheen w-full py-4 rounded-2xl text-base sm:text-lg">
+                    ▶️ הזנק שידור חי למסך המלא!
                 </button>
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="GameApp.startStudioBroadcast(true, 'lobby')"
-                            class="pro-action-btn py-2.5 text-xs sm:text-sm rounded-xl">
-                        לובי חיבורים
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="GameApp.startStudioBroadcast(true, 'lobby')"
+                            class="pro-action-btn py-3 rounded-xl text-xs sm:text-sm">
+                        🏠 פתח לובי חיבורים
                     </button>
-                    <button onclick="GameApp.startStudioBroadcast(false, 'home')"
-                            class="pro-action-btn py-2.5 text-xs sm:text-sm rounded-xl">
-                        פתח בחלון רגיל
+                    <button type="button" onclick="GameApp.startStudioBroadcast(false, 'home')"
+                            class="pro-action-btn py-3 rounded-xl text-xs sm:text-sm">
+                        🖥️ כניסה בחלון רגיל
                     </button>
                 </div>
             </div>
 
-            <div class="pt-2 border-t border-white/10 flex items-center justify-center gap-3 text-[11px] font-bold text-slate-400">
-                <span>☎️ <span dir="ltr" class="text-slate-200 js-phone-display">077-532-9536</span> (שלוחה <span class="js-ext-display">7</span>)</span>
-                <span>•</span>
-                <button type="button" onclick="GameApp.toggleTheme()" class="text-amber-300 hover:underline font-black">החלף תאורה</button>
+            <div class="pt-2 border-t border-slate-200 flex items-center justify-center gap-3 text-[11px] font-bold text-slate-500">
+                <span>☎️ <span dir="ltr" class="text-slate-800 js-phone-display">077-532-9536</span> (שלוחה <span class="js-ext-display">7</span>)</span>
             </div>
         </div>
     </div>
 
     <!-- הודעת טוסט צפה לעדכונים מהירים -->
-    <div id="appToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[96] hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
+    <div id="appToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[99] hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
 
     <!-- באנר הקפאת תוכנית גלובלי (P) -->
-    <div id="globalFreezeBanner" class="fixed top-16 right-1/2 translate-x-1/2 z-[80] hidden items-center gap-3 px-5 py-2.5 rounded-2xl bg-amber-950/95 border border-amber-400/80 text-amber-100 shadow-2xl">
-        <span class="font-display font-black text-sm">⏸️ התוכנית בהפסקה</span>
-        <button onclick="GameApp.toggleGlobalFreeze()"
-                class="px-3.5 py-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shadow transition">
-            המשך (P)
+    <div id="globalFreezeBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-[75] hidden items-center gap-3 px-5 py-2.5 rounded-full bg-amber-100 border-2 border-amber-500 text-amber-950 shadow-2xl">
+        <span class="font-display font-black text-sm">⏸️ התוכנית בהפסקה (מקש P להמשך)</span>
+        <button type="button" onclick="GameApp.setGlobalFreeze(false)"
+                class="px-3.5 py-1 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs shadow transition">
+            ▶️ המשך עכשיו
         </button>
     </div>
 
-    <!-- באנר עקיצות AI ופרשנות חיה של השדרן ההיברידי -->
-    <div id="aiRoastBanner" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[72] hidden max-w-2xl w-[92vw] pointer-events-none">
-        <div class="ai-roast-card rounded-2xl border border-fuchsia-400/70 px-5 py-3.5 flex items-center gap-3.5">
-            <span id="aiRoastIcon" class="text-3xl shrink-0">🎙️</span>
-            <div class="min-w-0 text-right">
-                <div id="aiRoastTitle" class="text-xs font-black text-fuchsia-300">שדרן ה-AI החי</div>
-                <div id="aiRoastText" class="font-display font-black text-base sm:text-lg text-white leading-snug"></div>
-            </div>
-        </div>
-    </div>
-
     <!-- =====================================================================
-         גלולת 4 הכפתורים השקופה והנעלמת (טייס אוטומטי ללא הפרעות)
+         גלולת השליטה השקופה והנעלמת (טייס אוטומטי ללא הפרעות)
          ===================================================================== -->
     <div id="floatingMiniPill" class="floating-mini-pill fixed bottom-24 left-1/2 -translate-x-1/2 z-[56]" role="toolbar" aria-label="שליטה מהירה">
         <button id="pillPauseBtn" type="button" onclick="GameApp.toggleGlobalFreeze()" class="floating-pill-btn" title="עצור / המשך (P)">
@@ -176,969 +164,910 @@
         <button id="pillMuteBtn" type="button" onclick="AudioFX.toggleMasterMute(); GameApp.syncFloatingPillUI();" class="floating-pill-btn" title="שמע (M)">
             🔊 שמע
         </button>
-        <button id="pillThemeBtn" type="button" onclick="GameApp.toggleTheme()" class="floating-pill-btn" title="תאורה (D)">
-            🎭 אולפן
-        </button>
     </div>
 
     <!-- =====================================================================
-         חלון הזמנת אורחים אחיד ונקי (v6.0 Pro Unified Share Sheet)
-         ===================================================================== -->
-    <div id="proShareSheetModal" class="fixed inset-0 z-[89] hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
-        <div class="pro-share-sheet space-y-5 text-center">
-            <div class="flex items-center justify-between pb-2 border-b border-white/10">
-                <h3 class="font-display font-black text-lg text-white">הזמן אורחים למשחק</h3>
-                <button type="button" onclick="GameApp.closeShareSheet()"
-                        class="w-8 h-8 rounded-xl bg-white/10 hover:bg-rose-500 text-white font-black text-xs transition">
-                    ✕
-                </button>
-            </div>
-
-            <div class="space-y-3">
-                <div class="pro-qr-frame">
-                    <img id="proShareQrImg" src="" alt="QR להצטרפות למשחק">
-                </div>
-                <div class="space-y-1">
-                    <p class="text-xs sm:text-sm font-bold text-slate-300">
-                        סורקים מכל סמארטפון ונכנסים מיד לשלט המשחק
-                    </p>
-                    <div id="proSharePinBadge" class="inline-block px-3 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/45 text-amber-200 font-display font-black text-xs">
-                        קוד כניסה: 2026
-                    </div>
-                </div>
-            </div>
-
-            <div class="space-y-2">
-                <button type="button" onclick="GameApp.shareToWhatsApp()" class="pro-wa-cta">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-                    </svg>
-                    <span>שלח הזמנה לוואטסאפ</span>
-                </button>
-                <button type="button" onclick="ClickerHub.copyOverseasLink()" class="pro-action-btn w-full py-2.5 text-xs">
-                    העתק קישור לשלט הסמארטפון
-                </button>
-            </div>
-
-            <!-- אפשרויות מתקפלות לטלפון כשר ולשלט-ספה בלי להעמיס על המסך -->
-            <details class="text-right rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5">
-                <summary class="text-xs font-extrabold text-slate-300 cursor-pointer select-none">
-                    טלפון כשר ושלט-ספה
-                </summary>
-                <div class="pt-3 mt-2 border-t border-white/10 space-y-2.5 text-xs font-bold text-slate-300">
-                    <div class="flex items-center justify-between gap-2">
-                        <span>☎️ טלפון כשר: <strong dir="ltr" class="text-amber-300 js-phone-display">077-532-9536</strong> (שלוחה <span class="js-ext-display">7</span>)</span>
-                        <button type="button" onclick="ClickerHub.copyRegisterLink()" class="text-sky-300 hover:underline font-black shrink-0">קישור רישום</button>
-                    </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <span>🛋️ שלט-ספה מהטלפון שלך (4 כפתורים)</span>
-                        <button type="button" onclick="ClickerHub.copyRemoteLink()" class="text-purple-300 hover:underline font-black shrink-0">העתק שלט</button>
-                    </div>
-                    <button type="button" onclick="GameApp.closeShareSheet(); ClickerHub.openModal()"
-                            class="pro-action-btn w-full py-1.5 text-[11px]">
-                        ניהול מספרי טלפון וקליקרים
-                    </button>
-                </div>
-            </details>
-        </div>
-    </div>
-
-    <!-- =====================================================================
-         סרגל עליון מינימליסטי ויוקרתי (v6.0 Pro Topbar – 4 פריטים נקיים!)
+         סרגל עליון נקי וחד (Pro Broadcast Topbar)
          ===================================================================== -->
     <header class="app-header pro-topbar relative z-20 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 shrink-0">
-        <!-- 1. מיתוג ושם האירוע -->
-        <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="GameApp.goHome()" title="חזרה לבמה הראשית">
-            <img id="headerBrandLogo" src="" alt="לוגו האירוע" class="hidden h-8 w-auto max-w-[100px] object-contain rounded-lg border border-white/15 bg-black/30 px-1">
-            <span id="headerBrandIcon" class="text-2xl shrink-0 drop-shadow">✨</span>
+        <!-- מיתוג וכותרת האירוע -->
+        <button type="button" onclick="GameApp.goHome()" class="flex items-center gap-2.5 min-w-0 text-right focus:outline-none">
+            <img id="headerBrandLogo" src="" alt="לוגו" class="hidden h-9 w-auto max-w-[96px] object-contain rounded-lg border border-amber-300 bg-white p-0.5 shrink-0">
+            <span id="headerBrandIcon" class="text-2xl sm:text-3xl shrink-0 drop-shadow">✨</span>
             <div class="min-w-0 leading-tight">
-                <div id="headerBrandTitle" class="font-display font-black text-base sm:text-lg text-white truncate">
-                    אור האירוע
-                </div>
-                <div id="headerBrandSubtitle" class="text-[11px] font-bold text-slate-400 truncate">האולפן החי</div>
+                <div id="headerBrandTitle" class="font-display font-black text-sm sm:text-lg truncate">אור האירוע</div>
+                <div id="headerBrandSubtitle" class="text-[11px] font-bold truncate">שעשועון קליקרים חי</div>
             </div>
+        </button>
+
+        <!-- תגית השלב הפעיל במרכז -->
+        <div id="headerStageBadge" class="hidden md:inline-flex items-center px-3.5 py-1 rounded-full border text-xs font-black truncate max-w-[36vw]">
+            ✨ ברוכים הבאים לאולפן החי
         </div>
 
-        <!-- חיווי שלב נקי במרכז -->
-        <div id="headerStageBadge" class="hidden lg:inline-flex items-center px-3.5 py-1 rounded-full bg-white/5 border border-white/10 text-amber-200 text-xs font-extrabold truncate max-w-md">
-            ✨ האולפן מוכן
-        </div>
-
-        <!-- 2–4. פעולות נקיות: הזמן אורחים • התחל • שמע/עצור קומפקטי • אווטאר אזור אישי -->
+        <!-- פעולות מרכזיות נקיות -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button type="button" onclick="GameApp.openShareSheet()" class="pro-action-btn" title="הזמנת משתתפים וברקוד QR">
+            <button id="globalFreezeBtn" type="button" onclick="GameApp.toggleGlobalFreeze()"
+                    class="pro-action-btn px-2.5 py-1.5 text-xs" title="עצור / המשך תוכנית (P)">
+                <span id="globalFreezeIcon">⏸️</span>
+            </button>
+
+            <button id="masterMuteBtn" type="button" onclick="AudioFX.toggleMasterMute(); GameApp.syncFloatingPillUI();"
+                    class="pro-action-btn px-2.5 py-1.5 text-xs" title="השתק / הפעל שמע (M)">
+                🔊
+            </button>
+
+            <button type="button" onclick="GameApp.openShareSheet()"
+                    class="pro-action-btn px-3 py-1.5 text-xs sm:text-sm">
                 <svg class="pro-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="9" cy="7" r="4"></circle>
-                    <line x1="19" y1="8" x2="19" y2="14"></line>
-                    <line x1="22" y1="11" x2="16" y2="11"></line>
+                    <rect x="3" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="14" width="7" height="7"></rect>
+                    <rect x="3" y="14" width="7" height="7"></rect>
                 </svg>
                 <span class="hidden sm:inline">הזמן אורחים</span>
             </button>
 
-            <button type="button" onclick="GameApp.triggerNoaAction()" class="pro-cta-primary" title="התחל / השלב הבא (Space)">
-                <svg class="pro-svg-icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-                <span>התחל</span>
+            <button type="button" onclick="GameApp.triggerNoaAction()"
+                    class="pro-cta-primary px-3.5 py-1.5 text-xs sm:text-sm">
+                <span>▶️ התחל</span>
             </button>
 
-            <button id="globalFreezeBtn" onclick="GameApp.toggleGlobalFreeze()"
-                    class="pro-action-btn px-2.5" title="עצור / המשך (P)">
-                <span id="globalFreezeIcon">⏸️</span>
-                <span id="globalFreezeLabel" class="hidden">עצור</span>
-            </button>
-
-            <button id="masterMuteBtn" onclick="AudioFX.toggleMasterMute(); GameApp.syncFloatingPillUI();"
-                    class="pro-action-btn px-2.5" title="השתק / הפעל שמע (M)">
-                🔊
-            </button>
-
-            <!-- כפתור אווטאר לפתיחת פאנל האזור האישי -->
-            <button id="proAccountAvatarBtn" type="button" onclick="GameApp.toggleAccountDrawer()" class="pro-avatar-btn" title="אזור אישי, AI והגדרות">
-                <div id="proAvatarCircle" class="pro-avatar-circle">א</div>
-                <span id="proAvatarName" class="hidden md:inline text-xs font-extrabold max-w-[96px] truncate">אזור אישי</span>
+            <button type="button" onclick="GameApp.toggleAccountDrawer()" class="pro-avatar-btn" title="אזור אישי וניהול אירועים">
+                <span id="proAvatarCircle" class="pro-avatar-circle">א</span>
+                <span id="proAvatarName" class="hidden sm:inline font-display font-bold text-xs max-w-[84px] truncate">כניסה</span>
             </button>
         </div>
     </header>
 
     <!-- =====================================================================
-         במת המשחק המרכזית (Main Stage Container)
+         במת המשחק המרכזית (#mainContainer)
          ===================================================================== -->
-    <main id="mainContainer" class="relative z-10 flex-1 min-h-0 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden"></main>
+    <main id="mainContainer" class="relative z-10 flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4 overflow-hidden"></main>
 
     <!-- =====================================================================
-         לוח הניקוד התחתון החי (App Footer – 2–20 קבוצות או Top 10 לקהל גדול!)
+         לוח הניקוד התחתון החי (Footer)
          ===================================================================== -->
-    <footer class="app-footer relative z-20 px-3 sm:px-4 py-2 border-t border-white/10 backdrop-blur-xl space-y-1.5 shrink-0">
-        <div class="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-300">
-            <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-amber-300 font-black">לוח ניקוד חי</span>
-                <span id="scoreboardModeBadge" class="hidden scoreboard-top10-badge"></span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button id="footerHomeBtn" onclick="GameApp.goHome()"
-                        class="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-amber-200 font-black text-[11px] transition">
-                    במה ראשית
-                </button>
-                <button onclick="GameApp.openLobby()"
-                        class="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-emerald-200 font-black text-[11px] transition">
-                    לובי
-                </button>
-                <button onclick="GameApp.openPodium()"
-                        class="px-2.5 py-0.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/30 border border-amber-400/40 text-yellow-200 font-black text-[11px] transition">
-                    פודיום
-                </button>
-            </div>
-        </div>
+    <footer class="app-footer relative z-20 border-t px-3 sm:px-4 py-1.5 shrink-0">
+        <div class="max-w-7xl mx-auto space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black">
+                <div class="flex items-center gap-2">
+                    <span class="text-amber-700">🏆 לוח הניקוד החי</span>
+                    <span id="scoreboardModeBadge" class="hidden scoreboard-top10-badge"></span>
+                </div>
 
-        <div id="scoreboardGrid" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5"></div>
+                <div class="flex items-center gap-1.5">
+                    <button id="footerHomeBtn" type="button" onclick="GameApp.goHome()"
+                            class="px-2.5 py-0.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 transition">
+                        במה ראשית
+                    </button>
+                    <button type="button" onclick="GameApp.openLobby()"
+                            class="px-2.5 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 transition">
+                        🏠 לובי (L)
+                    </button>
+                    <button type="button" onclick="QuestionEditor.openModal('ai_wizard')"
+                            class="px-2.5 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 transition">
+                        🤖 מפיק AI
+                    </button>
+                    <button type="button" onclick="GameApp.toggleDirectorDrawer()"
+                            class="px-2.5 py-0.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 transition">
+                        ⚙️ מתקדם (B)
+                    </button>
+                </div>
+            </div>
+
+            <div id="scoreboardGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5"></div>
+        </div>
     </footer>
 
     <!-- =====================================================================
-         חלונית וידאו ושמע דו-כיווני PiP מרחפת (WebRTC לחו"ל)
+         שכבות אולפן צפות (Stage Bumper / Golden Alert / Giant Winner / Finale)
          ===================================================================== -->
-    <div id="overseasVideoPip" class="video-pip-window fixed bottom-24 right-4 z-[75] hidden flex-col overflow-hidden">
-        <div class="px-3 py-2 bg-slate-950/95 border-b border-cyan-400/40 flex items-center justify-between gap-2 shrink-0">
-            <div class="flex items-center gap-1.5 min-w-0">
-                <span id="pipStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
-                <span id="pipVideoStatus" class="text-[11px] font-black text-cyan-200 truncate">וידאו חי עם חו״ל</span>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-                <button id="pipTalkModeBtn" onclick="ClickerHub.toggleTalkWithOverseas()"
-                        class="px-2.5 py-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-[11px] shadow transition">
-                    🎤 דבר עם חו״ל
-                </button>
-                <button onclick="ClickerHub.toggleVideoExpanded()" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-black transition" title="הגדל / הקטן">⛶</button>
-                <button onclick="ClickerHub.closeVideoPip()" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-xs font-black transition" title="סגור">✕</button>
-            </div>
-        </div>
-
-        <div class="relative flex-1 min-h-0 bg-black flex items-center justify-center overflow-hidden">
-            <div id="pipRemoteVideosGrid" class="w-full h-full grid grid-cols-1 gap-1 p-1"></div>
-            <div id="pipNoRemoteMsg" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 pointer-events-none">
-                <div class="text-3xl mb-1">✈️🎥</div>
-                <div class="text-xs font-black text-cyan-200">ממתינים לאחים מחו״ל ב-/play</div>
-            </div>
-            <div class="absolute bottom-2 left-2 w-24 aspect-video rounded-lg overflow-hidden border border-amber-300/70 bg-slate-900 shadow-lg">
-                <video id="pipLocalSalonVideo" autoplay playsinline muted class="video-mirror w-full h-full object-cover"></video>
-                <div id="pipLocalOffTag" class="absolute inset-0 bg-slate-950/90 flex items-center justify-center text-[9px] font-black text-slate-400">סלון כבוי</div>
-            </div>
-        </div>
-
-        <div class="px-2.5 py-2 bg-slate-950/95 border-t border-cyan-400/30 flex items-center justify-between gap-1.5 shrink-0">
-            <button id="pipStartStopBtn" onclick="ClickerHub.toggleSalonBroadcast()"
-                    class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] shadow transition">
-                📡 הפעל שידור סלון
-            </button>
-            <div class="flex items-center gap-1">
-                <button id="pipSalonCamBtn" onclick="ClickerHub.toggleSalonCamera()" class="px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 font-black text-[11px]" title="מצלמת סלון">📹</button>
-                <button id="pipSalonMicBtn" onclick="ClickerHub.toggleSalonMic()" class="px-2 py-1.5 rounded-lg bg-slate-800 border border-rose-500/50 text-rose-300 font-black text-[11px]" title="מיקרופון סלון">🔇</button>
-                <button id="pipSalonSpkBtn" onclick="ClickerHub.toggleSalonSpeaker()" class="px-2 py-1.5 rounded-lg bg-amber-500/25 border border-amber-400 text-amber-200 font-black text-[11px]" title="שמע חו״ל">🔊</button>
-                <a id="pipMeetFallbackBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-2 py-1.5 rounded-lg bg-emerald-600 text-white font-black text-[10px]">Meet</a>
-            </div>
-        </div>
-    </div>
-
-    <!-- שכבת התרעת שאלת זהב (×2) -->
-    <div id="goldenAlertOverlay" class="fixed inset-0 z-[82] hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
-        <div class="golden-alert-card max-w-xl w-full rounded-[2rem] border-4 border-yellow-200 p-8 text-center space-y-3">
-            <div class="text-6xl animate-bounce">⚡👑⚡</div>
-            <div class="font-display font-black text-3xl sm:text-5xl text-yellow-100 drop-shadow">שאלת הזהב!</div>
-            <div class="font-display font-black text-xl sm:text-2xl text-slate-950 bg-yellow-200 inline-block px-5 py-1.5 rounded-full shadow">
-                ניקוד כפול ×2 לכל תשובה נכונה!
-            </div>
-        </div>
-    </div>
-
     <!-- שכבת כרזת כניסת שלב (Stage Bumper) -->
-    <div id="stageBumperOverlay" class="fixed inset-0 z-[81] hidden items-center justify-center bg-black/82 backdrop-blur-md p-4">
+    <div id="stageBumperOverlay" class="fixed inset-0 z-[81] hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
         <div class="stage-bumper-card max-w-2xl w-full rounded-[2rem] border border-amber-300/70 p-8 text-center space-y-3">
-            <div id="stageBumperIcon" class="text-6xl sm:text-7xl drop-shadow">🕯️</div>
+            <div id="stageBumperIcon" class="text-6xl sm:text-7xl drop-shadow">✨</div>
             <div id="stageBumperTag" class="inline-block px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm shadow">שלב 1</div>
-            <h2 id="stageBumperTitle" class="font-display font-black text-3xl sm:text-5xl text-yellow-200 drop-shadow">מתחילים!</h2>
-            <p id="stageBumperSub" class="text-base sm:text-xl font-bold text-slate-200"></p>
+            <h2 id="stageBumperTitle" class="font-display font-black text-3xl sm:text-5xl text-yellow-200 drop-shadow">יוצאים לדרך!</h2>
+            <p id="stageBumperSub" class="text-sm sm:text-lg font-bold text-slate-200"></p>
         </div>
     </div>
 
-    <!-- חלונית 1: מסך חשיפת התשובה והזוכים ב-3 קומות (#giantWinnerOverlay) -->
-    <div id="giantWinnerOverlay" class="fixed inset-0 z-[78] hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
-        <div class="giant-winner-shell giant-3tier-shell relative max-w-5xl w-full rounded-[2rem] border border-amber-400/60 p-4 sm:p-6 overflow-y-auto">
-            <div class="space-y-1">
+    <!-- שכבת התראת שאלת זהב כפולה (×2) -->
+    <div id="goldenAlertOverlay" class="fixed inset-0 z-[82] hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="golden-alert-card max-w-xl w-full rounded-[2rem] border-2 border-yellow-200 p-8 text-center space-y-3">
+            <div class="text-6xl sm:text-7xl animate-bounce">⚡🏆</div>
+            <div class="inline-block px-4 py-1 rounded-full bg-slate-950/30 text-yellow-100 font-black text-sm">ניקוד כפול ×2!</div>
+            <h2 class="font-display font-black text-3xl sm:text-5xl text-white drop-shadow">שאלת זהב מיוחדת!</h2>
+            <p class="text-base sm:text-xl font-bold text-yellow-100">כל נקודה וכל בונוס מהירות מוכפלים פי שניים — התכוננו!</p>
+        </div>
+    </div>
+
+    <!-- שכבת מסך הזוכים הענק ב-3 קומות (#giantWinnerOverlay) -->
+    <div id="giantWinnerOverlay" class="fixed inset-0 z-[83] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3 sm:p-5">
+        <div class="giant-winner-shell giant-3tier-shell w-full max-w-5xl rounded-[2rem] p-4 sm:p-6 overflow-hidden">
+            <div class="space-y-1 text-center shrink-0">
                 <div id="giantCorrectAnswerBadge" class="hidden"></div>
-                <div id="giantCorrectOptionHighlight" class="giant-tier-1-banner max-w-4xl mx-auto text-center"></div>
-                <div id="giantCorrectAnswerText" class="hidden"></div>
+                <div id="giantCorrectOptionHighlight"></div>
+                <div id="giantCorrectAnswerText" class="text-sm font-bold text-slate-600"></div>
             </div>
 
-            <div class="space-y-2.5 my-1">
+            <div class="flex-1 min-h-0 flex flex-col justify-center gap-3 overflow-y-auto py-1">
                 <div id="giantTopWinnerCard"></div>
                 <div id="giantOtherWinnersGrid"></div>
-                <div id="giantNoWinnersBox" class="hidden rounded-2xl bg-slate-900/90 border border-slate-700 p-5 text-center max-w-xl mx-auto">
-                    <div class="text-4xl mb-1">😅⏱️</div>
-                    <div class="font-display font-black text-xl text-amber-200">הפעם אף אחד לא קלע בול — קדימה לשאלה הבאה!</div>
+                <div id="giantNoWinnersBox" class="hidden text-center py-6 space-y-2">
+                    <div class="text-5xl">😅⏱️</div>
+                    <div class="font-display font-black text-2xl text-slate-900">הפעם אף אחד לא קלע בול!</div>
+                    <div class="text-sm font-bold text-slate-500">קדימה לשאלה הבאה — ההזדמנות למהפך ממש כאן!</div>
                 </div>
             </div>
 
-            <div class="space-y-2.5 pt-2 border-t border-white/10">
+            <div class="space-y-2.5 shrink-0 pt-2 border-t border-slate-200">
                 <div id="giantTop3TournamentBar"></div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <button onclick="GameViews.closeGiantWinnerOverlay(true)" class="pro-action-btn text-xs">
-                        סגור וצפה בלוח
-                    </button>
-                    <span id="overlayAutoAdvanceCounter" class="text-xs sm:text-sm font-black text-amber-300"></span>
-                    <button id="overlayNextBtn" onclick="GameApp.nextFromOverlay()" class="pro-cta-primary gold-sheen px-6 py-2.5 text-sm">
-                        לשאלה הבאה ⬅️
-                    </button>
+                    <span id="overlayAutoAdvanceCounter" class="text-xs sm:text-sm font-black text-amber-800"></span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="GameViews.closeGiantWinnerOverlay(true)"
+                                class="pro-action-btn px-4 py-2 text-xs sm:text-sm">
+                            חזור ללוח השאלה
+                        </button>
+                        <button id="overlayNextBtn" type="button" onclick="GameApp.nextFromOverlay()"
+                                class="pro-cta-primary gold-sheen px-6 py-2.5 text-sm sm:text-base">
+                            לשאלה הבאה ⬅️
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- חלונית 2: מרכז הקליקרים ומיפוי טלפונים -->
-    <div id="clickerModal" class="fixed inset-0 z-[86] hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
-        <div class="premium-card w-full max-w-5xl max-h-[92vh] rounded-3xl border border-white/15 flex flex-col overflow-hidden">
-            <div class="px-5 py-4 border-b border-white/10 bg-black/45 flex flex-wrap items-center justify-between gap-2">
+    <!-- שכבת טקס הסיום וההודיה (#finaleCeremonyOverlay) -->
+    <div id="finaleCeremonyOverlay" class="fixed inset-0 z-[84] hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="stage-bumper-card max-w-2xl w-full rounded-[2rem] border-2 border-amber-300 p-7 sm:p-9 text-center space-y-4">
+            <div id="finaleCardIcon" class="text-6xl sm:text-7xl">🏆✨</div>
+            <div id="finaleCardStep" class="inline-block px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-display font-black text-xs">סיום חגיגי</div>
+            <h2 id="finaleCardTitle" class="font-display font-black text-2xl sm:text-4xl text-yellow-200 leading-tight">תודה לכל המשתתפים!</h2>
+            <p id="finaleCardSubtitle" class="text-base sm:text-xl font-bold text-slate-100 leading-relaxed"></p>
+            <div class="pt-3">
+                <button type="button" onclick="GameViews.stopFinaleThanksCeremony(true)"
+                        class="px-6 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-black text-sm transition">
+                    ✕ סגור טקס
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- חלונית וידאו ושמע דו-כיווני PiP מרחפת (#overseasVideoPip) -->
+    <div id="overseasVideoPip" class="video-pip-window fixed bottom-24 left-4 z-[70] hidden flex-col overflow-hidden">
+        <div class="px-3 py-2 bg-slate-900 border-b border-cyan-500/40 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="pipStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span id="pipVideoStatus" class="text-[11px] font-black text-cyan-200 truncate">וידאו חי למתחברים מרחוק</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="pipTalkModeBtn" type="button" onclick="ClickerHub.toggleTalkWithOverseas()"
+                        class="px-2 py-1 rounded-lg bg-cyan-400 text-slate-950 font-black text-[10px] transition">
+                    🎤 דבר
+                </button>
+                <button type="button" onclick="ClickerHub.toggleVideoExpanded()"
+                        class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-black" title="הגדל / הקטן">
+                    ⤢
+                </button>
+                <button type="button" onclick="ClickerHub.closeVideoPip()"
+                        class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-xs font-black" title="סגור חלון">
+                    ✕
+                </button>
+            </div>
+        </div>
+
+        <div class="relative flex-1 bg-black min-h-0 flex items-center justify-center">
+            <div id="pipRemoteVideosGrid" class="w-full h-full grid grid-cols-1 gap-1 p-1"></div>
+            <div id="pipNoRemoteMsg" class="absolute inset-0 flex flex-col items-center justify-center text-center p-3 pointer-events-none">
+                <div class="text-3xl mb-1">✈️🎥</div>
+                <div class="text-xs font-bold text-slate-300">ממתין לאורחים שיתחברו לווידאו מ-/play</div>
+            </div>
+            <div class="absolute bottom-2 left-2 w-24 aspect-video rounded-lg overflow-hidden border border-amber-300/80 bg-slate-900 shadow-lg">
+                <video id="pipLocalSalonVideo" autoplay playsinline muted class="video-mirror w-full h-full object-cover"></video>
+                <div id="pipLocalOffTag" class="absolute inset-0 bg-slate-950/90 flex items-center justify-center text-[9px] font-black text-slate-300">
+                    מצלמה כבויה
+                </div>
+            </div>
+        </div>
+
+        <div class="px-2.5 py-2 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-1.5">
+            <button id="pipStartStopBtn" type="button" onclick="ClickerHub.toggleSalonBroadcast()"
+                    class="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-black text-[11px] transition">
+                📡 הפעל שידור
+            </button>
+            <div class="flex items-center gap-1">
+                <button id="pipSalonCamBtn" type="button" onclick="ClickerHub.toggleSalonCamera()" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-xs">📹</button>
+                <button id="pipSalonMicBtn" type="button" onclick="ClickerHub.toggleSalonMic()" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-xs">🔇</button>
+                <button id="pipSalonSpkBtn" type="button" onclick="ClickerHub.toggleSalonSpeaker()" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-xs">🔊</button>
+                <a id="pipMeetFallbackBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black">Meet</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         חלונית 1: חלון הזמנת משתתפים אחיד (#proShareSheetModal)
+         ===================================================================== -->
+    <div id="proShareSheetModal" class="fixed inset-0 z-[88] hidden items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
+        <div class="pro-share-sheet text-center space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+                <h3 class="font-display font-black text-lg text-slate-900">📲 הזמנת אורחים למשחק</h3>
+                <button type="button" onclick="GameApp.closeShareSheet()" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white font-black text-xs transition">✕</button>
+            </div>
+
+            <div class="flex flex-col items-center gap-2">
+                <div class="pro-qr-frame">
+                    <img id="proShareQrImg" src="" alt="QR להצטרפות למשחק">
+                </div>
+                <span id="proSharePinBadge" class="px-3.5 py-1 rounded-full bg-amber-100 border border-amber-400 text-amber-950 font-display font-black text-xs">
+                    קוד כניסה: 2026
+                </span>
+            </div>
+
+            <button type="button" onclick="GameApp.shareToWhatsApp()" class="pro-wa-cta">
+                💬 שלח הזמנה מוכנה לוואטסאפ
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="ClickerHub.copyOverseasLink()" class="pro-action-btn py-2 text-xs">
+                    📱 העתק קישור /play
+                </button>
+                <button type="button" onclick="ClickerHub.copyRegisterLink()" class="pro-action-btn py-2 text-xs">
+                    ☎️ רישום כשרים /register
+                </button>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 text-xs font-bold text-slate-500">
+                טלפון כשר: <strong dir="ltr" class="text-slate-900 js-phone-display">077-532-9536</strong> (שלוחה <strong class="text-slate-900 js-ext-display">7</strong>)
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         חלונית 2: מרכז הקליקרים ומיפוי הטלפונים (#clickerModal)
+         ===================================================================== -->
+    <div id="clickerModal" class="fixed inset-0 z-[87] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-3 sm:p-5">
+        <div class="premium-card w-full max-w-5xl max-h-[92vh] rounded-3xl flex flex-col overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-200 bg-slate-50">
                 <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">📞</span>
-                    <h3 class="font-display text-lg sm:text-xl font-black text-amber-300">ניהול טלפונים וקליקרים</h3>
+                    <h3 class="font-display font-black text-lg sm:text-xl text-slate-900">📞 מרכז הקליקרים, קישורים וטלפונים</h3>
+                    <span id="clickerModalStatus" class="px-3 py-1 rounded-full bg-amber-100 text-xs font-black text-amber-900">מתחבר...</span>
                 </div>
-                <div class="flex items-center gap-2">
-                    <span id="clickerModalStatus" class="px-3 py-1 rounded-full bg-slate-800 text-xs font-black text-amber-300">מתחבר...</span>
-                    <button onclick="ClickerHub.closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
-                </div>
+                <button type="button" onclick="ClickerHub.closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
             </div>
 
             <div class="flex-1 overflow-y-auto p-5 space-y-5">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    <div class="lg:col-span-8 rounded-2xl bg-cyan-950/35 border border-cyan-400/40 p-4 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-sm font-black text-cyan-200">📱 קישור שלט סמארטפון (/play):</span>
-                            <span id="overseasModalCountBadge" class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-xs font-black">מחוברים: 0</span>
+                <!-- שרת וחיבורים מהירים -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center rounded-2xl bg-slate-100 border border-slate-200 p-4">
+                    <div class="lg:col-span-8 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div class="sm:col-span-2">
+                                <label for="clickerUrlInput" class="block text-[11px] font-black text-slate-600 mb-1">כתובת שרת הענן:</label>
+                                <input id="clickerUrlInput" type="text" dir="ltr" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-900">
+                            </div>
+                            <div>
+                                <label for="overseasPinInput" class="block text-[11px] font-black text-slate-600 mb-1">קוד כניסה (PIN):</label>
+                                <input id="overseasPinInput" type="text" dir="ltr" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black text-center text-slate-900">
+                            </div>
                         </div>
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input id="overseasPlayUrlInput" type="text" readonly dir="ltr"
-                                   class="flex-1 px-3.5 py-2 rounded-xl bg-black/75 border border-cyan-500/35 text-cyan-200 text-xs sm:text-sm font-bold">
-                            <button type="button" onclick="ClickerHub.copyOverseasLink()" class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow transition">
-                                העתק
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div class="flex items-center gap-1">
+                                <input id="overseasPlayUrlInput" type="text" dir="ltr" readonly class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">
+                                <button type="button" onclick="ClickerHub.copyOverseasLink()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-[11px] font-black shrink-0">📱 /play</button>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <input id="registerShareUrlInput" type="text" dir="ltr" readonly class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">
+                                <button type="button" onclick="ClickerHub.copyRegisterLink()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-black shrink-0">☎️ /reg</button>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <input id="remoteShareUrlInput" type="text" dir="ltr" readonly class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">
+                                <button type="button" onclick="ClickerHub.copyRemoteLink()" class="px-2.5 py-1.5 rounded-lg bg-purple-600 text-white text-[11px] font-black shrink-0">🛋️ ספה</button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div class="flex items-center gap-2 text-xs font-black text-blue-800">
+                                <span id="overseasModalCountBadge">מחוברים כעת: 0</span>
+                                <span id="overseasPlayersList" class="text-[11px] font-bold text-slate-600"></span>
+                            </div>
+                            <button type="button" onclick="ClickerHub.saveAndConnect()" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow transition">
+                                🔌 חבר מחדש
                             </button>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <div class="sm:col-span-2 flex gap-1.5">
-                                <input id="clickerUrlInput" type="url" dir="ltr" placeholder="https://hanukkah-clickers.onrender.com"
-                                       class="flex-1 px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-xs font-bold text-slate-200">
-                                <button type="button" onclick="ClickerHub.saveAndConnect()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-black">חבר</button>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-xs font-black text-amber-300 shrink-0">PIN:</span>
-                                <input id="overseasPinInput" type="text" dir="ltr" maxlength="8" value="2026"
-                                       class="flex-1 px-2.5 py-1.5 rounded-xl bg-black/75 border border-amber-400/50 text-yellow-200 font-display font-black text-center text-sm">
-                            </div>
-                        </div>
-                        <div id="overseasPlayersList" class="text-xs font-bold text-slate-300"></div>
                     </div>
 
-                    <div class="lg:col-span-4 rounded-2xl bg-slate-900/90 border border-slate-700 p-4 flex flex-col items-center justify-center gap-2 text-center">
-                        <div class="bg-white p-2 rounded-xl shadow">
-                            <img id="overseasQrImg" src="" alt="QR לשלט /play" class="w-32 h-32 block rounded">
+                    <div class="lg:col-span-4 flex flex-col items-center gap-1.5">
+                        <div class="bg-white p-2 rounded-xl border border-slate-300 shadow">
+                            <img id="overseasQrImg" src="" alt="QR" class="w-28 h-28 block rounded">
                         </div>
-                        <div class="text-xs font-black text-amber-200">סרקו מכל סמארטפון</div>
+                        <span class="text-[11px] font-black text-slate-600">סרקו מכל סמארטפון לשלט חי</span>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div class="rounded-2xl bg-sky-950/35 border border-sky-400/40 p-3.5 space-y-2">
-                        <div class="text-xs font-black text-sky-200">📲 רישום טלפונים כשרים (/register):</div>
-                        <div class="flex gap-2">
-                            <input id="registerShareUrlInput" type="text" readonly dir="ltr" value=""
-                                   class="flex-1 px-3 py-1.5 rounded-xl bg-black/75 border border-sky-500/35 text-sky-200 text-xs font-bold">
-                            <button type="button" onclick="ClickerHub.copyRegisterLink()" class="px-3 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-black text-xs">העתק</button>
-                        </div>
-                    </div>
-                    <div class="rounded-2xl bg-purple-950/35 border border-purple-400/40 p-3.5 space-y-2">
-                        <div class="text-xs font-black text-purple-200">🛋️ שלט-ספה מהנייד (/remote):</div>
-                        <div class="flex gap-2">
-                            <input id="remoteShareUrlInput" type="text" readonly dir="ltr" value=""
-                                   class="flex-1 px-3 py-1.5 rounded-xl bg-black/75 border border-purple-500/35 text-purple-200 text-xs font-bold">
-                            <button type="button" onclick="ClickerHub.copyRemoteLink()" class="px-3 py-1.5 rounded-xl bg-purple-400 text-slate-950 font-black text-xs">העתק</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="unmappedCallersSection" class="hidden rounded-2xl bg-amber-950/50 border border-amber-400/60 p-4 space-y-2">
-                    <div class="text-sm font-black text-yellow-200">📞 מספרים חדשים שטרם שויכו:</div>
+                <!-- מתקשרים חדשים שטרם שויכו -->
+                <div id="unmappedCallersSection" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-300 p-4 space-y-2">
+                    <div class="text-xs font-black text-amber-900">📞 מספרים חדשים שחייגו וטרם שויכו:</div>
                     <div id="unmappedCallersBox" class="space-y-2"></div>
                 </div>
 
+                <!-- רשימת מיפוי טלפונים לכל קבוצה -->
                 <div class="space-y-2">
-                    <div class="text-sm font-black text-amber-300">☎️ שיוך טלפונים לקבוצות:</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="font-display font-black text-sm text-slate-900">📱 שיוך טלפונים כשרים לקבוצות:</h4>
+                        <button type="button" onclick="ClickerHub.savePhoneMappings()" class="pro-cta-primary px-4 py-1.5 text-xs">
+                            💾 שמור וסנכרן טלפונים
+                        </button>
+                    </div>
                     <div id="phoneMappingList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
                 </div>
 
-                <div class="rounded-2xl bg-slate-900/85 border border-slate-700 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                <!-- סימולטור הצבעות לבדיקה מהירה -->
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
-                        <span class="text-xs font-black text-emerald-300">🧪 סימולטור:</span>
-                        <select id="simHouseSelect" class="px-2.5 py-1.5 rounded-xl bg-black/75 border border-slate-600 text-xs font-bold text-white"></select>
+                        <span class="text-xs font-black text-slate-700">🧪 בדיקת הצבעה מהירה:</span>
+                        <select id="simHouseSelect" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-900"></select>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button type="button" onclick="ClickerHub.simulateVote('1')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-black text-xs">1</button>
                         <button type="button" onclick="ClickerHub.simulateVote('2')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-black text-xs">2</button>
-                        <button type="button" onclick="ClickerHub.simulateVote('3')" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-black text-xs">3</button>
+                        <button type="button" onclick="ClickerHub.simulateVote('3')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black text-xs">3</button>
                         <button type="button" onclick="ClickerHub.simulateVote('4')" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-black text-xs">4</button>
                     </div>
                 </div>
             </div>
-
-            <div class="px-5 py-3.5 border-t border-white/10 bg-black/45 flex items-center justify-end gap-2">
-                <button onclick="ClickerHub.closeModal()" class="pro-action-btn text-xs">סגור</button>
-                <button onclick="ClickerHub.savePhoneMappings()" class="pro-cta-primary text-xs px-5">שמור וסנכרן</button>
-            </div>
         </div>
     </div>
 
-    <!-- חלונית 3: עורך המשחק, אשף AI, תאורה, קבוצות וטייס אוטומטי -->
-    <div id="settingsModal" class="fixed inset-0 z-[86] hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
-        <div class="premium-card w-full max-w-5xl max-h-[92vh] rounded-3xl border border-white/15 flex flex-col overflow-hidden">
-            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-white/10 bg-black/45">
-                <h3 class="font-display text-lg sm:text-xl font-black text-white">עריכת המשחק והאולפן</h3>
+    <!-- =====================================================================
+         חלונית 3: עורך המשחק, צ׳אט מפיק AI (8 שלבים), קבוצות וטייס אוטומטי
+         ===================================================================== -->
+    <div id="settingsModal" class="fixed inset-0 z-[86] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3 sm:p-5">
+        <div class="premium-card w-full max-w-5xl max-h-[92vh] rounded-3xl border border-slate-200 flex flex-col overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <h3 class="font-display text-lg sm:text-xl font-black text-slate-900">עריכת המשחק והאולפן</h3>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button id="settingsTabBtnEvent" onclick="QuestionEditor.switchTab('event')"
+                    <button id="settingsTabBtnEvent" type="button" onclick="QuestionEditor.switchTab('event')"
                             class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700">
                         אירוע וקבוצות
                     </button>
-                    <button id="settingsTabBtnAiWizard" onclick="QuestionEditor.switchTab('ai_wizard')"
+                    <button id="settingsTabBtnAiWizard" type="button" onclick="QuestionEditor.switchTab('ai_wizard')"
                             class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700">
-                        ✨ אשף AI
+                        🤖 מפיק AI (8 שלבים)
                     </button>
-                    <button id="settingsTabBtnTimings" onclick="QuestionEditor.switchTab('timings')"
+                    <button id="settingsTabBtnTimings" type="button" onclick="QuestionEditor.switchTab('timings')"
                             class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-amber-400 text-slate-950 shadow">
                         טייס אוטומטי וסאונד
                     </button>
-                    <button id="settingsTabBtnQuestions" onclick="QuestionEditor.switchTab('questions')"
+                    <button id="settingsTabBtnQuestions" type="button" onclick="QuestionEditor.switchTab('questions')"
                             class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-slate-800 text-slate-200 hover:bg-slate-700">
                         עריכת שאלות
                     </button>
-                    <button onclick="QuestionEditor.closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
+                    <button type="button" onclick="QuestionEditor.closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
                 </div>
             </div>
 
-            <!-- לשונית 0: סוג אירוע, תאורה, מיתוג ומשתתפים -->
+            <!-- לשונית 0: סוג אירוע, תפאורה, מיתוג ומשתתפים -->
             <div id="settingsTabEvent" class="hidden flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
                 <div class="space-y-2">
-                    <h4 class="font-display text-sm font-black text-amber-300">1. סוג האירוע</h4>
+                    <h4 class="font-display text-sm font-black text-amber-700">1. סוג האירוע והתפאורה (משנה את כל האווירה והבמה!)</h4>
                     <div id="eventPresetsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
                 </div>
 
-                <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-4 space-y-2.5">
-                    <h4 class="font-display text-sm font-black text-yellow-200">2. תאורת מסך</h4>
-                    <div id="eventThemeModeGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <button type="button" onclick="GameApp.toggleTheme('studio')"
-                                class="p-3 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-sky-400/50 text-right space-y-0.5 transition">
-                            <div class="font-display font-black text-sm text-sky-200">אולפן מואר</div>
-                            <div class="text-[11px] font-bold text-slate-300">כחול וזהב חגיגי</div>
-                        </button>
-                        <button type="button" onclick="GameApp.toggleTheme('daylight')"
-                                class="p-3 rounded-xl bg-amber-100 hover:bg-amber-50 border border-amber-400 text-right space-y-0.5 transition">
-                            <div class="font-display font-black text-sm text-slate-900">אולם מואר (בהיר)</div>
-                            <div class="text-[11px] font-bold text-slate-700">חד וברור באור יום</div>
-                        </button>
-                        <button type="button" onclick="GameApp.toggleTheme('obsidian')"
-                                class="p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-700 text-right space-y-0.5 transition">
-                            <div class="font-display font-black text-sm text-slate-200">כהה עמוק</div>
-                            <div class="text-[11px] font-bold text-slate-400">למקרן בחדר חשוך</div>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-4 space-y-3">
-                    <h4 class="font-display text-sm font-black text-sky-300">3. שם האירוע ולוגו</h4>
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 p-4 space-y-3">
+                    <h4 class="font-display text-sm font-black text-blue-800">2. שם האירוע ולוגו</h4>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <label for="settingEventTitle" class="block text-xs font-black text-slate-300 mb-1">שם האירוע:</label>
-                            <input id="settingEventTitle" type="text" maxlength="60" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
+                            <label for="settingEventTitle" class="block text-xs font-black text-slate-700 mb-1">שם האירוע:</label>
+                            <input id="settingEventTitle" type="text" maxlength="60" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900">
                         </div>
                         <div>
-                            <label for="settingEventSubtitle" class="block text-xs font-black text-slate-300 mb-1">כותרת משנה:</label>
-                            <input id="settingEventSubtitle" type="text" maxlength="60" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
+                            <label for="settingEventSubtitle" class="block text-xs font-black text-slate-700 mb-1">כותרת משנה:</label>
+                            <input id="settingEventSubtitle" type="text" maxlength="60" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900">
                         </div>
                         <div>
-                            <label for="settingHonoreeName" class="block text-xs font-black text-slate-300 mb-1">כוכב הערב:</label>
-                            <input id="settingHonoreeName" type="text" maxlength="40" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
+                            <label for="settingHonoreeName" class="block text-xs font-black text-slate-700 mb-1">כוכב הערב:</label>
+                            <input id="settingHonoreeName" type="text" maxlength="40" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                         <div>
-                            <label for="settingStageUnitName" class="block text-xs font-black text-slate-300 mb-1">יחידת שלב:</label>
-                            <input id="settingStageUnitName" type="text" maxlength="16" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
+                            <label for="settingStageUnitName" class="block text-xs font-black text-slate-700 mb-1">יחידת שלב:</label>
+                            <input id="settingStageUnitName" type="text" maxlength="16" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900">
                         </div>
                         <div>
-                            <label for="settingStageUnitPlural" class="block text-xs font-black text-slate-300 mb-1">ברבים:</label>
-                            <input id="settingStageUnitPlural" type="text" maxlength="16" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
+                            <label for="settingStageUnitPlural" class="block text-xs font-black text-slate-700 mb-1">ברבים:</label>
+                            <input id="settingStageUnitPlural" type="text" maxlength="16" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900">
                         </div>
-                        <label class="flex items-center gap-2 pt-4 cursor-pointer text-xs font-black text-amber-200">
-                            <input id="settingCommercialMode" type="checkbox" class="w-4 h-4 accent-amber-400">
+                        <label class="flex items-center gap-2 pt-4 cursor-pointer text-xs font-black text-amber-800">
+                            <input id="settingCommercialMode" type="checkbox" class="w-4 h-4 accent-amber-500">
                             <span>מיתוג אירוע נקי</span>
                         </label>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800">
-                        <label class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-amber-200 cursor-pointer transition">
+                    <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200">
+                        <label class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-black text-amber-800 cursor-pointer transition">
                             העלה לוגו אישי
                             <input id="settingLogoFileInput" type="file" accept="image/*" onchange="QuestionEditor.handleLogoFileSelect(this)" class="hidden">
                         </label>
-                        <img id="settingLogoPreview" src="" alt="לוגו" class="hidden h-10 w-auto max-w-[120px] object-contain rounded-lg border border-amber-300/50 bg-black/40 p-1">
-                        <button id="settingLogoClearBtn" type="button" onclick="QuestionEditor.clearCustomLogo()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-600 text-rose-200 text-xs font-black transition">הסר לוגו</button>
+                        <img id="settingLogoPreview" src="" alt="לוגו" class="hidden h-10 w-auto max-w-[120px] object-contain rounded-lg border border-amber-400 bg-white p-1">
+                        <button id="settingLogoClearBtn" type="button" onclick="QuestionEditor.clearCustomLogo()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-black transition">הסר לוגו</button>
                     </div>
                 </div>
 
-                <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-4 space-y-4">
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 p-4 space-y-4">
                     <div class="space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <h4 class="font-display text-sm font-black text-emerald-300">4. משתתפים</h4>
-                            <span id="eventHousesCountBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-black">8 קבוצות</span>
+                            <h4 class="font-display text-sm font-black text-emerald-700">3. משתתפים</h4>
+                            <span id="eventHousesCountBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-800 text-xs font-black">8 קבוצות</span>
                         </div>
-                        <div id="participantModePicker" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <button id="btnModeTeams" type="button" onclick="QuestionEditor.setParticipantModeUI('teams')"
-                                    class="text-right p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 transition space-y-0.5">
-                                <div class="font-display font-black text-sm text-white">קבוצות / משפחות (2–20)</div>
-                                <div class="text-[11px] font-bold text-slate-300">מגדירים שמות קבוצות מראש</div>
+                                    class="text-right p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 transition space-y-0.5">
+                                <div class="font-display font-black text-sm text-slate-900">🏠 קבוצות / משפחות (2–20)</div>
+                                <div class="text-[11px] font-bold text-slate-600">משפחות או שולחנות מוגדרים מראש על הלוח</div>
                             </button>
                             <button id="btnModeIndividuals" type="button" onclick="QuestionEditor.setParticipantModeUI('individuals')"
-                                    class="text-right p-3 rounded-2xl border-2 border-slate-700 bg-slate-950/80 hover:border-sky-400/70 transition space-y-0.5">
-                                <div class="font-display font-black text-sm text-sky-200">קהל גדול / יחידים (עד 250)</div>
-                                <div class="text-[11px] font-bold text-slate-300">הצטרפות עצמית מהנייד + Top 10</div>
+                                    class="text-right p-3 rounded-2xl border-2 border-slate-300 bg-white hover:border-sky-400 transition space-y-0.5">
+                                <div class="font-display font-black text-sm text-slate-900">🏟️ קהל גדול / יחידים (עד 250!)</div>
+                                <div class="text-[11px] font-bold text-slate-600">כל אחד נכנס עם השם שלו + Top 10 חי</div>
                             </button>
                         </div>
-                    </div>
 
-                    <div id="individualsModeNotice" class="hidden rounded-2xl bg-sky-950/60 border border-sky-400/45 p-3.5 text-xs font-bold text-sky-100">
-                        מצב קהל גדול פעיל: המשתתפים סורקים את ה-QR, מקלידים שם ונכנסים אוטומטית ללוח!
+                        <div id="individualsModeNotice" class="hidden rounded-xl bg-sky-50 border border-sky-300 p-3 text-xs font-bold text-sky-900">
+                            🏟️ מצב קהל גדול פעיל: אין צורך להקליד שמות מראש! האורחים סורקים את ה-QR ל-/play או נרשמים ב-/register ומצטרפים מיד.
+                        </div>
                     </div>
 
                     <div id="teamsEditorSection" class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-400">
-                                <span>כמות:</span>
-                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(4)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">4</button>
-                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(6)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">6</button>
-                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(8)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">8</button>
-                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(10)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">10</button>
-                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(16)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">16</button>
-                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(20)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-black transition">20</button>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-xs font-bold text-slate-600">מספר קבוצות מהיר:</span>
+                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(4)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-black text-slate-800 hover:bg-amber-100">4</button>
+                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(6)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-black text-slate-800 hover:bg-amber-100">6</button>
+                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(8)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-black text-slate-800 hover:bg-amber-100">8</button>
+                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(10)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-black text-slate-800 hover:bg-amber-100">10</button>
+                                <button type="button" onclick="QuestionEditor.setQuickHouseCount(12)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-black text-slate-800 hover:bg-amber-100">12</button>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="QuestionEditor.addNewHouse()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">+ קבוצה</button>
-                                <button type="button" onclick="QuestionEditor.resetHousesDefault()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">שחזר</button>
+                                <button type="button" onclick="QuestionEditor.addNewHouse()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition">➕ הוסף קבוצה</button>
+                                <button type="button" onclick="QuestionEditor.resetHousesDefault()" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition">↺ איפוס</button>
                             </div>
                         </div>
-                        <div id="eventHousesEditorList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+
+                        <div id="eventHousesEditorList" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end pt-2 border-t border-white/10">
+                <div class="flex items-center justify-end pt-2 border-t border-slate-200">
                     <button type="button" onclick="QuestionEditor.saveEventBranding()" class="pro-cta-primary px-6 py-2.5 text-sm">
-                        שמור שינויים
+                        💾 שמור שינויים
                     </button>
                 </div>
             </div>
 
-            <!-- לשונית אשף AI -->
-            <div id="settingsTabAiWizard" class="hidden flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-                <div class="rounded-2xl bg-gradient-to-l from-fuchsia-950/45 via-slate-900/90 to-indigo-950/45 border border-fuchsia-400/45 p-5 space-y-4">
+            <!-- לשונית צ׳אט מפיק AI חכם (v7.0 – מראיין ובונה את כל 8 השלבים המלאים!) -->
+            <div id="settingsTabAiWizard" class="hidden flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h4 class="font-display text-lg font-black text-white">בניית משחק שלם ב-AI תוך 60 שניות</h4>
-                        <p class="text-xs font-bold text-slate-300 mt-0.5">הוסף כמה סיפורים קצרים — והמערכת תייצר שאלות, תעודות ומשימות מוכנות לעריכה.</p>
+                        <h4 class="font-display text-base sm:text-lg font-black text-slate-900">🤖 צ׳אט מפיק ה-AI — בונה את כל 8 השלבים!</h4>
+                        <p class="text-xs font-bold text-slate-600">ספר לי על האירוע, השמות והבדיחות הפנימיות, בחר סגנון — ואבנה עבורך משחק שלם עם שאלות, סקרים, באזזר, תעודות וגלגל משימות.</p>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label for="wizardEventPreset" class="block text-xs font-black text-amber-300 mb-1">סוג האירוע:</label>
-                            <select id="wizardEventPreset" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
-                                <option value="sheva_brachot">שבע ברכות / חתונה</option>
-                                <option value="birthday_barmitzvah">יום הולדת / בר מצווה</option>
-                                <option value="hanukkah">חנוכה</option>
-                                <option value="holidays">חגי ישראל</option>
-                                <option value="gibush_corporate">שבת גיבוש / מוסדות</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="wizardHonoreeName" class="block text-xs font-black text-amber-300 mb-1">כוכב/י הערב:</label>
-                            <input id="wizardHonoreeName" type="text" maxlength="40" placeholder="למשל: דניאל"
-                                   class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
-                        </div>
-                        <div>
-                            <label for="wizardEventTitle" class="block text-xs font-black text-slate-300 mb-1">כותרת המשחק:</label>
-                            <input id="wizardEventTitle" type="text" maxlength="60" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
-                        </div>
-                        <div>
-                            <label for="wizardEventSubtitle" class="block text-xs font-black text-slate-300 mb-1">משפחה / קהילה:</label>
-                            <input id="wizardEventSubtitle" type="text" maxlength="60" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
-                        </div>
-                    </div>
-                    <div>
-                        <label for="wizardAnecdotes" class="block text-xs font-black text-emerald-300 mb-1">סיפורים ובדיחות פנימיות (שורה לכל סיפור):</label>
-                        <textarea id="wizardAnecdotes" rows="4"
-                                  placeholder="- דניאל תמיד מאחר לארוחת שבת ב-5 דקות&#10;- סבא יוסי אלוף בשחמט"
-                                  class="w-full p-3 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white"></textarea>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <span id="aiWizardStatusMsg" class="text-xs font-bold text-slate-300">מוכן ליצירה</span>
-                        <button id="btnRunAiWizard" type="button" onclick="QuestionEditor.runAiGameWizard()" class="pro-cta-primary gold-sheen px-6 py-2.5 text-sm">
-                            ✨ צור משחק ב-AI
-                        </button>
-                    </div>
+                    <button type="button" onclick="QuestionEditor.resetAiChat()"
+                            class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black transition shrink-0">
+                        🔄 שיחה חדשה
+                    </button>
                 </div>
+
+                <!-- תגיות הקשר שנאספו מהשיחה -->
+                <div id="aiChatContextBadges" class="flex flex-wrap items-center gap-1.5 text-[11px] font-black"></div>
+
+                <!-- חלון הצ׳אט האינטראקטיבי -->
+                <div id="aiChatShell" class="ai-chat-shell">
+                    <div id="aiChatMessages" class="ai-chat-messages"></div>
+
+                    <!-- אינדיקטור הקלדה של המפיק -->
+                    <div id="aiChatTyping" class="hidden px-4 pb-2">
+                        <div class="ai-typing-indicator">
+                            <span class="ai-typing-dot"></span>
+                            <span class="ai-typing-dot"></span>
+                            <span class="ai-typing-dot"></span>
+                            <span class="text-xs font-bold text-slate-600 mr-1">מפיק ה-AI כותב...</span>
+                        </div>
+                    </div>
+
+                    <!-- הצעות תשובה מהירות -->
+                    <div id="aiChatQuickReplies" class="hidden px-3.5 pb-2 flex flex-wrap gap-1.5"></div>
+
+                    <!-- בורר סגנון השאלות והתשובות -->
+                    <div class="ai-style-chips-bar">
+                        <span class="text-[11px] font-black text-slate-600 self-center ml-1">סגנון השאלות והתשובות:</span>
+                        <div id="aiToneChipsBar" class="flex flex-wrap gap-1.5">
+                            <button type="button" data-ai-tone="balanced" onclick="QuestionEditor.selectAiTone('balanced')" class="ai-style-chip is-selected">🎭 מיקס מאוזן</button>
+                            <button type="button" data-ai-tone="sarcastic" onclick="QuestionEditor.selectAiTone('sarcastic')" class="ai-style-chip">😈 עוקצני ומצחיק</button>
+                            <button type="button" data-ai-tone="cynical" onclick="QuestionEditor.selectAiTone('cynical')" class="ai-style-chip">😏 ציני-שנון</button>
+                            <button type="button" data-ai-tone="heartwarming" onclick="QuestionEditor.selectAiTone('heartwarming')" class="ai-style-chip">💖 מחבר ומרגש</button>
+                            <button type="button" data-ai-tone="supportive" onclick="QuestionEditor.selectAiTone('supportive')" class="ai-style-chip">🎉 מפרגן וחגיגי</button>
+                        </div>
+                    </div>
+
+                    <!-- שורת שליחת הודעה בצ׳אט -->
+                    <form onsubmit="QuestionEditor.sendAiChatMessage(event)" class="ai-chat-input-bar">
+                        <input id="aiChatInput" type="text" autocomplete="off"
+                               placeholder="כתוב כאן למפיק (למשל: חוגגים יום הולדת 50 לאבא, 6 קבוצות, אוהב כדורגל ותמיד מאחר...)"
+                               class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-300 focus:border-blue-500 focus:bg-white text-sm font-bold text-slate-900 focus:outline-none">
+                        <button id="btnSendAiChat" type="submit"
+                                class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-display font-black text-xs sm:text-sm shadow transition shrink-0">
+                            שלח ⬅️
+                        </button>
+                    </form>
+                </div>
+
+                <!-- פס הפקה של כל 8 השלבים -->
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 border border-amber-300 px-4 py-3">
+                    <span id="aiWizardStatusMsg" class="text-xs font-black text-amber-900">ספר למפיק כמה פרטים בצ׳אט, בחר סגנון ולחץ ליצירת כל 8 השלבים!</span>
+                    <button id="btnBuildFull8Stages" type="button" onclick="QuestionEditor.buildFull8StagesFromChat()" class="pro-cta-primary gold-sheen px-6 py-2.5 text-sm shrink-0">
+                        ✨ צור עכשיו את כל 8 השלבים!
+                    </button>
+                </div>
+
+                <!-- תצוגה מקדימה של כל 8 השלבים שנוצרו + הטמעה -->
                 <div id="aiWizardPreviewBox" class="hidden"></div>
             </div>
 
             <!-- לשונית טייס אוטומטי, תזמונים וסאונד -->
             <div id="settingsTabTimings" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-                <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-4 space-y-3">
-                    <h4 class="font-display text-sm font-black text-emerald-200">קצב טייס אוטומטי</h4>
-                    <div id="autopilotPresetsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <div class="space-y-2">
+                    <h4 class="font-display text-sm font-black text-amber-700">✈️ בחר פרופיל טייס אוטומטי (קליק אחד):</h4>
+                    <div id="autopilotPresetsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <button type="button" data-autopilot-preset="energetic" onclick="QuestionEditor.selectAutopilotPreset('energetic')"
-                                class="text-right p-3 rounded-2xl border-2 border-amber-300 bg-amber-400/20 transition space-y-1">
-                            <div class="font-display font-black text-sm text-yellow-200">קצבי (מומלץ)</div>
-                            <div class="text-[11px] font-bold text-slate-200">7 שנ׳ קריאה • 10 שנ׳ מענה</div>
+                                class="text-right p-3 rounded-2xl border-2 border-amber-400 bg-amber-50 transition space-y-1">
+                            <div class="font-display font-black text-sm text-slate-900">✈️ קצבי (מומלץ!)</div>
+                            <div class="text-[11px] font-bold text-slate-600">7 שנ׳ קריאה • 10 שנ׳ מענה • רץ לבד</div>
                         </button>
                         <button type="button" data-autopilot-preset="relaxed" onclick="QuestionEditor.selectAutopilotPreset('relaxed')"
-                                class="text-right p-3 rounded-2xl border-2 border-slate-700 bg-slate-900/90 hover:border-emerald-400/60 transition space-y-1">
-                            <div class="font-display font-black text-sm text-emerald-200">משפחתי רגוע</div>
-                            <div class="text-[11px] font-bold text-slate-300">10 שנ׳ קריאה • 15 שנ׳ מענה</div>
+                                class="text-right p-3 rounded-2xl border-2 border-slate-300 bg-white transition space-y-1">
+                            <div class="font-display font-black text-sm text-slate-900">🌿 משפחתי רגוע</div>
+                            <div class="text-[11px] font-bold text-slate-600">10 שנ׳ קריאה • 15 שנ׳ מענה • זורם בנחת</div>
                         </button>
                         <button type="button" data-autopilot-preset="manual" onclick="QuestionEditor.selectAutopilotPreset('manual')"
-                                class="text-right p-3 rounded-2xl border-2 border-slate-700 bg-slate-900/90 hover:border-sky-400/60 transition space-y-1">
-                            <div class="font-display font-black text-sm text-sky-200">שליטה ידנית</div>
-                            <div class="text-[11px] font-bold text-slate-300">מעבר בלחיצת Enter</div>
+                                class="text-right p-3 rounded-2xl border-2 border-slate-300 bg-white transition space-y-1">
+                            <div class="font-display font-black text-sm text-slate-900">👆 שליטה ידנית</div>
+                            <div class="text-[11px] font-bold text-slate-600">מעבר שאלות לפי Enter או שלט-ספה</div>
                         </button>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 space-y-1">
-                        <label for="settingReadDelay" class="block text-xs font-black text-sky-300">זמן קריאה (שנ׳):</label>
-                        <input id="settingReadDelay" type="number" min="0" max="15" value="8" class="w-full px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-base font-display font-black text-center text-white">
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label for="settingReadDelay" class="block text-xs font-black text-slate-700 mb-1">זמן קריאה (שנ׳):</label>
+                        <input id="settingReadDelay" type="number" min="0" max="15" value="8" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-black text-center text-slate-900">
                     </div>
-                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 space-y-1">
-                        <label for="settingAnswerTime" class="block text-xs font-black text-emerald-300">זמן מענה (שנ׳):</label>
-                        <input id="settingAnswerTime" type="number" min="3" max="60" value="10" class="w-full px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-base font-display font-black text-center text-white">
+                    <div>
+                        <label for="settingAnswerTime" class="block text-xs font-black text-slate-700 mb-1">זמן מענה (שנ׳):</label>
+                        <input id="settingAnswerTime" type="number" min="3" max="60" value="10" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-black text-center text-slate-900">
                     </div>
-                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 space-y-1">
-                        <label for="settingRevealTime" class="block text-xs font-black text-amber-300">הצגת תוצאה (שנ׳):</label>
-                        <input id="settingRevealTime" type="number" min="2" max="30" value="4" class="w-full px-3 py-1.5 rounded-xl bg-black/75 border border-slate-700 text-base font-display font-black text-center text-white">
+                    <div>
+                        <label for="settingRevealTime" class="block text-xs font-black text-slate-700 mb-1">השהיית תוצאות (שנ׳):</label>
+                        <input id="settingRevealTime" type="number" min="2" max="30" value="4" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-black text-center text-slate-900">
+                    </div>
+                    <div>
+                        <label for="settingStageSummaryAutoSec" class="block text-xs font-black text-slate-700 mb-1">מעבר שלב (שנ׳):</label>
+                        <input id="settingStageSummaryAutoSec" type="number" min="0" max="30" value="10" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-black text-center text-slate-900">
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
-                        <label for="settingPhoneNumber" class="block text-xs font-black text-emerald-300 mb-1">טלפון משחק:</label>
-                        <input id="settingPhoneNumber" type="text" dir="ltr" value="077-532-9536" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-yellow-200">
+                        <label for="settingPhoneNumber" class="block text-xs font-black text-slate-700 mb-1">מספר טלפון כשר:</label>
+                        <input id="settingPhoneNumber" type="text" dir="ltr" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-900">
                     </div>
                     <div>
-                        <label for="settingPhoneExt" class="block text-xs font-black text-emerald-300 mb-1">שלוחה:</label>
-                        <input id="settingPhoneExt" type="text" dir="ltr" value="7" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-center text-white">
+                        <label for="settingPhoneExt" class="block text-xs font-black text-slate-700 mb-1">שלוחה:</label>
+                        <input id="settingPhoneExt" type="text" dir="ltr" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-center text-slate-900">
                     </div>
                     <div>
-                        <label for="settingFamilyPin" class="block text-xs font-black text-amber-300 mb-1">קוד PIN:</label>
-                        <input id="settingFamilyPin" type="text" dir="ltr" value="2026" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-amber-400/50 text-sm font-display font-black text-center text-yellow-200">
+                        <label for="settingFamilyPin" class="block text-xs font-black text-slate-700 mb-1">קוד כניסה (PIN):</label>
+                        <input id="settingFamilyPin" type="text" dir="ltr" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-black text-center text-slate-900">
                     </div>
                     <div>
-                        <label for="settingAnimSpeed" class="block text-xs font-black text-sky-300 mb-1">מהירות הנפשה:</label>
-                        <select id="settingAnimSpeed" class="w-full px-3 py-2 rounded-xl bg-black/75 border border-slate-700 text-sm font-bold text-white">
-                            <option value="fast">מהיר</option>
-                            <option value="normal" selected>רגיל</option>
-                            <option value="dramatic">דרמטי</option>
+                        <label for="settingAnimSpeed" class="block text-xs font-black text-slate-700 mb-1">קצב הנפשת תשובות:</label>
+                        <select id="settingAnimSpeed" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-900">
+                            <option value="fast">⚡ מהיר</option>
+                            <option value="normal" selected>🎯 מאוזן</option>
+                            <option value="dramatic">🎬 דרמטי</option>
                         </select>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 space-y-1">
-                        <div class="flex justify-between text-xs font-black text-amber-300">
-                            <span>מוזיקת רקע</span>
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                    <div>
+                        <div class="flex justify-between text-xs font-black text-slate-700 mb-1">
+                            <span>🎵 עוצמת מוזיקה (BGM)</span>
                             <span id="settingBgmVolumeVal">35%</span>
                         </div>
                         <input id="settingBgmVolume" type="range" min="5" max="100" value="35"
-                               oninput="document.getElementById('settingBgmVolumeVal').textContent=this.value+'%'" class="w-full accent-amber-400">
+                               oninput="document.getElementById('settingBgmVolumeVal').textContent=this.value+'%'"
+                               class="w-full accent-amber-500">
                     </div>
-                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 space-y-1">
-                        <div class="flex justify-between text-xs font-black text-emerald-300">
-                            <span>קול מנחה</span>
+                    <div>
+                        <div class="flex justify-between text-xs font-black text-slate-700 mb-1">
+                            <span>🎙️ עוצמת מנחה (Host)</span>
                             <span id="settingHostVolumeVal">100%</span>
                         </div>
                         <input id="settingHostVolume" type="range" min="10" max="100" value="100"
-                               oninput="document.getElementById('settingHostVolumeVal').textContent=this.value+'%'" class="w-full accent-emerald-400">
+                               oninput="document.getElementById('settingHostVolumeVal').textContent=this.value+'%'"
+                               class="w-full accent-emerald-500">
                     </div>
-                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 space-y-1">
-                        <label for="settingMeetFallbackUrl" class="block text-xs font-black text-cyan-300">קישור גיבוי Meet:</label>
-                        <input id="settingMeetFallbackUrl" type="url" dir="ltr" placeholder="https://meet.google.com/..." class="w-full px-2.5 py-1.5 rounded-lg bg-black/75 border border-slate-700 text-xs font-bold text-slate-200">
+                    <div>
+                        <label for="settingMeetFallbackUrl" class="block text-xs font-black text-slate-700 mb-1">קישור גיבוי Google Meet:</label>
+                        <input id="settingMeetFallbackUrl" type="url" dir="ltr" placeholder="https://meet.google.com/..." class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-900">
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">זרימה אוטומטית בין שאלות</span>
-                        <input id="settingAutoFlow" type="checkbox" checked class="w-4 h-4 accent-amber-400">
-                    </label>
-                    <div class="flex items-center justify-between gap-3 rounded-2xl bg-emerald-950/35 border border-emerald-400/40 p-3">
-                        <label for="settingAutoAdvanceStages" class="cursor-pointer text-xs font-black text-emerald-200">מעבר אוטומטי בין שלבים</label>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <input id="settingStageSummaryAutoSec" type="number" min="0" max="30" value="10" class="w-12 px-1 py-0.5 rounded-lg bg-black/75 border border-emerald-400/50 text-xs font-black text-center text-yellow-200">
-                            <input id="settingAutoAdvanceStages" type="checkbox" checked class="w-4 h-4 accent-emerald-400 cursor-pointer">
-                        </div>
-                    </div>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">תזמון חכם לשאלות ארוכות</span>
-                        <input id="settingSmartTimers" type="checkbox" checked class="w-4 h-4 accent-amber-400">
-                    </label>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">מסך זוכים ענק (3 קומות)</span>
-                        <input id="settingGiantWinner" type="checkbox" checked class="w-4 h-4 accent-amber-400">
-                    </label>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">קול מנחה האולפן</span>
-                        <input id="settingHostVoice" type="checkbox" checked class="w-4 h-4 accent-amber-400">
-                    </label>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-sky-200">שדרן AI היברידי</span>
-                        <input id="settingHybridAiHost" type="checkbox" checked class="w-4 h-4 accent-sky-400">
-                    </label>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">קולות שמות קבוצות</span>
-                        <input id="settingHouseVoices" type="checkbox" checked class="w-4 h-4 accent-amber-400">
-                    </label>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">עקיצות AI בצחוק</span>
-                        <input id="settingAiRoasts" type="checkbox" checked class="w-4 h-4 accent-fuchsia-400">
-                    </label>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">פתיחת באזזר אוטומטית</span>
-                        <input id="settingAutoBuzzer" type="checkbox" checked class="w-4 h-4 accent-rose-400">
-                    </label>
-                    <label class="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/80 border border-white/10 p-3 cursor-pointer">
-                        <span class="text-xs font-black text-white">כרזת פתיחה לכל שלב</span>
-                        <input id="settingStageBumper" type="checkbox" checked class="w-4 h-4 accent-amber-400">
-                    </label>
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs font-bold text-slate-800">
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingAutoFlow" type="checkbox" checked class="accent-amber-500"> <span>מעבר אוטומטי</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingAutoAdvanceStages" type="checkbox" checked class="accent-amber-500"> <span>מעבר שלבים אוט׳</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingGiantWinner" type="checkbox" checked class="accent-amber-500"> <span>מסך זוכים ענק</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingHostVoice" type="checkbox" checked class="accent-amber-500"> <span>קול מנחה</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingHybridAiHost" type="checkbox" checked class="accent-amber-500"> <span>שדרן AI היברידי</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingAutoBuzzer" type="checkbox" checked class="accent-amber-500"> <span>באזזר אוטומטי</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingSmartTimers" type="checkbox" checked class="accent-amber-500"> <span>טיימר חכם לטקסט</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingHouseVoices" type="checkbox" checked class="accent-amber-500"> <span>קולות שמות</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingAiRoasts" type="checkbox" checked class="accent-amber-500"> <span>עקיצות הומור</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="settingStageBumper" type="checkbox" checked class="accent-amber-500"> <span>כרזת פתיחת שלב</span></label>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-                    <button type="button" onclick="QuestionEditor.resetTimings()" class="pro-action-btn text-xs">אפס לברירת מחדל</button>
-                    <button type="button" onclick="QuestionEditor.saveTimings()" class="pro-cta-primary px-6 py-2.5 text-sm">שמור הגדרות</button>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                    <button type="button" onclick="QuestionEditor.resetTimings()" class="pro-action-btn px-4 py-2 text-xs">
+                        ↺ אפס תזמונים
+                    </button>
+                    <button type="button" onclick="QuestionEditor.saveTimings()" class="pro-cta-primary px-6 py-2.5 text-sm">
+                        💾 שמור הגדרות וסאונד
+                    </button>
                 </div>
             </div>
 
-            <!-- לשונית עריכת שאלות -->
-            <div id="settingsTabQuestions" class="hidden flex-1 flex-col min-h-0 overflow-hidden">
-                <div class="px-5 py-3 border-b border-white/10 bg-black/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <!-- לשונית עריכת שאלות (שלבים 1–7) -->
+            <div id="settingsTabQuestions" class="hidden flex-1 min-h-0 flex-col p-5 space-y-3 overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div id="editorCandleTabs" class="flex flex-wrap items-center gap-1.5"></div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="QuestionEditor.addNewItem()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">+ שאלה</button>
-                        <button type="button" onclick="QuestionEditor.resetCurrentCandle()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-bold transition">שחזר שלב</button>
-                        <button type="button" onclick="QuestionEditor.resetAllQuestions()" class="px-3 py-1.5 rounded-xl bg-rose-950/80 hover:bg-rose-700 text-rose-200 text-xs font-bold transition">שחזר הכול</button>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="QuestionEditor.addNewItem()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition">➕ הוסף פריט</button>
+                        <button type="button" onclick="QuestionEditor.resetCurrentCandle()" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition">↺ שחזר שלב</button>
+                        <button type="button" onclick="QuestionEditor.resetAllQuestions()" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-600 text-rose-800 hover:text-white text-xs font-bold transition">🔄 שחזר הכול</button>
                     </div>
                 </div>
 
-                <div id="editorItemsList" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
-
-                <div class="px-5 py-2.5 border-t border-white/10 bg-black/45 flex items-center justify-between text-xs font-bold shrink-0">
-                    <span id="editorStatusMsg" class="text-emerald-300">נשמר אוטומטית</span>
-                    <button type="button" onclick="QuestionEditor.closeModal()" class="pro-cta-primary py-1.5 px-4 text-xs">סיום ✓</button>
-                </div>
+                <div id="editorStatusMsg" class="text-xs font-black text-emerald-700 shrink-0">כל שינוי נשמר אוטומטית בדפדפן בזמן ההקלדה</div>
+                <div id="editorItemsList" class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1"></div>
             </div>
         </div>
     </div>
 
-    <!-- חלונית 4: אישור כללי -->
-    <div id="customModal" class="fixed inset-0 z-[92] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
-        <div class="premium-card max-w-md w-full rounded-3xl border border-white/15 p-6 text-center space-y-4">
-            <div id="modalIcon" class="text-5xl">🔄</div>
-            <h3 id="modalTitle" class="font-display text-xl font-black text-amber-300"></h3>
-            <p id="modalText" class="text-sm font-bold text-slate-200 leading-relaxed"></p>
-            <div id="modalButtons" class="flex flex-wrap items-center justify-center gap-2.5 pt-2"></div>
-        </div>
-    </div>
-
-    <!-- חלונית 5: מפת קיצורי המקלדת (?) -->
-    <div id="shortcutsModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
-        <div class="premium-card max-w-2xl w-full rounded-3xl border border-white/15 p-6 space-y-4">
-            <div class="flex items-center justify-between pb-2 border-b border-white/10">
-                <h3 class="font-display text-lg font-black text-amber-300">קיצורי מקלדת</h3>
-                <button onclick="GameApp.toggleShortcutsModal(false)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black transition">✕</button>
+    <!-- =====================================================================
+         חלונית 4: קיצורי מקלדת (#shortcutsModal)
+         ===================================================================== -->
+    <div id="shortcutsModal" class="fixed inset-0 z-[89] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+        <div class="premium-card max-w-lg w-full rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+                <h3 class="font-display font-black text-lg text-slate-900">⌨️ קיצורי מקלדת לשליטה מהירה</h3>
+                <button type="button" onclick="GameApp.toggleShortcutsModal(false)" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white font-black text-xs transition">✕</button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-slate-200">
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>עצור / המשך</span><kbd class="kbd-chip">P</kbd></div>
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>הבא / חשוף תשובה</span><kbd class="kbd-chip">Enter</kbd></div>
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>השתק שמע</span><kbd class="kbd-chip">M</kbd></div>
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>החלף תאורה</span><kbd class="kbd-chip">D</kbd></div>
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>הגדרות מתקדמות</span><kbd class="kbd-chip">B</kbd></div>
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>לובי חיבורים</span><kbd class="kbd-chip">L</kbd></div>
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>וידאו חו״ל</span><kbd class="kbd-chip">V</kbd></div>
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10"><span>מסך מלא</span><kbd class="kbd-chip">F</kbd></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-slate-800">
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>עצור / המשך</span><kbd class="kbd-chip">P</kbd></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>הבא / חשוף תשובה</span><kbd class="kbd-chip">Enter</kbd></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>השתק שמע</span><kbd class="kbd-chip">M</kbd></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>הגדרות מתקדמות</span><kbd class="kbd-chip">B</kbd></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>לובי חיבורים</span><kbd class="kbd-chip">L</kbd></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>וידאו חו״ל</span><kbd class="kbd-chip">V</kbd></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>מסך מלא</span><kbd class="kbd-chip">F</kbd></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200"><span>הרצת שאלה מחדש</span><kbd class="kbd-chip">R</kbd></div>
             </div>
         </div>
     </div>
 
-    <!-- חלונית 6: טקס ההודיה והסיום החגיגי -->
-    <div id="finaleCeremonyOverlay" class="fixed inset-0 z-[87] hidden items-center justify-center bg-black/90 backdrop-blur-xl p-4">
-        <div class="studio-gate-card max-w-2xl w-full rounded-[2rem] border border-amber-300/60 p-8 text-center space-y-4">
-            <div id="finaleCardIcon" class="text-6xl animate-bounce">❤️✨</div>
-            <div id="finaleCardStep" class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 font-black text-xs">טקס הסיום</div>
-            <h2 id="finaleCardTitle" class="font-display font-black text-3xl sm:text-4xl text-yellow-200">תודה ענקית!</h2>
-            <p id="finaleCardSubtitle" class="text-base sm:text-xl font-bold text-slate-200 leading-relaxed"></p>
-            <div class="pt-3 flex items-center justify-center gap-3">
-                <button onclick="AudioFX.playSoundboard('applause'); AudioFX.burstGoldSparks(60);" class="pro-cta-primary px-5 py-2.5 text-sm">👏 מחיאות כפיים</button>
-                <button onclick="GameViews.stopFinaleThanksCeremony(true)" class="pro-action-btn px-5 py-2.5 text-sm">סיום</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- חלונית 7: מסך סיום הצצה מבוקרת (DEMO / טיוטה) -->
-    <div id="demoUpgradeModal" class="fixed inset-0 z-[88] hidden items-center justify-center bg-black/88 backdrop-blur-xl p-4">
-        <div class="demo-upgrade-card relative max-w-lg w-full rounded-[2rem] p-7 sm:p-9 text-center space-y-5">
-            <div class="text-5xl">✨🔒</div>
-            <div class="space-y-2">
-                <span class="inline-block px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 font-display font-black text-xs">
-                    סיום 3 שאלות ההצצה
-                </span>
-                <h2 class="font-display font-black text-2xl sm:text-3xl text-white">
-                    אהבתם את החוויה?
-                </h2>
-                <p class="text-sm font-bold text-slate-300 leading-relaxed">
-                    פתחו את האירוע המלא וקבלו את כל 8 השלבים, אשף AI, טלפונים כשרים וקהל עד 250 משתתפים.
-                </p>
-            </div>
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
-                <button type="button" onclick="GameApp.openAccountOrUpgrade()" class="pro-cta-primary gold-sheen w-full sm:w-auto px-7 py-3 text-sm sm:text-base">
-                    פתח אירוע מלא עכשיו
+    <!-- =====================================================================
+         חלונית 5: סיום הצצה מבוקרת / שדרוג לאירוע מלא (#demoUpgradeModal)
+         ===================================================================== -->
+    <div id="demoUpgradeModal" class="fixed inset-0 z-[91] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+        <div class="demo-upgrade-card max-w-lg w-full rounded-[2rem] p-7 text-center space-y-4">
+            <div class="text-5xl">🎉✨</div>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-slate-900">אהבתם את חוויית האולפן?</h3>
+            <p class="text-sm font-bold text-slate-600 leading-relaxed">
+                סיימתם את 3 שאלות ההצצה החינמיות! התחברו עם Google או פתחו את האירוע המלא כדי להפעיל את כל 8 השלבים, צ׳אט מפיק ה-AI וקו הטלפון הכשר.
+            </p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+                <button type="button" onclick="GameApp.openAccountOrUpgrade()" class="pro-cta-primary w-full sm:w-auto px-7 py-3 text-sm sm:text-base">
+                    🚀 פתח את האירוע המלא שלי!
                 </button>
                 <button type="button" onclick="GameApp.closeDemoUpgradeModal()" class="pro-action-btn w-full sm:w-auto px-5 py-3 text-xs sm:text-sm">
-                    חזרה למסך הראשי
+                    חזור להתחלת ההצצה
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         חלונית 6: מודאל אישור מותאם (במקום alert/confirm) (#customModal)
+         ===================================================================== -->
+    <div id="customModal" class="fixed inset-0 z-[93] hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+        <div class="premium-card max-w-md w-full rounded-3xl p-6 text-center space-y-4">
+            <div id="modalIcon" class="text-5xl">🔄</div>
+            <h3 id="modalTitle" class="font-display font-black text-xl text-slate-900">אישור פעולה</h3>
+            <p id="modalText" class="text-sm font-bold text-slate-600"></p>
+            <div id="modalButtons" class="flex items-center justify-center gap-2.5 pt-2"></div>
         </div>
     </div>
 
     <!-- =====================================================================
          מגירת "⚙️ הגדרות מתקדמות ושליטת אולפן" (בסוף ה-DOM + רקע אטום ומעל הכול!)
          ===================================================================== -->
-    <div id="directorDrawerBackdrop" onclick="GameApp.toggleDirectorDrawer(false)" class="fixed inset-0 z-[94] hidden bg-black/60 backdrop-blur-sm"></div>
-    <aside id="directorDrawer" class="director-drawer-panel fixed top-0 left-0 bottom-0 z-[95] bg-[#060b1a] w-80 sm:w-96 max-w-[92vw] flex flex-col border-r border-white/15 shadow-2xl">
-        <div class="flex items-center justify-between px-4 py-3.5 border-b border-white/10 bg-black/50">
+    <div id="directorDrawerBackdrop" onclick="GameApp.toggleDirectorDrawer(false)" class="fixed inset-0 z-[94] hidden bg-black/50 backdrop-blur-sm"></div>
+    <aside id="directorDrawer" class="director-drawer-panel fixed top-0 left-0 bottom-0 z-[95] bg-white w-80 sm:w-96 max-w-[92vw] flex flex-col border-r border-slate-200 shadow-2xl">
+        <div class="flex items-center justify-between px-4 py-3.5 border-b border-slate-200 bg-slate-50">
             <div class="flex items-center gap-2">
                 <span class="text-xl">⚙️</span>
                 <div>
-                    <div class="font-display font-black text-sm text-amber-300">הגדרות מתקדמות (אולפן)</div>
-                    <div class="text-[11px] text-slate-400 font-bold">Auto-DJ, טלפונים, וידאו וקיצורים • מקש B</div>
+                    <div class="font-display font-black text-sm text-amber-700">הגדרות מתקדמות (אולפן)</div>
+                    <div class="text-[11px] text-slate-500 font-bold">Auto-DJ, טלפונים, וידאו וקיצורים • מקש B</div>
                 </div>
             </div>
-            <button onclick="GameApp.toggleDirectorDrawer(false)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-black text-xs transition">✕</button>
+            <button type="button" onclick="GameApp.toggleDirectorDrawer(false)" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white font-black text-xs transition">✕</button>
         </div>
 
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
             <div class="drawer-section space-y-2">
-                <div class="text-[11px] font-black text-amber-300">ניווט, קליקרים ותאורה</div>
+                <div class="text-[11px] font-black text-amber-700">ניווט, קליקרים ותצוגה</div>
                 <div class="grid grid-cols-2 gap-2">
-                    <button id="lobbyNavBtn" onclick="GameApp.toggleDirectorDrawer(false); GameApp.openLobby()"
-                            class="flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-amber-200 text-xs font-black transition">
+                    <button id="lobbyNavBtn" type="button" onclick="GameApp.toggleDirectorDrawer(false); GameApp.openLobby()"
+                            class="flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-amber-800 text-xs font-black transition">
                         <span>🏠 לובי (L)</span>
-                        <span id="headerLobbyCount" class="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-yellow-200 text-[10px]">0/10</span>
+                        <span id="headerLobbyCount" class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px]">0/10</span>
                     </button>
-                    <button id="clickerStatusBtn" onclick="GameApp.toggleDirectorDrawer(false); ClickerHub.openModal()"
-                            class="flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-100 text-xs font-black transition">
+                    <button id="clickerStatusBtn" type="button" onclick="GameApp.toggleDirectorDrawer(false); ClickerHub.openModal()"
+                            class="flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-black transition">
                         <span>📞 קליקרים</span>
                         <span id="clickerStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
                     </button>
-                    <button id="themeToggleBtn" onclick="GameApp.toggleTheme()"
-                            class="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-black text-yellow-200 transition">
-                        🎭 תאורה: אולפן מואר (D)
-                    </button>
-                    <button id="cleanTvToggleBtn" onclick="GameApp.toggleCleanTvMode()"
-                            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-400/45 text-emerald-200 text-xs font-black transition">
+                    <button id="cleanTvToggleBtn" type="button" onclick="GameApp.toggleCleanTvMode()"
+                            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 text-emerald-900 text-xs font-black transition">
                         📺 מסך נקי: פעיל
                     </button>
                     <button type="button" onclick="ClickerHub.copyRemoteLink()"
-                            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-purple-950/80 hover:bg-purple-900 border border-purple-400/45 text-purple-200 text-xs font-black transition">
+                            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 border border-purple-400 text-purple-900 text-xs font-black transition">
                         🛋️ שלט-ספה
                     </button>
                 </div>
                 <button type="button" onclick="GameApp.toggleDirectorDrawer(false); GameApp.runStudioQuickTest()"
-                        class="w-full py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-black transition">
+                        class="w-full py-2 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-400 text-sky-900 text-xs font-black transition">
                     🎬 בדיקת אולפן (30 שנ׳)
                 </button>
             </div>
 
-            <div class="drawer-section space-y-2.5">
-                <div class="text-[11px] font-black text-amber-300">מנחה, סאונד-בורד ושדרן AI</div>
-                <div class="grid grid-cols-3 gap-1.5">
-                    <button onclick="AudioFX.playSoundboard('applause')" class="py-2 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 text-xs font-black transition">👏 כפיים</button>
-                    <button onclick="AudioFX.playSoundboard('drumroll')" class="py-2 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 text-xs font-black transition">🥁 תופים</button>
-                    <button onclick="AudioFX.playSoundboard('fanfare')" class="py-2 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 text-xs font-black transition">🎺 תרועה</button>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="hostToggleBtn" onclick="AudioFX.toggleHostVoice()"
-                            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-black transition">
-                        <span>🎙️</span>
-                        <span id="hostToggleLabel">מנחה פעיל</span>
-                    </button>
-                    <button id="roastQuickToggleBtn" onclick="GameApp.toggleAiRoastsQuick()"
-                            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/60 text-fuchsia-200 text-xs font-black transition">
-                        <span>😈</span>
-                        <span id="roastQuickToggleLabel">עקיצות: פעיל</span>
-                    </button>
-                </div>
-                <button id="hybridAiQuickToggleBtn" onclick="GameApp.toggleHybridAiQuick()"
-                        class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 text-xs font-black transition">
-                    <span id="hybridAiQuickToggleLabel">🤖 שדרן AI היברידי: פעיל</span>
-                    <span id="hybridAiQuickStatusPill" class="px-2 py-0.5 rounded-md bg-black/50 text-[10px]">היברידי</span>
-                </button>
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="GameApp.triggerManualAiCommentary()"
-                            class="py-2 rounded-xl bg-indigo-950/85 hover:bg-indigo-900 border border-indigo-400/55 text-indigo-200 text-xs font-black transition">
-                        🤖 פרשנות AI
-                    </button>
-                    <button onclick="GameApp.triggerManualRoast()"
-                            class="py-2 rounded-xl bg-fuchsia-950/85 hover:bg-fuchsia-900 border border-fuchsia-400/55 text-fuchsia-200 text-xs font-black transition">
-                        😈 עקיצה חיה
-                    </button>
-                </div>
-            </div>
-
+            <!-- Auto-DJ ומוזיקת רקע -->
             <div id="autoDjDrawerSection" class="drawer-section space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-black text-amber-300">Auto-DJ ומוזיקת רקע</span>
-                    <span id="bgmNowPlayingLabel" class="text-[10px] font-black text-emerald-300 truncate max-w-[140px]">מושהה</span>
+                    <span class="text-[11px] font-black text-amber-700">🎧 Auto-DJ ומוזיקת רקע</span>
+                    <span id="bgmNowPlayingLabel" class="text-[10px] font-bold text-slate-500 truncate max-w-[150px]">מושהה</span>
                 </div>
 
                 <div class="flex items-center gap-1.5">
-                    <button id="bgmToggleBtn" onclick="AudioFX.toggleBgm()"
-                            class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-amber-400/25 border border-slate-700 text-xs font-black transition shrink-0">
+                    <button id="bgmToggleBtn" type="button" onclick="AudioFX.toggleBgm()"
+                            class="flex-1 py-1.5 px-2.5 rounded-xl bg-white hover:bg-amber-50 border border-slate-300 text-slate-900 text-xs font-black transition">
                         🎵 <span id="bgmToggleLabel">מוזיקה</span>
                     </button>
-                    <select id="bgmTrackSelect" onchange="AudioFX.selectCloudBgm(this.value, true)"
-                            class="flex-1 min-w-0 px-2 py-2 rounded-xl bg-black/75 border border-slate-700 text-xs font-bold text-slate-200">
-                        <option value="">🎵 טוען רשימת שירים...</option>
-                    </select>
-                    <button onclick="AudioFX.pickBgmFile()" class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black transition shrink-0" title="טען שיר MP3 מהמחשב">📂</button>
+                    <button id="bgmFadeOutBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold transition">
+                        🔇 דעיכה
+                    </button>
+                    <button type="button" onclick="AudioFX.pickBgmFile()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold transition" title="טען MP3 מהמחשב">
+                        📂
+                    </button>
                 </div>
 
-                <div class="flex items-center gap-2 text-xs font-bold text-slate-300">
-                    <span>🔊</span>
-                    <input id="bgmVolumeSlider" type="range" min="5" max="100" value="35" class="flex-1 accent-amber-400">
-                    <span id="bgmVolumePercent" class="w-9 text-left font-display font-black text-amber-300">35%</span>
+                <select id="bgmTrackSelect" onchange="AudioFX.selectCloudBgm(this.value, true)"
+                        class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-900">
+                    <option value="">🎵 טוען רשימת שירים...</option>
+                </select>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-bold text-slate-600">ווליום:</span>
+                    <input id="bgmVolumeSlider" type="range" min="5" max="100" value="35" class="flex-1 accent-amber-500">
+                    <span id="bgmVolumePercent" class="text-[11px] font-black text-slate-800 w-9 text-left">35%</span>
                 </div>
 
-                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold text-slate-200">
-                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleAutoDj" type="checkbox" checked class="accent-amber-400"> <span>Auto-DJ</span></label>
-                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleCandleBgm" type="checkbox" checked class="accent-amber-400"> <span>פסקול לשלב</span></label>
-                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleMidgameTrance" type="checkbox" checked class="accent-amber-400"> <span>טראנס בנר 4</span></label>
-                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleAutoDucking" type="checkbox" checked class="accent-amber-400"> <span>Auto-Duck</span></label>
+                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold text-slate-700">
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleAutoDj" type="checkbox" checked class="accent-amber-500"> <span>Auto-DJ</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleCandleBgm" type="checkbox" checked class="accent-amber-500"> <span>פסקול לשלב</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleMidgameTrance" type="checkbox" checked class="accent-amber-500"> <span>מוזיקת אמצע (שלב 4)</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="toggleAutoDucking" type="checkbox" checked class="accent-amber-500"> <span>Auto-Duck</span></label>
+                </div>
+
+                <div class="grid grid-cols-3 gap-1.5 pt-1">
+                    <button type="button" data-bgm-track="gameplay_loop" class="py-1.5 rounded-lg bg-white border border-slate-300 text-[10px] font-black text-slate-800 hover:bg-amber-50">🎧 רגוע</button>
+                    <button type="button" data-bgm-track="trance" class="py-1.5 rounded-lg bg-white border border-slate-300 text-[10px] font-black text-slate-800 hover:bg-amber-50">🔥 מקפיץ</button>
+                    <button type="button" data-bgm-track="podium_drama" class="py-1.5 rounded-lg bg-white border border-slate-300 text-[10px] font-black text-slate-800 hover:bg-amber-50">🏆 פודיום</button>
+                </div>
+            </div>
+
+            <!-- סאונד-בורד, מנחה ושדרן AI -->
+            <div class="drawer-section space-y-2">
+                <div class="text-[11px] font-black text-amber-700">🎙️ מנחה, סאונד-בורד ושדרן AI</div>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" onclick="AudioFX.playSoundboard('applause')" class="py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-slate-300 text-xs font-black text-slate-800">👏 כפיים</button>
+                    <button type="button" onclick="AudioFX.playSoundboard('drumroll')" class="py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-slate-300 text-xs font-black text-slate-800">🥁 תופים</button>
+                    <button type="button" onclick="AudioFX.playSoundboard('fanfare')" class="py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-slate-300 text-xs font-black text-slate-800">🎺 חצוצרה</button>
                 </div>
 
                 <div class="grid grid-cols-2 gap-1.5">
-                    <button type="button" data-bgm-track="trance" class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-amber-400/20 border border-slate-700 text-[11px] font-black transition">🔥 טראנס</button>
-                    <button type="button" data-bgm-track="gameplay_loop" class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-amber-400/20 border border-slate-700 text-[11px] font-black transition">🎧 רקע שאלות</button>
-                    <button type="button" data-bgm-track="podium_drama" class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-amber-400/20 border border-slate-700 text-[11px] font-black transition">🏆 פודיום</button>
-                    <button id="bgmFadeOutBtn" type="button" class="py-1.5 px-2 rounded-lg bg-rose-950/75 hover:bg-rose-800 border border-rose-500/45 text-rose-200 text-[11px] font-black transition">🔇 לשקט</button>
+                    <button id="hostToggleBtn" type="button" onclick="AudioFX.toggleHostVoice()"
+                            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-100 border border-emerald-400 text-emerald-900 text-xs font-black transition">
+                        🎙️ <span id="hostToggleLabel">מנחה פעיל</span>
+                    </button>
+                    <button type="button" onclick="GameApp.toggleAiRoastsQuick()"
+                            class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-black transition">
+                        😈 <span id="roastQuickToggleLabel">עקיצות: פעיל</span>
+                    </button>
                 </div>
+
+                <button type="button" onclick="GameApp.toggleHybridAiQuick()"
+                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-fuchsia-50 hover:bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-900 text-xs font-black transition">
+                    <span id="hybridAiQuickToggleLabel">🤖 שדרן AI היברידי: פעיל</span>
+                    <span id="hybridAiQuickStatusPill" class="px-2 py-0.5 rounded-full bg-white text-[10px] border border-fuchsia-300">היברידי</span>
+                </button>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" onclick="GameApp.triggerManualAiCommentary()" class="py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-300 text-blue-800 text-xs font-black transition">🎙️ פרשנות AI</button>
+                    <button type="button" onclick="GameApp.triggerManualRoast()" class="py-1.5 rounded-xl bg-white hover:bg-purple-50 border border-slate-300 text-purple-800 text-xs font-black transition">😈 זרוק עקיצה</button>
+                </div>
+
+                <button id="drawerFinaleCeremonyBtn" type="button" onclick="GameApp.startFinaleCeremony()"
+                        class="w-full py-2 rounded-xl bg-rose-100 hover:bg-rose-200 border border-rose-300 text-rose-900 text-xs font-black transition">
+                    ❤️ טקס סיום והודיה
+                </button>
             </div>
 
+            <!-- וידאו, קיצורים ואיפוס -->
             <div class="drawer-section space-y-2">
-                <div class="flex items-center justify-between text-[11px] font-black text-cyan-300">
-                    <span>וידאו חי לחו״ל</span>
-                    <span id="overseasPlayersCountText" class="text-slate-300">חו״ל (0)</span>
-                </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <button onclick="GameApp.toggleDirectorDrawer(false); ClickerHub.toggleVideoPip(true)"
-                            class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/45 text-cyan-200 text-xs font-black transition">
-                        <span id="videoHeaderDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-                        <span>חלון וידאו (V)</span>
+                    <button type="button" onclick="GameApp.toggleDirectorDrawer(false); ClickerHub.toggleVideoPip(true)"
+                            class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-300 text-cyan-900 text-xs font-black transition">
+                        <span id="videoHeaderDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span>🎥 וידאו (V)</span>
                     </button>
-                    <button onclick="GameApp.toggleDirectorDrawer(false); ClickerHub.toggleTalkWithOverseas()"
-                            class="py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black transition">
-                        דבר עם חו״ל
-                    </button>
-                </div>
-            </div>
-
-            <div class="drawer-section space-y-2">
-                <div class="text-[11px] font-black text-slate-300">תזמונים, קיצורים וטקס סיום</div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="GameApp.toggleDirectorDrawer(false); QuestionEditor.openModal('timings')"
-                            class="py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-amber-200 text-xs font-black transition">
-                        ✈️ טייס אוטומטי
-                    </button>
-                    <button onclick="GameApp.toggleDirectorDrawer(false); GameApp.toggleShortcutsModal(true)"
-                            class="py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-200 text-xs font-black transition">
+                    <button type="button" onclick="GameApp.toggleDirectorDrawer(false); GameApp.toggleShortcutsModal(true)"
+                            class="py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-black transition">
                         ⌨️ קיצורים (?)
                     </button>
-                    <button id="drawerFinaleCeremonyBtn" onclick="GameApp.startFinaleCeremony()"
-                            class="py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/60 text-yellow-200 text-xs font-black transition">
-                        ❤️ טקס סיום
-                    </button>
-                    <button onclick="GameApp.toggleFullscreen()"
-                            class="py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-200 text-xs font-black transition">
-                        ⛶ מסך מלא (F)
-                    </button>
                 </div>
+                <button type="button" onclick="GameApp.toggleDirectorDrawer(false); GameApp.openResetModal()"
+                        class="w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-600 border border-rose-300 text-rose-700 hover:text-white text-xs font-black transition">
+                    🔄 איפוס ניקוד והתקדמות
+                </button>
             </div>
         </div>
     </aside>
 
     <!-- =====================================================================
-         פאנל אזור אישי נשלף (בסוף ה-DOM + רקע אטום ומעל הכול!)
+         פאנל אזור אישי נשלף (בסוף ה-DOM + רקע אטום בהיר ומעל הכול!)
          ===================================================================== -->
     <div id="proAccountBackdrop" onclick="GameApp.toggleAccountDrawer(false)" class="pro-account-backdrop fixed inset-0 z-[95]"></div>
-    <aside id="proAccountDrawer" class="pro-account-drawer fixed top-0 left-0 bottom-0 z-[96] bg-[#060b1a]" aria-label="אזור אישי">
+    <aside id="proAccountDrawer" class="pro-account-drawer fixed top-0 left-0 bottom-0 z-[96] bg-white" aria-label="אזור אישי">
         <div class="pro-account-header">
-            <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-2.5 min-w-0">
                 <div id="proDrawerAvatar" class="pro-avatar-circle w-10 h-10 text-base">א</div>
                 <div class="min-w-0 leading-tight">
                     <div class="flex items-center gap-1.5">
-                        <div id="proDrawerUserName" class="font-display font-black text-sm truncate">אורח באולפן</div>
-                        <span id="proDrawerAdminBadge" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[10px]">מנהל</span>
+                        <span id="proDrawerUserName" class="font-display font-black text-sm text-slate-900 truncate">מצב אורח</span>
+                        <span id="proDrawerAdminBadge" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">מנהל</span>
                     </div>
-                    <div id="proDrawerUserEmail" class="text-[11px] font-bold text-slate-400 truncate" dir="ltr">התחבר לשמירת האירועים שלך</div>
+                    <div id="proDrawerUserEmail" class="text-[11px] font-bold text-slate-500 truncate" dir="ltr">התחבר עם Google לשמירת האירוע</div>
                 </div>
             </div>
-            <button type="button" onclick="GameApp.toggleAccountDrawer(false)"
-                    class="w-8 h-8 rounded-xl bg-white/10 hover:bg-rose-500 hover:text-white font-black text-xs transition shrink-0">
-                ✕
-            </button>
+            <button type="button" onclick="GameApp.toggleAccountDrawer(false)" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white font-black text-xs transition shrink-0">✕</button>
         </div>
 
         <div class="flex-1 overflow-y-auto p-4 space-y-3.5">
@@ -1147,35 +1076,31 @@
                 <div class="pro-tile-title">
                     <span>האירועים שלי</span>
                     <button id="proToggleNewEventBtn" type="button" onclick="GameApp.toggleNewEventForm()"
-                            class="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 text-[11px] font-black transition">
+                            class="hidden text-[11px] font-black text-blue-700 hover:underline">
                         + אירוע חדש
                     </button>
                 </div>
 
                 <form id="proNewEventForm" onsubmit="GameApp.createQuickWorkspaceEvent(event)" class="hidden flex items-center gap-1.5">
-                    <input id="proNewEventTitleInput" type="text" maxlength="60" required
-                           placeholder="שם האירוע (למשל: בר מצווה דניאל)"
-                           class="pro-auth-input text-right text-xs py-2 px-3 flex-1">
-                    <button id="proCreateEventSubmitBtn" type="submit"
-                            class="pro-cta-primary py-2 px-3 text-xs shrink-0">
-                        צור
-                    </button>
+                    <input id="proNewEventTitleInput" type="text" maxlength="60" required placeholder="שם האירוע החדש..."
+                           class="pro-auth-input text-right text-xs py-1.5 px-3 flex-1">
+                    <button id="proCreateEventSubmitBtn" type="submit" class="pro-cta-primary py-1.5 px-3 text-xs shrink-0">צור</button>
                 </form>
 
                 <div id="proMyEventsList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
             </div>
 
-            <!-- אריח 2: שאלות ו-AI -->
+            <!-- אריח 2: מפיק AI ותוכן -->
             <div class="pro-tile-card space-y-2">
                 <div class="pro-tile-title">
-                    <span>שאלות ותוכן</span>
+                    <span>מפיק AI ותוכן</span>
                 </div>
                 <button type="button" onclick="GameApp.toggleAccountDrawer(false); QuestionEditor.openModal('ai_wizard')"
                         class="pro-cta-primary w-full py-2.5 text-sm">
                     <svg class="pro-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"></path>
                     </svg>
-                    <span>בנה לי משחק ב-AI (60 שנ׳)</span>
+                    <span>🤖 צ׳אט מפיק AI (כל 8 השלבים)</span>
                 </button>
                 <button type="button" onclick="GameApp.toggleAccountDrawer(false); QuestionEditor.openModal('questions')"
                         class="pro-action-btn w-full py-2 text-xs">
@@ -1183,13 +1108,13 @@
                 </button>
             </div>
 
-            <!-- אריח 3: מראה ואווירה -->
+            <!-- אריח 3: שם האירוע ומשתתפים -->
             <div class="pro-tile-card space-y-3">
                 <div class="pro-tile-title">
-                    <span>מראה ואווירה</span>
+                    <span>שם האירוע ומשתתפים</span>
                     <button type="button" onclick="GameApp.toggleAccountDrawer(false); QuestionEditor.openModal('event')"
-                            class="text-[11px] font-bold text-sky-300 hover:underline">
-                        קבוצות ולוגו
+                            class="text-[11px] font-bold text-blue-700 hover:underline">
+                        תפאורה, קבוצות ולוגו
                     </button>
                 </div>
 
@@ -1204,16 +1129,7 @@
                 </div>
 
                 <div class="space-y-1">
-                    <div class="text-[11px] font-bold text-slate-400">תאורת מסך</div>
-                    <div class="pro-seg-control">
-                        <button type="button" data-pro-theme="studio" onclick="GameApp.toggleTheme('studio')" class="pro-seg-btn is-active">אולפן</button>
-                        <button type="button" data-pro-theme="daylight" onclick="GameApp.toggleTheme('daylight')" class="pro-seg-btn">בהיר</button>
-                        <button type="button" data-pro-theme="obsidian" onclick="GameApp.toggleTheme('obsidian')" class="pro-seg-btn">כהה</button>
-                    </div>
-                </div>
-
-                <div class="space-y-1">
-                    <div class="text-[11px] font-bold text-slate-400">משתתפים</div>
+                    <div class="text-[11px] font-bold text-slate-600">משתתפים</div>
                     <div class="pro-seg-control cols-2">
                         <button type="button" data-pro-pmode="teams" onclick="GameApp.setWorkspaceParticipantMode('teams')" class="pro-seg-btn is-active">קבוצות (2–20)</button>
                         <button type="button" data-pro-pmode="individuals" onclick="GameApp.setWorkspaceParticipantMode('individuals')" class="pro-seg-btn">קהל גדול (עד 250)</button>
@@ -1221,51 +1137,44 @@
                 </div>
             </div>
 
-            <!-- אריח 4: החבילה שלי -->
+            <!-- אריח 4: חבילה וחשבון -->
             <div class="pro-tile-card space-y-2.5">
                 <div class="pro-tile-title">
-                    <span>החשבון שלי</span>
-                    <span id="proPlanStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">פעיל</span>
+                    <span>החבילה שלי</span>
+                    <span id="proPlanStatusBadge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">מצב הצצה</span>
                 </div>
 
-                <div class="flex flex-col gap-2">
-                    <button id="proAdminUnlockBtn" type="button" onclick="GameApp.unlockCurrentEventAsAdmin()"
-                            class="hidden pro-cta-primary w-full py-2 text-xs">
-                        שחרר אירוע מלא (מנהל)
-                    </button>
-                    <a id="proUpgradePlanBtn" href="mailto:or.haerua.app@gmail.com?subject=שדרוג%20לאירוע%20מלא%20באור%20האירוע"
-                       class="hidden pro-cta-primary w-full py-2 text-xs">
-                        שדרג לפתיחה מלאה של כל 8 השלבים
-                    </a>
-                    <button id="proOpenAuthBtn" type="button" onclick="GameApp.openProAuthOverlay()"
-                            class="pro-action-btn w-full py-2 text-xs">
-                        התחבר עם Google
-                    </button>
-                    <button id="proLogoutBtn" type="button" onclick="GameApp.logoutAccount()"
-                            class="hidden pro-action-btn w-full py-2 text-xs text-rose-300 hover:border-rose-400/60">
-                        התנתק מהחשבון
-                    </button>
-                </div>
+                <button id="proAdminUnlockBtn" type="button" onclick="GameApp.unlockCurrentEventAsAdmin()"
+                        class="hidden w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow transition">
+                    🔓 שחרר אירוע מלא (מנהל)
+                </button>
+
+                <a id="proUpgradePlanBtn" href="mailto:or.haerua.app@gmail.com"
+                   class="hidden pro-cta-primary w-full py-2 text-xs text-center">
+                    💳 שדרג לאירוע מלא
+                </a>
+
+                <button id="proOpenAuthBtn" type="button" onclick="GameApp.openProAuthOverlay()"
+                        class="pro-cta-primary w-full py-2.5 text-xs">
+                    🔐 התחבר עם Google / מייל
+                </button>
+
+                <button id="proLogoutBtn" type="button" onclick="GameApp.logoutAccount()"
+                        class="hidden pro-action-btn w-full py-2 text-xs text-rose-700">
+                    יציאה מהחשבון
+                </button>
             </div>
         </div>
 
-        <div class="p-3.5 border-t border-white/10 flex items-center justify-between gap-2">
-            <button type="button" onclick="GameApp.toggleAccountDrawer(false); GameApp.toggleDirectorDrawer(true)"
-                    class="pro-action-btn flex-1 py-2 text-xs">
-                <svg class="pro-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                </svg>
-                <span>הגדרות מתקדמות</span>
-            </button>
-            <button type="button" onclick="GameApp.toggleAccountDrawer(false); GameApp.openResetModal()"
-                    class="pro-action-btn py-2 px-3 text-xs text-rose-300" title="איפוס ניקוד">
-                איפוס
+        <div class="p-3 border-t border-slate-200 bg-slate-50">
+            <button type="button" onclick="GameApp.toggleDirectorDrawer(true)"
+                    class="pro-action-btn w-full py-2 text-xs">
+                ⚙️ הגדרות מתקדמות (Auto-DJ, קליקרים ווידאו)
             </button>
         </div>
     </aside>
 
-    <!-- טעינת מודולי ה-JavaScript לפי סדר חוזה החיבור v6.0 Pro -->
+    <!-- טעינת מודולי ה-JavaScript לפי סדר חוזה החיבור v7.0 Pro -->
     <script src="js/data.js"></script>
     <script src="js/audio.js"></script>
     <script src="js/clickers.js"></script>

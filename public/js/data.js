@@ -28,7 +28,13 @@
         dramatic: 950
     };
 
-    const VALID_THEMES = ['studio', 'daylight', 'obsidian'];
+    const AI_TONE_STYLES = [
+        { id: 'balanced', label: '🎭 מיקס מאוזן (מומלץ!)' },
+        { id: 'sarcastic', label: '😈 עוקצני ומצחיק' },
+        { id: 'cynical', label: '😏 ציני-שנון' },
+        { id: 'heartwarming', label: '💖 מחבר ומרגש' },
+        { id: 'supportive', label: '🎉 מפרגן וחגיגי' }
+    ];
 
     const TEAM_ICON_PALETTE = [
         '👑', '🎶', '📜', '💖', '📚', '✈️', '👨‍🍳', '🤖', '🚴‍♂️', '🏙️',
@@ -48,7 +54,7 @@
 
     function detectRoomCodeFromUrl() {
         try {
-            const pathMatch = /^\/studio\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
+            const pathMatch = /^\/(?:studio|app)\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
             if (pathMatch && pathMatch[1]) {
                 return pathMatch[1].trim();
             }
@@ -127,79 +133,28 @@
     }
 
     // =========================================================================
-    // 1. פרופילי טייס אוטומטי מלא למשפחה (v5.0 – לוחצים פליי ויושבים על הספה!)
-    // =========================================================================
-    const AUTOPILOT_PRESETS = {
-        energetic: {
-            id: 'energetic',
-            label: '✈️ טייס אוטומטי קצבי (מומלץ!)',
-            shortLabel: 'קצבי',
-            icon: '✈️',
-            desc: 'זורם לבד מקצה לקצה בלי לקום מהספה • 7 שנ׳ קריאה, 10 שנ׳ מענה ומעבר אוטומטי בין שלבים',
-            readDelaySec: 7,
-            answerDurationSec: 10,
-            revealDurationSec: 4,
-            animSpeed: 'fast',
-            autoFlow: true,
-            autoAdvanceStages: true,
-            stageSummaryAutoSec: 10,
-            autoBuzzer: true
-        },
-        relaxed: {
-            id: 'relaxed',
-            label: '🌿 טייס אוטומטי משפחתי רגוע',
-            shortLabel: 'רגוע',
-            icon: '🌿',
-            desc: 'יותר זמן לקרוא ולצחוק יחד • 10 שנ׳ קריאה, 15 שנ׳ מענה, 6 שנ׳ תוצאות ומעבר אוטומטי רגוע',
-            readDelaySec: 10,
-            answerDurationSec: 15,
-            revealDurationSec: 6,
-            animSpeed: 'normal',
-            autoFlow: true,
-            autoAdvanceStages: true,
-            stageSummaryAutoSec: 14,
-            autoBuzzer: true
-        },
-        manual: {
-            id: 'manual',
-            label: '👆 שליטה ידנית (למנחה)',
-            shortLabel: 'ידני',
-            icon: '👆',
-            desc: 'המנחה מעביר כל שאלה ושלב בקצב אישי (Enter או משלט-הספה)',
-            readDelaySec: 8,
-            answerDurationSec: 12,
-            revealDurationSec: 5,
-            animSpeed: 'normal',
-            autoFlow: false,
-            autoAdvanceStages: false,
-            stageSummaryAutoSec: 0,
-            autoBuzzer: false
-        }
-    };
-
-    // =========================================================================
-    // 2. מנוע ערכות נושא לאירועים לכל השנה (Event Theme Presets)
+    // 2. מנוע ערכות נושא לאירועים לכל השנה (אוניברסלי כברירת מחדל + תפאורה לפי בחירה)
     // =========================================================================
     const EVENT_PRESETS = {
-        hanukkah: {
-            id: 'hanukkah',
-            label: '🕎 חנוכה – המרוץ לאור',
-            shortLabel: 'חנוכה',
-            icon: '🕎',
-            layout: 'menorah',
-            stageUnitName: 'נר',
-            stageUnitPlural: 'נרות',
-            stageActionVerb: 'הדליקו',
-            stageDoneTag: 'הודלק ✓',
-            unitIcon: '🕯️',
-            titleDefault: 'המרוץ לאור',
-            subtitleDefault: 'משפחת תורג׳מן',
-            honoreeDefault: 'נועה',
-            greetingBanner: '✨ חנוכה שמח! ✨',
-            homeHeading: 'בחרו נר להדלקה – המרוץ לאור! 🕎',
-            shamashTitle: 'השמש הראשי',
-            accentClass: 'from-yellow-200 via-amber-300 to-orange-400',
-            stageCountLabel: '8 נרות'
+        universal: {
+            id: 'universal',
+            label: '✨ אוניברסלי – שעשועון חי לכל אירוע',
+            shortLabel: 'אוניברסלי',
+            icon: '✨',
+            layout: 'festive_grid',
+            stageUnitName: 'שלב',
+            stageUnitPlural: 'שלבים',
+            stageActionVerb: 'פתחו',
+            stageDoneTag: 'הושלם ✓',
+            unitIcon: '⚡',
+            titleDefault: 'אור האירוע',
+            subtitleDefault: 'שעשועון קליקרים חי',
+            honoreeName: 'כוכב הערב',
+            greetingBanner: '✨ ברוכים הבאים למשחק החי! ✨',
+            homeHeading: 'בחרו שלב וצאו לדרך! ✨',
+            shamashTitle: 'השלב הבא',
+            accentClass: 'from-blue-700 via-indigo-600 to-amber-500',
+            stageCountLabel: '8 שלבים'
         },
         sheva_brachot: {
             id: 'sheva_brachot',
@@ -274,17 +229,37 @@
             unitIcon: '🏆',
             titleDefault: 'המרוץ לגביע',
             subtitleDefault: 'ערב גיבוש ואתגר חי',
-            honoreeDefault: 'האלופים',
+            honoreeName: 'האלופים',
             greetingBanner: '🏆 שידור חי – המרוץ לגביע! 🏆',
             homeHeading: 'בחרו מקצה תחרותי – המרוץ לגביע! 🏆',
             shamashTitle: 'הגביע הגדול',
-            accentClass: 'from-cyan-200 via-amber-300 to-yellow-400',
+            accentClass: 'from-cyan-600 via-emerald-600 to-amber-500',
             stageCountLabel: '8 מקצים'
+        },
+        hanukkah: {
+            id: 'hanukkah',
+            label: '🕎 חנוכה – המרוץ לאור',
+            shortLabel: 'חנוכה',
+            icon: '🕎',
+            layout: 'menorah',
+            stageUnitName: 'נר',
+            stageUnitPlural: 'נרות',
+            stageActionVerb: 'הדליקו',
+            stageDoneTag: 'הודלק ✓',
+            unitIcon: '🕯️',
+            titleDefault: 'המרוץ לאור',
+            subtitleDefault: 'חגיגת חנוכה משפחתית',
+            honoreeName: 'כוכבי החג',
+            greetingBanner: '✨ חנוכה שמח! ✨',
+            homeHeading: 'בחרו נר להדלקה – המרוץ לאור! 🕎',
+            shamashTitle: 'השמש הראשי',
+            accentClass: 'from-amber-600 via-orange-500 to-yellow-500',
+            stageCountLabel: '8 נרות'
         }
     };
 
     // =========================================================================
-    // 3. הגדרות ברירת מחדל v5.0 (כולל טייס אוטומטי, תאורה מוארת ומצב יחידים)
+    // 3. הגדרות ברירת מחדל v7.0 (תאורה בהירה קבועה + אוניברסלי כברירת מחדל)
     // =========================================================================
     const DEFAULT_SETTINGS = {
         readDelaySec: 8,
@@ -294,15 +269,15 @@
         phoneNumber: '077-532-9536',
         phoneExt: '7',
         familyPin: IS_DEMO_ROOM ? '1234' : ACTIVE_ROOM_CODE,
-        theme: 'studio',                // v5.0: ברירת מחדל מוארת וחדה ('studio' | 'daylight' | 'obsidian')
+        theme: 'bright',
         bgmVolume: 0.35,
         hostVolume: 1.0,
         meetFallbackUrl: '',
         autoFlow: true,
-        autoAdvanceStages: true,        // v5.0: מעבר אוטומטי גם בסיום כל שלב (טייס אוטומטי מלא!)
-        stageSummaryAutoSec: 10,        // ספירה לאחור במצעד המהפכים לפני השלב הבא
-        autopilotPreset: 'energetic',   // 'energetic' | 'relaxed' | 'manual'
-        participantMode: 'teams',       // 'teams' (2–20 קבוצות) | 'individuals' (עד 250 שחקנים!)
+        autoAdvanceStages: true,
+        stageSummaryAutoSec: 10,
+        autopilotPreset: 'energetic',
+        participantMode: 'teams',
         giantWinnerEnabled: true,
         hostVoiceEnabled: true,
         autoBuzzer: true,
@@ -313,13 +288,13 @@
         cleanTvMode: true,
         serverUrl: detectDefaultServerUrl(),
 
-        // מיתוג ואירוע דינמי
-        eventPreset: IS_PRIVATE_HOME_ROOM ? 'hanukkah' : 'birthday_barmitzvah',
-        eventTitle: IS_PRIVATE_HOME_ROOM ? 'המרוץ לאור' : (IS_DEMO_ROOM ? 'אור האירוע – הצצה חיה!' : 'המרוץ לשמחה'),
-        eventSubtitle: IS_PRIVATE_HOME_ROOM ? 'משפחת תורג׳מן' : (IS_DEMO_ROOM ? 'מצב הדגמה אינטראקטיבי (3 שאלות)' : 'ערב משפחתי חגיגי'),
+        // מיתוג ואירוע דינמי (אוניברסלי לכל חדר חדש; חנוכה רק בחדר 2026 או לפי בחירה)
+        eventPreset: IS_PRIVATE_HOME_ROOM ? 'hanukkah' : 'universal',
+        eventTitle: IS_PRIVATE_HOME_ROOM ? 'המרוץ לאור' : (IS_DEMO_ROOM ? 'אור האירוע – הצצה חיה!' : 'אור האירוע'),
+        eventSubtitle: IS_PRIVATE_HOME_ROOM ? 'משפחת תורג׳מן' : (IS_DEMO_ROOM ? 'מצב הדגמה אינטראקטיבי (3 שאלות)' : 'שעשועון קליקרים חי'),
         honoreeName: IS_PRIVATE_HOME_ROOM ? 'נועה' : 'כוכב הערב',
-        stageUnitName: IS_PRIVATE_HOME_ROOM ? 'נר' : 'תחנה',
-        stageUnitPlural: IS_PRIVATE_HOME_ROOM ? 'נרות' : 'תחנות',
+        stageUnitName: IS_PRIVATE_HOME_ROOM ? 'נר' : 'שלב',
+        stageUnitPlural: IS_PRIVATE_HOME_ROOM ? 'נרות' : 'שלבים',
         customLogoDataUrl: '',
         commercialMode: !IS_PRIVATE_HOME_ROOM
     };
@@ -609,10 +584,10 @@
                 {
                     id: 'comm_s5_q1',
                     tag: 'חידת מחשבה #1',
-                    question: 'כמה נרות חנוכה (כולל השמש) מדליקים בסך הכול בכל 8 ימי החג?',
-                    options: ['36 נרות', '40 נרות', '44 נרות', '48 נרות'],
-                    correct: '3',
-                    explanation: '44 נרות (36 נרות מצווה + 8 שמשים)! 🕯️✨',
+                    question: 'אם במרוץ אתם עוקפים את המשתתף שנמצא במקום השני — באיזה מקום אתם נמצאים עכשיו?',
+                    options: ['במקום הראשון!', 'במקום השני!', 'במקום השלישי!', 'תלוי כמה מהר רצים'],
+                    correct: '2',
+                    explanation: 'במקום השני! עקפתם את מקום 2 אז תפסתם את מקומו 😄🎯',
                     points: 20,
                     isGolden: false,
                     isPoll: false
@@ -1737,8 +1712,9 @@
     }
 
     function getActiveEventPreset() {
-        const id = (state.settings && state.settings.eventPreset) || 'hanukkah';
-        return deepClone(EVENT_PRESETS[id] || EVENT_PRESETS.hanukkah);
+        const fallbackId = IS_PRIVATE_HOME_ROOM ? 'hanukkah' : 'universal';
+        const id = (state.settings && state.settings.eventPreset) || fallbackId;
+        return deepClone(EVENT_PRESETS[id] || EVENT_PRESETS[fallbackId] || EVENT_PRESETS.universal);
     }
 
     function getEventBranding() {
@@ -1882,7 +1858,7 @@
         merged.phoneNumber = String(merged.phoneNumber || '077-532-9536').trim() || '077-532-9536';
         merged.phoneExt = String(merged.phoneExt || '7').trim() || '7';
         merged.familyPin = String(merged.familyPin || (IS_DEMO_ROOM ? '1234' : ACTIVE_ROOM_CODE)).trim() || '2026';
-        merged.theme = VALID_THEMES.includes(merged.theme) ? merged.theme : 'studio';
+        merged.theme = 'bright';
         merged.bgmVolume = Math.max(0.05, Math.min(1, Number(merged.bgmVolume ?? 0.35)));
         merged.hostVolume = Math.max(0.1, Math.min(1, Number(merged.hostVolume ?? 1.0)));
         merged.meetFallbackUrl = String(merged.meetFallbackUrl || '').trim();
@@ -1901,7 +1877,7 @@
         merged.cleanTvMode = merged.cleanTvMode !== false;
 
         if (!EVENT_PRESETS[merged.eventPreset]) {
-            merged.eventPreset = IS_PRIVATE_HOME_ROOM ? 'hanukkah' : 'birthday_barmitzvah';
+            merged.eventPreset = IS_PRIVATE_HOME_ROOM ? 'hanukkah' : 'universal';
         }
         const activePreset = EVENT_PRESETS[merged.eventPreset];
         merged.eventTitle = String(merged.eventTitle || activePreset.titleDefault).trim().slice(0, 60) || activePreset.titleDefault;
@@ -2452,6 +2428,48 @@
         return state.stages;
     }
 
+    /**
+     * הטמעת משחק שלם של כל 8 השלבים שנוצר בצ׳אט מפיק ה-AI (v7.0)
+     * mode: 'replace' (מחליף את תוכן כל 8 השלבים) | 'append' (מוסיף לשאלות הקיימות)
+     */
+    function applyFull8StageGame(stagesPayload, mode = 'replace') {
+        if (!stagesPayload || typeof stagesPayload !== 'object') return false;
+        const isReplace = mode !== 'append';
+
+        for (let stageNum = 1; stageNum <= 7; stageNum++) {
+            const incoming = stagesPayload[`stage${stageNum}`];
+            const target = getStage(stageNum);
+            if (!incoming || !target) continue;
+
+            if (typeof incoming.title === 'string' && incoming.title.trim()) {
+                target.title = incoming.title.trim().slice(0, 50);
+            }
+            if (Array.isArray(incoming.items) && incoming.items.length > 0) {
+                const cloned = deepClone(incoming.items);
+                target.items = isReplace
+                    ? cloned
+                    : (Array.isArray(target.items) ? target.items.concat(cloned) : cloned);
+            }
+        }
+
+        const incoming8 = stagesPayload.stage8;
+        const target8 = getStage(8);
+        if (incoming8 && target8) {
+            if (typeof incoming8.title === 'string' && incoming8.title.trim()) {
+                target8.title = incoming8.title.trim().slice(0, 50);
+            }
+            if (Number(incoming8.bonusPoints) > 0) {
+                target8.bonusPoints = Math.max(5, Math.min(50, Number(incoming8.bonusPoints)));
+            }
+            if (Array.isArray(incoming8.choices) && incoming8.choices.length >= 2) {
+                target8.choices = deepClone(incoming8.choices.slice(0, 2));
+            }
+        }
+
+        saveStages();
+        return true;
+    }
+
     function getLitCandles() {
         return state.litCandles;
     }
@@ -2708,7 +2726,7 @@
         ACTIVE_ROOM_CODE,
         IS_PRIVATE_HOME_ROOM,
         IS_DEMO_ROOM,
-        VALID_THEMES: VALID_THEMES.slice(),
+        AI_TONE_STYLES: deepClone(AI_TONE_STYLES),
         TEAM_ICON_PALETTE: deepClone(TEAM_ICON_PALETTE),
         TEAM_COLOR_PALETTE: deepClone(TEAM_COLOR_PALETTE),
         AUTOPILOT_PRESETS: deepClone(AUTOPILOT_PRESETS),
@@ -2776,6 +2794,7 @@
         saveStages,
         resetStage,
         resetAllStages,
+        applyFull8StageGame,
 
         getLitCandles,
         isCandleLit,

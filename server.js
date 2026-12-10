@@ -1,19 +1,16 @@
 /**
  * ============================================================================
- * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני והאולפן – "אור האירוע" (v6.0 Pro)
+ * שרת הקליקרים, הלובי החי, הווידאו הדו-כיווני ומפיק ה-AI – "אור האירוע" (v7.0 Pro)
  * קובץ: server.js (גרסה מלאה, נקייה ומאוזנת – 0 תלויות npm חדשות)
  *
- * שדרוגי v6.0 Pro (חוויית לקוח אפס-חיכוך):
- * 1. מנוע Workspace Bootstrap אוטומטי: התחברות ב-Google או OTP יוצרת אוטומטית
- *    מרחב משחק אישי ללקוח מאחורי הקלעים ומכניסה אותו ישר לאולפן (בלי "פתיחת חדר"!)
- * 2. API נקי לפאנל האזור האישי בתוך האולפן:
- *    - GET/POST /api/workspace/bootstrap (טעינה אוטומטית של האירוע הפעיל + האירועים שלי)
- *    - POST /api/workspace/new-event (פתיחת אירוע נוסף בשם אחד בלבד)
- *    - POST /api/workspace/event/:roomCode/update (שינוי שם/סוג/מצב משתתפים בקליק)
- * 3. ממשק לקוח אחד מאוחד: /app ו-/studio פותחים את האולפן המאוחד, ו-/portal מפנה
- *    אוטומטית לתוך האולפן עם פאנל האזור האישי פתוח (ולמנהל נשמרת גישה קלאסית ב-/portal?classic=1)
- * 4. שימור 100% של כל המנוע הקיים: חדר 2026, DEMO, ימות המשיח, קהל עד 250,
- *    WebRTC, שדרן AI היברידי, אשף AI, Resend Email, וגיבוי ענן Upstash Redis
+ * שדרוגי v7.0 Pro:
+ * 1. מנוע צ׳אט מפיק AI (POST /api/ai/chat-interview): מראיין את המארח בעברית טבעית,
+ *    אוסף שמות, קבוצות, סיפורים פנימיים ובחירת סגנון (עוקצני/ציני/מחבר/מפרגן/מיקס)
+ * 2. מנוע הפקת 8 שלבים מלאים (POST /api/ai/build-full-game): מייצר משחק שלם לכל 8 השלבים
+ *    כולל שאלות, תשובות, הסברים, סקרים, באזזר, תעודות, משימות גלגל ובחירת גמר
+ * 3. ברירת מחדל אוניברסלית ('universal') לכל חדר/אירוע חדש (ללא חנוכה עד שנבחר)
+ * 4. שימור 100% של כל המנוע הקיים: חדר 2026, DEMO (מוגן מדריסה), Google Auth, OTP,
+ *    Workspace Bootstrap, ימות המשיח, קהל עד 250, WebRTC, שדרן AI וגיבוי Redis
  * ============================================================================
  */
 
@@ -28,7 +25,14 @@ const cors = require('cors');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({
+    limit: '3mb',
+    verify: (req, res, buf) => {
+        if (buf && buf.length) {
+            req.rawBody = buf.toString('utf8');
+        }
+    }
+}));
 app.use(express.urlencoded({ extended: true }));
 
 // מגן Rate-Limiting קל ל-API (לא מגביל את /yemot או /health)
@@ -55,7 +59,6 @@ const AUDIO_BGM_DIR = path.join(PUBLIC_DIR, 'audio', 'bgm');
 const AUDIO_HOST_DIR = path.join(PUBLIC_DIR, 'audio', 'host');
 const AUDIO_HOUSES_DIR = path.join(PUBLIC_DIR, 'audio', 'houses');
 
-// הגשת קבצים סטטיים מתיקיית public/ (index: false כדי ש-GET / ינותב חכם לדף הנחיתה או לאולפן)
 app.use(express.static(PUBLIC_DIR, { index: false }));
 
 const server = http.createServer(app);
@@ -73,13 +76,12 @@ const YEMOT_INVALID_ROOM_PROMPT = String(
     process.env.YEMOT_INVALID_ROOM_PROMPT || 't-קוד המשחק לא נמצא, נא לנסות שוב'
 ).trim();
 
-const PHONE_ROOM_MEMORY_TTL_MS = 12 * 60 * 60 * 1000; // 12 שעות זיכרון לשיחה שהתנתקה
-const IDLE_ROOM_TTL_MS = 24 * 60 * 60 * 1000;         // ניקוי חדרים זמניים ללא בעלים אחרי 24 שעות חוסר פעילות
+const PHONE_ROOM_MEMORY_TTL_MS = 12 * 60 * 60 * 1000;
+const IDLE_ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 const DEMO_ROOM_CODE = 'DEMO';
-const MAX_PLAYERS = 250;                              // תמיכה בקהל גדול עד 250 משתתפים במקביל!
-const MAX_PREVIEW_QUESTIONS = 3;                      // הגבלת הצצה ל-3 שאלות ב-DEMO ובטיוטה טרם תשלום
+const MAX_PLAYERS = 250;
+const MAX_PREVIEW_QUESTIONS = 3;
 
-// הגדרות התחברות Google, הרשאות מנהל ושליחת מיילים אוטומטית (0 תלויות npm)
 const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
 const SUPPORT_EMAIL = String(process.env.SUPPORT_EMAIL || 'or.haerua.app@gmail.com').trim();
 const ADMIN_EMAILS = String(process.env.ADMIN_EMAIL || SUPPORT_EMAIL)
@@ -87,153 +89,263 @@ const ADMIN_EMAILS = String(process.env.ADMIN_EMAIL || SUPPORT_EMAIL)
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 const AUTH_SECRET = String(
-    process.env.AUTH_SECRET || process.env.BILLING_WEBHOOK_SECRET || 'or_haerua_v6_hmac_secret_2026'
+    process.env.AUTH_SECRET || process.env.BILLING_WEBHOOK_SECRET || 'or_haerua_v7_hmac_secret_2026'
 ).trim();
 const RESEND_API_KEY = String(process.env.RESEND_API_KEY || '').trim();
 const MAIL_FROM = String(process.env.MAIL_FROM || 'אור האירוע <onboarding@resend.dev>').trim();
 
-// הגדרות גיבוי ענן Upstash Redis REST + Fallback מקומי (0 תלויות npm)
 const UPSTASH_REDIS_REST_URL = String(process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
 const UPSTASH_REDIS_REST_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
 const REDIS_SNAPSHOT_KEY = String(process.env.REDIS_SNAPSHOT_KEY || 'hanukkah_saas_rooms_snapshot_v50').trim();
 const LOCAL_SNAPSHOT_PATH = path.join(__dirname, '.rooms_snapshot.json');
 
-// הגדרות סליקה ישראלית (Grow / CardCom / Bit)
 const BILLING_WEBHOOK_SECRET = String(process.env.BILLING_WEBHOOK_SECRET || '').trim();
+const DODO_WEBHOOK_SECRET = String(process.env.DODO_WEBHOOK_SECRET || '').trim();
+const DODO_PRODUCT_WEB_249 = String(process.env.DODO_PRODUCT_WEB_249 || '').trim();
+const DODO_PRODUCT_STUDIO_499 = String(process.env.DODO_PRODUCT_STUDIO_499 || '').trim();
+const DODO_PRODUCT_PRO_1690 = String(process.env.DODO_PRODUCT_PRO_1690 || '').trim();
+const DODO_CHECKOUT_WEB_249 = String(process.env.DODO_CHECKOUT_WEB_249 || '').trim();
+const DODO_CHECKOUT_STUDIO_499 = String(process.env.DODO_CHECKOUT_STUDIO_499 || '').trim();
+const DODO_CHECKOUT_PRO_1690 = String(process.env.DODO_CHECKOUT_PRO_1690 || '').trim();
+
 const PLAN_CATALOG = {
-    web_249: { id: 'web_249', name: 'חבילת סמארטפון וחו״ל (Web)', priceNis: 249, yemotEnabled: false, aiHostEnabled: false },
-    studio_499: { id: 'studio_499', name: 'חבילת אולפן פרימיום (כשר + AI)', priceNis: 499, yemotEnabled: true, aiHostEnabled: true },
-    pro_1690: { id: 'pro_1690', name: 'מנוי מפיקים ומוסדות (שנתי)', priceNis: 1690, yemotEnabled: true, aiHostEnabled: true }
+    web_249: {
+        id: 'web_249',
+        name: 'חבילת סמארטפון וחו״ל (Web)',
+        priceNis: 249,
+        yemotEnabled: false,
+        aiHostEnabled: false,
+        dodoProductId: DODO_PRODUCT_WEB_249,
+        checkoutUrl: DODO_CHECKOUT_WEB_249
+    },
+    studio_499: {
+        id: 'studio_499',
+        name: 'חבילת אולפן פרימיום (כשר + AI)',
+        priceNis: 499,
+        yemotEnabled: true,
+        aiHostEnabled: true,
+        dodoProductId: DODO_PRODUCT_STUDIO_499,
+        checkoutUrl: DODO_CHECKOUT_STUDIO_499
+    },
+    pro_1690: {
+        id: 'pro_1690',
+        name: 'מנוי מפיקים ומוסדות (שנתי)',
+        priceNis: 1690,
+        yemotEnabled: true,
+        aiHostEnabled: true,
+        dodoProductId: DODO_PRODUCT_PRO_1690,
+        checkoutUrl: DODO_CHECKOUT_PRO_1690
+    }
 };
 
-// הגדרות מנוע השדרן ההיברידי ואשף ה-AI
+// מעקב תשלומי Dodo Payments למניעת עיבוד כפול + מנויים שנתיים פעילים (Pro Annual)
+const processedDodoPayments = new Map();
+const proAnnualSubscribers = new Map();
+
+function isProAnnualEmail(email) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean) return false;
+    const rec = proAnnualSubscribers.get(clean);
+    if (!rec) return false;
+    if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) {
+        proAnnualSubscribers.delete(clean);
+        return false;
+    }
+    return true;
+}
+
+function resolveDodoPlan(productId, amount) {
+    const pid = String(productId || '').trim();
+    if (pid && DODO_PRODUCT_PRO_1690 && pid === DODO_PRODUCT_PRO_1690) return PLAN_CATALOG.pro_1690;
+    if (pid && DODO_PRODUCT_STUDIO_499 && pid === DODO_PRODUCT_STUDIO_499) return PLAN_CATALOG.studio_499;
+    if (pid && DODO_PRODUCT_WEB_249 && pid === DODO_PRODUCT_WEB_249) return PLAN_CATALOG.web_249;
+    const num = Number(amount || 0);
+    if (num >= 1500) return PLAN_CATALOG.pro_1690;
+    if (num >= 400) return PLAN_CATALOG.studio_499;
+    return PLAN_CATALOG.web_249;
+}
+
+function verifyDodoWebhookSignature(rawBody, webhookId, webhookTimestamp, webhookSignature, secret) {
+    try {
+        if (!rawBody || !webhookId || !webhookTimestamp || !webhookSignature || !secret) {
+            return false;
+        }
+        const cleanSecret = secret.startsWith('whsec_') ? secret.slice(6) : secret;
+        const secretBytes = Buffer.from(cleanSecret, 'base64');
+        const signedContent = `${webhookId}.${webhookTimestamp}.${rawBody}`;
+        const expectedSig = crypto
+            .createHmac('sha256', secretBytes)
+            .update(signedContent, 'utf8')
+            .digest('base64');
+        const expectedBuf = Buffer.from(expectedSig, 'utf8');
+
+        return String(webhookSignature)
+            .trim()
+            .split(/\s+/)
+            .some((part) => {
+                const pieces = part.split(',');
+                const sigVal = pieces.length > 1 ? pieces[1] : pieces[0];
+                if (!sigVal) return false;
+                const incomingBuf = Buffer.from(sigVal.trim(), 'utf8');
+                return incomingBuf.length === expectedBuf.length && crypto.timingSafeEqual(incomingBuf, expectedBuf);
+            });
+    } catch (err) {
+        return false;
+    }
+}
+
+// ============================================================================
+// 1B. קבועי AI, ערכות נושא, סגנונות טון וקבוצות ברירת מחדל
+// ============================================================================
 const GEMINI_API_KEY = String(process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_TEXT_MODEL = String(process.env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash').trim();
 const GEMINI_TTS_MODEL = String(process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts').trim();
 const GEMINI_VOICE_NAME = String(process.env.GEMINI_VOICE_NAME || 'Fenrir').trim();
-const MAX_AI_CLIPS_PER_ROOM = 90;
+const MAX_AI_CLIPS_PER_ROOM = 70;
 
-const DEFAULT_HOUSES = [
-    { id: 1, name: 'אבא, אמא ונועה', shortName: 'אבא ואמא', icon: '👑', color: '#f59e0b', score: 0 },
-    { id: 2, name: 'הדסה ואליאב', shortName: 'הדסה ואליאב', icon: '🎶', color: '#3b82f6', score: 0 },
-    { id: 3, name: 'שרה ומשה', shortName: 'שרה ומשה', icon: '📜', color: '#10b981', score: 0 },
-    { id: 4, name: 'הודיה', shortName: 'הודיה', icon: '💖', color: '#ec4899', score: 0 },
-    { id: 5, name: 'ישראל מאיר וחנה', shortName: 'ישראל וחנה', icon: '📚', color: '#8b5cf6', score: 0 },
-    { id: 6, name: 'יוסף חיים', shortName: 'יוסף חיים', icon: '✈️', color: '#06b6d4', score: 0 },
-    { id: 7, name: 'שלמה יצחק', shortName: 'שלמה יצחק', icon: '👨‍🍳', color: '#f97316', score: 0 },
-    { id: 8, name: 'פנחס מנחם ומרית', shortName: 'פנחס ומרית', icon: '🤖', color: '#6366f1', score: 0 },
-    { id: 9, name: 'חווה ושמואל', shortName: 'חווה ושמואל', icon: '🚴‍♂️', color: '#14b8a6', score: 0 },
-    { id: 10, name: 'אבישג ושמעון', shortName: 'אבישג ושמעון', icon: '🏙️', color: '#e11d48', score: 0 }
-];
+const WEB_VIRTUAL_PHONE_PREFIX = '05999700';
+const WEB_LARGE_VIRTUAL_PREFIX = '059996';
 
-// תבנית קבוצות נקייה לחדרים מסחריים חדשים ולחדר ההדגמה DEMO (ללא מידע פרטי)
-const DEFAULT_COMMERCIAL_TEAMS = [
-    { id: 1, name: 'קבוצה 1 • האלופים', shortName: 'קבוצה 1', icon: '👑', color: '#f59e0b', score: 0 },
-    { id: 2, name: 'קבוצה 2 • הכוכבים', shortName: 'קבוצה 2', icon: '🌟', color: '#3b82f6', score: 0 },
-    { id: 3, name: 'קבוצה 3 • הברקים', shortName: 'קבוצה 3', icon: '⚡', color: '#10b981', score: 0 },
-    { id: 4, name: 'קבוצה 4 • המנצחים', shortName: 'קבוצה 4', icon: '🏆', color: '#ec4899', score: 0 },
-    { id: 5, name: 'קבוצה 5 • האריות', shortName: 'קבוצה 5', icon: '🦁', color: '#8b5cf6', score: 0 },
-    { id: 6, name: 'קבוצה 6 • המטאורים', shortName: 'קבוצה 6', icon: '🚀', color: '#06b6d4', score: 0 },
-    { id: 7, name: 'קבוצה 7 • השמחים', shortName: 'קבוצה 7', icon: '🎉', color: '#f97316', score: 0 },
-    { id: 8, name: 'קבוצה 8 • היהלומים', shortName: 'קבוצה 8', icon: '💎', color: '#6366f1', score: 0 }
-];
+const VALID_EVENT_PRESETS = new Set([
+    'universal',
+    'sheva_brachot',
+    'birthday_barmitzvah',
+    'holidays',
+    'gibush_corporate',
+    'hanukkah'
+]);
+
+const AI_TONE_STYLES = {
+    balanced: {
+        id: 'balanced',
+        label: '🎭 מיקס מאוזן (מומלץ!)',
+        promptGuidance: 'שילוב מאוזן ושמח של הומור קליל, עקיצות עדינות ומכבדות, וגם רגעים מרגשים ומפרגנים.'
+    },
+    sarcastic: {
+        id: 'sarcastic',
+        label: '😈 עוקצני ומצחיק',
+        promptGuidance: 'הומור עוקצני, חד ומצחיק בסגנון סטנדאפ משפחתי חברי — ירידות קלילות ואוהבות על הרגלים ופדיחות, תמיד ברוח טובה ומכבדת.'
+    },
+    cynical: {
+        id: 'cynical',
+        label: '😏 ציני-שנון',
+        promptGuidance: 'הומור ציני-יבש, שנון ומתוחכם עם תשובות מלכודת מפתיעות והסברים חדים עם קריצה.'
+    },
+    heartwarming: {
+        id: 'heartwarming',
+        label: '💖 מחבר ומרגש',
+        promptGuidance: 'טון חם, מרגש ומחבר המדגיש אהבה, זיכרונות יפים, הוקרת תודה וחיבור עמוק בין המשתתפים.'
+    },
+    supportive: {
+        id: 'supportive',
+        label: '🎉 מפרגן וחגיגי',
+        promptGuidance: 'אווירה חגיגית, מרימה ומפרגנת במיוחד המתאימה לכל הגילאים ולמשפחות וקהילות שמרניות.'
+    }
+};
 
 const INDIVIDUAL_ICON_PALETTE = [
-    '🌟', '🔥', '🚀', '🎯', '🦁', '⚡', '💎', '🎵',
-    '🏆', '🌈', '🎉', '👑', '🦊', '🐼', '🎸', '🏅'
+    '🌟', '🦁', '🎯', '🔥', '🏆', '🎉', '💎', '🚀', '🌈', '🎵',
+    '👑', '⚡', '🦅', '🍀', '🎈', '☀️', '🎸', '🏅', '🧭', '✨'
 ];
 
 const INDIVIDUAL_COLOR_PALETTE = [
-    '#f59e0b', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6', '#06b6d4',
-    '#f97316', '#6366f1', '#14b8a6', '#e11d48', '#eab308', '#22c55e',
-    '#0ea5e9', '#a855f7'
+    '#f59e0b', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6',
+    '#06b6d4', '#f97316', '#6366f1', '#14b8a6', '#e11d48',
+    '#eab308', '#22c55e', '#0ea5e9', '#a855f7', '#f43f5e'
 ];
 
-// קידומות טלפון וירטואליות לסימולטור ולקליקרים בסמארטפון (/play) – עד 250+ משתתפים
-const WEB_VIRTUAL_PHONE_PREFIX = '05999900';
-const WEB_LARGE_VIRTUAL_PREFIX = '059998';
+const DEFAULT_HOUSES = [
+    { id: 1, name: 'אבא, אמא ונועה', shortName: 'אבא ואמא', icon: '👑', color: '#f59e0b', score: 0, phones: [] },
+    { id: 2, name: 'הדסה ואליאב', shortName: 'הדסה ואליאב', icon: '🎶', color: '#3b82f6', score: 0, phones: [] },
+    { id: 3, name: 'שרה ומשה', shortName: 'שרה ומשה', icon: '📜', color: '#10b981', score: 0, phones: [] },
+    { id: 4, name: 'הודיה', shortName: 'הודיה', icon: '💖', color: '#ec4899', score: 0, phones: [] },
+    { id: 5, name: 'ישראל מאיר וחנה', shortName: 'ישראל וחנה', icon: '📚', color: '#8b5cf6', score: 0, phones: [] },
+    { id: 6, name: 'יוסף חיים', shortName: 'יוסף חיים', icon: '✈️', color: '#06b6d4', score: 0, phones: [] },
+    { id: 7, name: 'שלמה יצחק', shortName: 'שלמה יצחק', icon: '👨‍🍳', color: '#f97316', score: 0, phones: [] },
+    { id: 8, name: 'פנחס מנחם ומרית', shortName: 'פנחס ומרית', icon: '🤖', color: '#6366f1', score: 0, phones: [] },
+    { id: 9, name: 'חווה ושמואל', shortName: 'חווה ושמואל', icon: '🚴‍♂️', color: '#14b8a6', score: 0, phones: [] },
+    { id: 10, name: 'אבישג ושמעון', shortName: 'אבישג ושמעון', icon: '🏙️', color: '#e11d48', score: 0, phones: [] }
+];
+
+const DEFAULT_COMMERCIAL_TEAMS = [
+    { id: 1, name: 'קבוצה 1 • האלופים', shortName: 'קבוצה 1', icon: '👑', color: '#f59e0b', score: 0, phones: [] },
+    { id: 2, name: 'קבוצה 2 • הכוכבים', shortName: 'קבוצה 2', icon: '🌟', color: '#3b82f6', score: 0, phones: [] },
+    { id: 3, name: 'קבוצה 3 • הברקים', shortName: 'קבוצה 3', icon: '⚡', color: '#10b981', score: 0, phones: [] },
+    { id: 4, name: 'קבוצה 4 • המנצחים', shortName: 'קבוצה 4', icon: '🏆', color: '#ec4899', score: 0, phones: [] },
+    { id: 5, name: 'קבוצה 5 • האריות', shortName: 'קבוצה 5', icon: '🦁', color: '#8b5cf6', score: 0, phones: [] },
+    { id: 6, name: 'קבוצה 6 • המטאורים', shortName: 'קבוצה 6', icon: '🚀', color: '#06b6d4', score: 0, phones: [] },
+    { id: 7, name: 'קבוצה 7 • השמחים', shortName: 'קבוצה 7', icon: '🎉', color: '#f97316', score: 0, phones: [] },
+    { id: 8, name: 'קבוצה 8 • היהלומים', shortName: 'קבוצה 8', icon: '💎', color: '#6366f1', score: 0, phones: [] }
+];
 
 // ============================================================================
-// 2. מנוע החדרים המבודדים (Multi-Room Engine – Map<roomCode, RoomSession>)
+// 2. מנהל החדרים המבודדים (Multi-Room Engine) + גיבוי חי (Redis / Local)
 // ============================================================================
 const activeRooms = new Map();
-const phoneToRoomMemory = new Map(); // normalizedPhone -> { roomCode, updatedAt }
+const phoneToRoomMemory = new Map();
 const lastCheerByClient = new WeakMap();
 let clientIdSequence = 1;
+let persistTimer = null;
+let lastPersistMode = 'memory';
+let lastPersistAt = 0;
 
 function sanitizeRoomCode(raw) {
     return String(raw || '').replace(/[^0-9A-Za-z_-]/g, '').trim().slice(0, 12);
 }
 
+function normalizeEventPreset(raw, isDefaultPrivate = false) {
+    const clean = String(raw || '').trim();
+    if (VALID_EVENT_PRESETS.has(clean)) return clean;
+    return isDefaultPrivate ? 'hanukkah' : 'universal';
+}
+
 function generateUniqueRoomCode() {
     for (let attempt = 0; attempt < 50; attempt++) {
         const candidate = String(1000 + Math.floor(Math.random() * 9000));
-        if (!activeRooms.has(candidate) && candidate !== DEFAULT_ROOM_CODE && candidate !== DEMO_ROOM_CODE) {
+        if (!activeRooms.has(candidate) && candidate !== DEFAULT_ROOM_CODE) {
             return candidate;
         }
     }
-    return String(100000 + Math.floor(Math.random() * 900000));
+    return `R${Date.now().toString(36).slice(-5).toUpperCase()}`;
 }
 
-/**
- * יוצר אובייקט חדר מבודד לחלוטין (RoomSession) עבור לקוח/אירוע
- */
-function createRoomSession(roomCode, options = {}) {
+function createRoomSession(roomCode, opts = {}) {
     const code = sanitizeRoomCode(roomCode) || generateUniqueRoomCode();
-    const now = Date.now();
-    const isMainPrivateRoom = code === DEFAULT_ROOM_CODE;
-    const isDemoRoom = Boolean(options.isDemo || code === DEMO_ROOM_CODE);
-    const participantMode = options.participantMode === 'individuals' ? 'individuals' : 'teams';
-    const isPaid = Boolean(options.paid || isMainPrivateRoom);
-    const isPreviewOnly = options.previewOnly !== undefined
-        ? Boolean(options.previewOnly)
-        : (isDemoRoom || !isPaid);
-
-    let initialHouses;
-    if (Array.isArray(options.houses)) {
-        initialHouses = options.houses.map((h) => ({ ...h, phones: Array.isArray(h.phones) ? h.phones.slice() : [] }));
-    } else if (participantMode === 'individuals') {
-        initialHouses = [];
-    } else if (isMainPrivateRoom) {
-        initialHouses = DEFAULT_HOUSES.map((h) => ({ ...h, phones: [] }));
-    } else {
-        initialHouses = DEFAULT_COMMERCIAL_TEAMS.map((h) => ({ ...h, phones: [] }));
-    }
+    const isDefaultPrivate = code === DEFAULT_ROOM_CODE;
+    const isDemo = Boolean(opts.isDemo || code.toUpperCase() === DEMO_ROOM_CODE);
+    const participantMode = opts.participantMode === 'individuals' ? 'individuals' : 'teams';
+    const baseTeams = participantMode === 'individuals'
+        ? []
+        : (isDefaultPrivate ? DEFAULT_HOUSES : DEFAULT_COMMERCIAL_TEAMS).map((h) => ({ ...h, phones: [] }));
 
     const room = {
         code,
-        hostTitle: String(
-            options.hostTitle ||
-            (isMainPrivateRoom ? 'משפחת תורג׳מן (חדר ראשי)' : isDemoRoom ? 'חדר הצצה חי (DEMO)' : 'האירוע שלי')
-        ).slice(0, 60),
-        eventPreset: String(options.eventPreset || (isMainPrivateRoom ? 'hanukkah' : 'birthday_barmitzvah')).slice(0, 32),
-        honoreeName: String(options.honoreeName || '').slice(0, 40),
+        hostTitle: String(opts.hostTitle || (isDefaultPrivate ? 'משפחת תורג׳מן (חדר ראשי)' : 'האירוע שלי')).trim().slice(0, 60),
+        eventPreset: normalizeEventPreset(opts.eventPreset, isDefaultPrivate),
+        honoreeName: String(opts.honoreeName || '').trim().slice(0, 40),
         participantMode,
-        plan: String(options.plan || 'studio_499'),
-        paid: isPaid,
-        previewOnly: isPreviewOnly,
-        maxPreviewQuestions: MAX_PREVIEW_QUESTIONS,
-        isDemo: isDemoRoom,
-        ownerEmail: String(options.ownerEmail || '').trim().toLowerCase().slice(0, 80),
-        createdAt: now,
-        lastActivityAt: now,
-        lobbyBroadcastTimer: null,
+        ownerEmail: String(opts.ownerEmail || '').trim().toLowerCase(),
+        plan: PLAN_CATALOG[opts.plan] ? opts.plan : 'studio_499',
+        paid: Boolean(opts.paid || isDefaultPrivate),
+        previewOnly: isDemo ? true : (opts.previewOnly !== undefined ? Boolean(opts.previewOnly) : !Boolean(opts.paid || isDefaultPrivate)),
+        isDemo,
+        maxPreviewQuestions: Number(opts.maxPreviewQuestions || MAX_PREVIEW_QUESTIONS),
+        createdAt: Number(opts.createdAt || Date.now()),
+        lastActivityAt: Number(opts.lastActivityAt || Date.now()),
 
         gameState: {
-            pin: String(options.pin || (isMainPrivateRoom ? (process.env.FAMILY_PIN || '2026') : code)).trim(),
-            phoneNumber: String(options.phoneNumber || process.env.GAME_PHONE || '077-532-9536').trim(),
-            phoneExt: String(options.phoneExt || process.env.GAME_EXT || '7').trim(),
-            meetFallbackUrl: String(options.meetFallbackUrl || process.env.MEET_FALLBACK_URL || '').trim(),
+            pin: String(opts.pin || (isDemo ? '1234' : code)).trim(),
+            phoneNumber: String(opts.phoneNumber || '077-532-9536').trim(),
+            phoneExt: String(opts.phoneExt || '7').trim(),
+            meetFallbackUrl: String(opts.meetFallbackUrl || '').trim(),
             participantMode,
-            houses: initialHouses,
-            phoneToHouseId: new Map(), // normalizedPhone -> houseId
-
             showPaused: false,
             pausedAt: null,
             pauseReason: '',
-
+            houses: baseTeams,
+            phoneToHouseId: new Map(),
             screen: {
-                phase: 'idle', // idle | reading | answering | revealed | buzzer_waiting | buzzer_locked | podium
+                phase: 'idle',
                 stageId: null,
                 stageTitle: '',
                 stageTheme: '',
@@ -246,7 +358,7 @@ function createRoomSession(roomCode, options = {}) {
                 durationSec: 10,
                 readDelaySec: 8,
                 extraTimeLabel: '',
-                phaseStartedAt: null,
+                phaseStartedAt: 0,
                 paused: false,
                 pauseReason: '',
                 reveal: null,
@@ -258,19 +370,19 @@ function createRoomSession(roomCode, options = {}) {
             active: false,
             paused: false,
             pausedAt: null,
-            mode: 'quiz', // 'quiz' | 'buzzer'
+            mode: 'quiz',
             roundId: null,
             questionTitle: '',
-            startTime: null,
+            startTime: 0,
             correctAnswer: null,
             responsesByPhone: new Map(),
             responsesByHouseId: new Map()
         },
 
-        activeYemotCalls: new Map(),
         phonePresenceMap: new Map(),
+        activeYemotCalls: new Map(),
         recentYemotEvents: [],
-
+        lobbyBroadcastTimer: null,
         aiVoiceCache: new Map(),
         aiPrecacheInFlight: false
     };
@@ -282,19 +394,24 @@ function createRoomSession(roomCode, options = {}) {
 function getRoom(roomCode) {
     const code = sanitizeRoomCode(roomCode);
     if (!code) return null;
-    const room = activeRooms.get(code) || null;
-    if (room) room.lastActivityAt = Date.now();
-    return room;
+    if (activeRooms.has(code)) {
+        const found = activeRooms.get(code);
+        found.lastActivityAt = Date.now();
+        return found;
+    }
+    const upper = code.toUpperCase();
+    if (activeRooms.has(upper)) {
+        const found = activeRooms.get(upper);
+        found.lastActivityAt = Date.now();
+        return found;
+    }
+    return null;
 }
 
-function getOrCreateRoom(roomCode, options = {}) {
-    const code = sanitizeRoomCode(roomCode) || DEFAULT_ROOM_CODE;
-    const existing = activeRooms.get(code);
-    if (existing) {
-        existing.lastActivityAt = Date.now();
-        return existing;
-    }
-    return createRoomSession(code, options);
+function getOrCreateRoom(roomCode) {
+    const existing = getRoom(roomCode);
+    if (existing) return existing;
+    return createRoomSession(roomCode || DEFAULT_ROOM_CODE);
 }
 
 function getClientRoom(ws) {
@@ -303,11 +420,9 @@ function getClientRoom(ws) {
 
 function rememberPhoneRoom(phone, roomCode) {
     const clean = normalizePhone(phone);
-    if (!clean || clean === 'unknown' || clean.length < 7) return;
-    phoneToRoomMemory.set(clean, {
-        roomCode: String(roomCode),
-        updatedAt: Date.now()
-    });
+    const code = sanitizeRoomCode(roomCode);
+    if (!clean || clean === 'unknown' || !code) return;
+    phoneToRoomMemory.set(clean, { roomCode: code, updatedAt: Date.now() });
 }
 
 function getRememberedRoomForPhone(phone) {
@@ -319,53 +434,40 @@ function getRememberedRoomForPhone(phone) {
         phoneToRoomMemory.delete(clean);
         return null;
     }
-    const room = getRoom(rec.roomCode);
-    if (!room) {
-        phoneToRoomMemory.delete(clean);
-        return null;
-    }
-    return room;
+    return getRoom(rec.roomCode);
 }
 
-// ============================================================================
-// 2B. מנוע גיבוי ושחזור חדרים אוטומטי (Upstash Redis REST + קובץ מקומי)
-// ============================================================================
-let persistTimer = null;
-let lastPersistAt = null;
-let lastPersistMode = 'none';
-
-function serializeRoomsSnapshot() {
+function buildRoomsSnapshot() {
     const roomsArr = [];
-    activeRooms.forEach((room) => {
-        if (room.isDemo) return;
+    activeRooms.forEach((r) => {
+        if (r.isDemo) return;
         roomsArr.push({
-            code: room.code,
-            hostTitle: room.hostTitle,
-            eventPreset: room.eventPreset,
-            honoreeName: room.honoreeName,
-            participantMode: room.participantMode || 'teams',
-            plan: room.plan,
-            paid: Boolean(room.paid),
-            previewOnly: Boolean(room.previewOnly),
-            ownerEmail: room.ownerEmail,
-            createdAt: room.createdAt,
-            lastActivityAt: room.lastActivityAt,
-            gameState: {
-                pin: room.gameState.pin,
-                phoneNumber: room.gameState.phoneNumber,
-                phoneExt: room.gameState.phoneExt,
-                meetFallbackUrl: room.gameState.meetFallbackUrl,
-                houses: room.gameState.houses,
-                phoneToHouseEntries: Array.from(room.gameState.phoneToHouseId.entries())
-            }
+            code: r.code,
+            hostTitle: r.hostTitle,
+            eventPreset: r.eventPreset,
+            honoreeName: r.honoreeName,
+            participantMode: r.participantMode || 'teams',
+            ownerEmail: r.ownerEmail || '',
+            plan: r.plan,
+            paid: Boolean(r.paid),
+            previewOnly: Boolean(r.previewOnly),
+            createdAt: r.createdAt,
+            lastActivityAt: r.lastActivityAt,
+            pin: r.gameState.pin,
+            phoneNumber: r.gameState.phoneNumber,
+            phoneExt: r.gameState.phoneExt,
+            meetFallbackUrl: r.gameState.meetFallbackUrl || '',
+            houses: r.gameState.houses,
+            phoneToHouseEntries: Array.from(r.gameState.phoneToHouseId.entries())
         });
     });
 
     return {
-        version: '6.0-pro',
+        version: '7.0-pro',
         savedAt: Date.now(),
         rooms: roomsArr,
-        phoneToRoomEntries: Array.from(phoneToRoomMemory.entries())
+        phoneToRoomEntries: Array.from(phoneToRoomMemory.entries()),
+        proAnnualEntries: Array.from(proAnnualSubscribers.entries())
     };
 }
 
@@ -374,38 +476,46 @@ function applyRoomsSnapshot(snapshot) {
     let restoredCount = 0;
 
     snapshot.rooms.forEach((saved) => {
-        if (!saved || !saved.code || saved.code === DEMO_ROOM_CODE) return;
-        const room = getOrCreateRoom(saved.code, {
+        if (!saved || !saved.code || String(saved.code).toUpperCase() === DEMO_ROOM_CODE) return;
+        const room = getRoom(saved.code) || createRoomSession(saved.code, {
             hostTitle: saved.hostTitle,
             eventPreset: saved.eventPreset,
             honoreeName: saved.honoreeName,
-            participantMode: saved.participantMode || 'teams',
+            participantMode: saved.participantMode,
+            ownerEmail: saved.ownerEmail,
             plan: saved.plan,
             paid: saved.paid,
             previewOnly: saved.previewOnly,
-            ownerEmail: saved.ownerEmail,
-            pin: saved.gameState && saved.gameState.pin,
-            phoneNumber: saved.gameState && saved.gameState.phoneNumber,
-            phoneExt: saved.gameState && saved.gameState.phoneExt,
-            meetFallbackUrl: saved.gameState && saved.gameState.meetFallbackUrl
+            pin: saved.pin,
+            phoneNumber: saved.phoneNumber,
+            phoneExt: saved.phoneExt,
+            meetFallbackUrl: saved.meetFallbackUrl,
+            createdAt: saved.createdAt,
+            lastActivityAt: saved.lastActivityAt
         });
-        if (saved.createdAt) room.createdAt = saved.createdAt;
-        if (saved.lastActivityAt) room.lastActivityAt = saved.lastActivityAt;
 
-        if (saved.gameState) {
-            if (Array.isArray(saved.gameState.houses) && (saved.gameState.houses.length >= 2 || room.participantMode === 'individuals')) {
-                room.gameState.houses = saved.gameState.houses;
-            }
-            if (Array.isArray(saved.gameState.phoneToHouseEntries)) {
-                room.gameState.phoneToHouseId.clear();
-                saved.gameState.phoneToHouseEntries.forEach(([phone, hId]) => {
-                    const clean = normalizePhone(phone);
-                    if (clean !== 'unknown' && hId) {
-                        room.gameState.phoneToHouseId.set(clean, Number(hId));
-                        rememberPhoneRoom(clean, room.code);
-                    }
-                });
-            }
+        room.hostTitle = saved.hostTitle || room.hostTitle;
+        room.eventPreset = normalizeEventPreset(saved.eventPreset, room.code === DEFAULT_ROOM_CODE);
+        room.honoreeName = saved.honoreeName || '';
+        room.participantMode = saved.participantMode === 'individuals' ? 'individuals' : 'teams';
+        room.ownerEmail = String(saved.ownerEmail || '').trim().toLowerCase();
+        room.plan = PLAN_CATALOG[saved.plan] ? saved.plan : room.plan;
+        room.paid = Boolean(saved.paid || room.code === DEFAULT_ROOM_CODE);
+        room.previewOnly = saved.previewOnly !== undefined ? Boolean(saved.previewOnly) : !room.paid;
+        room.gameState.participantMode = room.participantMode;
+        if (saved.pin) room.gameState.pin = String(saved.pin);
+        if (saved.phoneNumber) room.gameState.phoneNumber = String(saved.phoneNumber);
+        if (saved.phoneExt) room.gameState.phoneExt = String(saved.phoneExt);
+        if (typeof saved.meetFallbackUrl === 'string') room.gameState.meetFallbackUrl = saved.meetFallbackUrl;
+
+        if (Array.isArray(saved.houses)) {
+            room.gameState.houses = saved.houses;
+        }
+        room.gameState.phoneToHouseId.clear();
+        if (Array.isArray(saved.phoneToHouseEntries)) {
+            saved.phoneToHouseEntries.forEach(([p, hId]) => {
+                if (p && hId) room.gameState.phoneToHouseId.set(String(p), Number(hId));
+            });
         }
         restoredCount += 1;
     });
@@ -418,18 +528,21 @@ function applyRoomsSnapshot(snapshot) {
         });
     }
 
+    if (Array.isArray(snapshot.proAnnualEntries)) {
+        snapshot.proAnnualEntries.forEach(([emailKey, rec]) => {
+            if (emailKey && rec && (!rec.expiresAt || Number(rec.expiresAt) > Date.now())) {
+                proAnnualSubscribers.set(String(emailKey).toLowerCase(), rec);
+            }
+        });
+    }
+
     return restoredCount;
 }
 
 async function persistRoomsSnapshotNow() {
-    const payloadStr = JSON.stringify(serializeRoomsSnapshot());
-    try {
-        fs.writeFileSync(LOCAL_SNAPSHOT_PATH, payloadStr, 'utf8');
-        lastPersistAt = Date.now();
-        lastPersistMode = 'local';
-    } catch (err) {
-        console.warn('Local snapshot write skipped:', err.message);
-    }
+    const snapshot = buildRoomsSnapshot();
+    const serialized = JSON.stringify(snapshot);
+    lastPersistAt = Date.now();
 
     if (UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN && typeof fetch === 'function') {
         try {
@@ -439,15 +552,24 @@ async function persistRoomsSnapshotNow() {
                     Authorization: `Bearer ${UPSTASH_REDIS_REST_TOKEN}`,
                     'Content-Type': 'text/plain; charset=utf-8'
                 },
-                body: payloadStr
+                body: serialized
             });
             if (res.ok) {
-                lastPersistAt = Date.now();
                 lastPersistMode = 'upstash_redis';
+                return true;
             }
         } catch (err) {
-            console.warn('Upstash Redis snapshot save error:', err.message);
+            console.warn('Upstash Redis persist fallback to local:', err.message);
         }
+    }
+
+    try {
+        fs.writeFileSync(LOCAL_SNAPSHOT_PATH, serialized, 'utf8');
+        lastPersistMode = 'local_snapshot';
+        return true;
+    } catch (err) {
+        lastPersistMode = 'memory_only';
+        return false;
     }
 }
 
@@ -497,7 +619,7 @@ async function restoreRoomsSnapshot() {
     return 0;
 }
 
-// יצירת חדר ברירת המחדל + חדר ההצצה המבוקר (DEMO) מיד עם עליית השרת
+// יצירת חדר ברירת המחדל (2026) + חדר ההצצה האוניברסלי (DEMO)
 createRoomSession(DEFAULT_ROOM_CODE, {
     hostTitle: 'משפחת תורג׳מן (חדר ראשי)',
     eventPreset: 'hanukkah',
@@ -508,7 +630,7 @@ createRoomSession(DEFAULT_ROOM_CODE, {
 
 createRoomSession(DEMO_ROOM_CODE, {
     hostTitle: 'חדר הצצה חי (DEMO)',
-    eventPreset: 'birthday_barmitzvah',
+    eventPreset: 'universal',
     participantMode: 'teams',
     pin: '1234',
     isDemo: true,
@@ -519,7 +641,7 @@ createRoomSession(DEMO_ROOM_CODE, {
 // ============================================================================
 // 2C. מנוע הזדהות לקוחות (Google + OTP במייל) ושליחת מיילים אוטומטית (Resend)
 // ============================================================================
-const emailOtpStore = new Map(); // email -> { code, expiresAt, attempts }
+const emailOtpStore = new Map();
 
 function base64UrlEncode(str) {
     return Buffer.from(str, 'utf8').toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -628,7 +750,7 @@ function buildWelcomeEventEmailHtml(ev) {
     return `
         <div dir="rtl" style="font-family: Arial, Heebo, sans-serif; background:#f8fafc; padding:24px; color:#0f172a; line-height:1.7;">
             <div style="max-width:600px; margin:0 auto; background:#ffffff; border-radius:20px; border:2px solid #f59e0b; overflow:hidden; box-shadow:0 12px 32px rgba(15,23,42,0.12);">
-                <div style="background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color:#fef08a; padding:24px; text-align:center;">
+                <div style="background:linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); color:#fef08a; padding:24px; text-align:center;">
                     <div style="font-size:32px;">🎉✨</div>
                     <h1 style="margin:6px 0 4px; font-size:24px;">האולפן האישי שלך מוכן באור האירוע!</h1>
                     <div style="font-size:15px; color:#e2e8f0;">${safeTitle}</div>
@@ -685,7 +807,7 @@ async function sendOtpLoginEmail(toEmail, code) {
 }
 
 // ============================================================================
-// 2D. מנוע Workspace Bootstrap (v6.0 Pro – אפס התעסקות של לקוח ב"חדרים"!)
+// 2D. מנוע Workspace Bootstrap (ברירת מחדל אוניברסלית נקייה!)
 // ============================================================================
 function listEventsForUser(user, baseUrl) {
     const owned = [];
@@ -708,36 +830,31 @@ function listEventsForUser(user, baseUrl) {
 
     return {
         owned,
-        allVisible: user && user.isAdmin ? owned.concat(othersForAdmin) : owned
+        allVisible: owned.concat(othersForAdmin)
     };
 }
 
 function bootstrapUserWorkspace(user, baseUrl, preferredRoomCode = '') {
-    if (!user || !user.email) return null;
-
-    const cleanPreferred = sanitizeRoomCode(preferredRoomCode);
     let { owned, allVisible } = listEventsForUser(user, baseUrl);
+    const cleanPref = sanitizeRoomCode(preferredRoomCode);
+    let activeEvent = cleanPref
+        ? allVisible.find((ev) => String(ev.roomCode) === cleanPref) || null
+        : null;
     let createdAuto = false;
-    let activeEvent = null;
 
-    // אם הלקוח ביקש לעבור לאירוע ספציפי שלו (או שהמנהל ביקש אירוע קיים)
-    if (cleanPreferred) {
-        activeEvent = allVisible.find((ev) => ev.roomCode === cleanPreferred) || null;
-    }
-
-    // אם אין ללקוח שום אירוע עדיין (כניסה ראשונה עם Google!) – יוצרים אוטומטית מאחורי הקלעים!
     if (!activeEvent && owned.length === 0 && !user.isAdmin) {
         const displayName = String(user.name || '').trim();
         const autoTitle = displayName ? `האירוע של ${displayName}` : 'האירוע שלי';
+        const isProUser = isProAnnualEmail(user.email);
         const newRoom = createRoomSession(generateUniqueRoomCode(), {
             hostTitle: autoTitle.slice(0, 60),
-            eventPreset: 'birthday_barmitzvah',
+            eventPreset: 'universal',
             honoreeName: displayName.slice(0, 40),
             participantMode: 'teams',
             ownerEmail: user.email,
-            plan: 'studio_499',
-            paid: false,
-            previewOnly: true
+            plan: isProUser ? 'pro_1690' : 'studio_499',
+            paid: isProUser,
+            previewOnly: !isProUser
         });
         scheduleRoomsPersist();
         createdAuto = true;
@@ -747,24 +864,23 @@ function bootstrapUserWorkspace(user, baseUrl, preferredRoomCode = '') {
         allVisible = refreshed.allVisible;
         activeEvent = buildEventResponsePayload(newRoom, baseUrl);
 
-        // שליחת מייל ברוכים הבאים ברקע בלי לעכב את הכניסה לאולפן
         sendWelcomeEventEmail(user.email, activeEvent).catch(() => {});
     }
 
     if (!activeEvent) {
-        // למנהל: אם עדיין אין לו אירוע אישי, פותחים אוטומטית את האירוע האחרון או את חדר 2026
         activeEvent = owned[0] || allVisible.find((ev) => ev.roomCode === DEFAULT_ROOM_CODE) || allVisible[0] || null;
     }
 
     if (!activeEvent) {
+        const isAutoPaid = Boolean(user.isAdmin || isProAnnualEmail(user.email));
         const fallbackRoom = createRoomSession(generateUniqueRoomCode(), {
             hostTitle: user.name ? `האירוע של ${user.name}` : 'האירוע שלי',
-            eventPreset: 'birthday_barmitzvah',
+            eventPreset: 'universal',
             participantMode: 'teams',
             ownerEmail: user.email,
-            plan: 'studio_499',
-            paid: Boolean(user.isAdmin),
-            previewOnly: !Boolean(user.isAdmin)
+            plan: isProAnnualEmail(user.email) ? 'pro_1690' : 'studio_499',
+            paid: isAutoPaid,
+            previewOnly: !isAutoPaid
         });
         scheduleRoomsPersist();
         createdAuto = true;
@@ -783,7 +899,7 @@ function bootstrapUserWorkspace(user, baseUrl, preferredRoomCode = '') {
 }
 
 // ============================================================================
-// 3. כלי עזר מבודדים לחדר (טלפונים, קהל גדול עד 250, שידור ממוקד, לובי חי ו-WebRTC)
+// 3. כלי עזר מבודדים לחדר (טלפונים, קהל גדול עד 250, לובי חי ו-WebRTC)
 // ============================================================================
 function normalizePhone(raw) {
     if (!raw) return 'unknown';
@@ -823,9 +939,6 @@ function getHouseById(room, houseId) {
     return room.gameState.houses.find((h) => Number(h.id) === Number(houseId)) || null;
 }
 
-/**
- * יצירה או איתור אוטומטי של שחקן יחיד בחדר "קהל גדול / יחידים" (עד 250 משתתפים)
- */
 function ensureIndividualPlayer(room, { playerName, phone } = {}) {
     if (!room) return null;
     const gs = room.gameState;
@@ -1460,10 +1573,23 @@ function markPhoneCallEnded(room, phone, callId) {
 }
 
 // ============================================================================
-// 3B. מנוע השדרן ההיברידי + אשף יצירת משחק ב-60 שניות (Gemini REST + Fallback)
+// 3B. מנוע השדרן ההיברידי + צ׳אט מפיק ה-AI וייצור כל 8 השלבים (v7.0 Pro)
 // ============================================================================
 function sanitizeAiClipKey(raw) {
     return String(raw || '').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 64);
+}
+
+function stripJsonFences(rawText) {
+    const fence = String.fromCharCode(96).repeat(3);
+    const startRe = new RegExp(`^${fence}json\\s*`, 'i');
+    const anyStartRe = new RegExp(`^${fence}\\s*`, 'i');
+    const endRe = new RegExp(`${fence}\\s*$`, 'i');
+    return String(rawText || '')
+        .trim()
+        .replace(startRe, '')
+        .replace(anyStartRe, '')
+        .replace(endRe, '')
+        .trim();
 }
 
 function pcm16ToWavBuffer(pcmBuffer, sampleRate = 24000, channels = 1) {
@@ -1712,197 +1838,533 @@ async function precacheRoomHouseNames(room, housesList, eventTitle = '') {
     }
 }
 
-function buildFallbackWizardGame(payload = {}) {
-    const honoree = String(payload.honoreeName || 'כוכב הערב').trim();
-    const title = String(payload.eventTitle || 'החגיגה הגדולה').trim();
-    const subtitle = String(payload.eventSubtitle || 'המשפחה והחברים').trim();
-    const houses = Array.isArray(payload.houses) && payload.houses.length >= 4
-        ? payload.houses.map((h) => String(h.shortName || h.name || '').trim()).filter(Boolean)
-        : ['שולחן המשפחה', 'שולחן החברים', 'האחים והאחיות', 'הדודים האלופים'];
-    const anecdotes = String(payload.anecdotes || '')
-        .split(/\r?\n/)
-        .map((s) => s.replace(/^[-•*\d.\s]+/, '').trim())
-        .filter(Boolean);
+// ============================================================================
+// 3C. מנוע צ׳אט מפיק ה-AI (v7.0) – ראיון אינטראקטיבי + הפקת כל 8 השלבים!
+// ============================================================================
+function detectEventPresetFromText(text) {
+    const t = String(text || '');
+    if (/חנוכה|חנוכייה|סופגני|לביבות|נרות חנוכה/.test(t)) return 'hanukkah';
+    if (/שבע ברכות|חתונה|אירוסין|חתן וכלה|חופה|כלה/.test(t)) return 'sheva_brachot';
+    if (/יום הולדת|יומולדת|בר מצווה|בת מצווה|יום נישואין|יובל|בן \d+|בת \d+/.test(t)) return 'birthday_barmitzvah';
+    if (/גיבוש|ערב צוות|חברה|משרד|בית ספר|ישיבה|תלמידים|מורים|מחלקה/.test(t)) return 'gibush_corporate';
+    if (/פורים|פסח|סוכות|ראש השנה|שבועות|חג /.test(t)) return 'holidays';
+    return '';
+}
 
-    const opt4 = [
-        houses[0] || 'קבוצה 1',
-        houses[1] || 'קבוצה 2',
-        houses[2] || 'קבוצה 3',
-        houses[3] || 'קבוצה 4'
-    ];
+function buildFallbackInterviewReply(messages, currentContext = {}) {
+    const userMsgs = (Array.isArray(messages) ? messages : [])
+        .filter((m) => m && m.role === 'user' && String(m.text || '').trim());
+    const joinedText = userMsgs.map((m) => m.text).join('\n');
+    const detectedPreset = detectEventPresetFromText(joinedText) || currentContext.eventPreset || 'universal';
+    const turnCount = userMsgs.length;
 
-    const quizStage1 = [
-        {
-            id: `wiz_s1_q1_${Date.now().toString().slice(-3)}`,
-            tag: 'שאלת פתיחה • חימום באולם',
-            question: `מה לדעת כולם המאפיין הכי בולט והכי אהוב אצל ${honoree}?`,
-            options: ['הלב הענק והחיוך שמאיר את החדר', 'ההומור והצחוקים בכל מפגש', 'החריצות והנכונות תמיד לעזור', 'כל התשובות נכונות ובגדול!'],
-            correct: '4',
-            explanation: `אין ספק — אצל ${honoree} כל התשובות נכונות ובגדול! 🎉`,
-            points: 15,
-            isGolden: false,
-            isPoll: false
-        },
-        {
-            id: `wiz_s1_q2_${Date.now().toString().slice(-3)}`,
-            tag: 'אנקדוטה מהאירוע',
-            question: anecdotes[0]
-                ? `נחשו על מי נאמר המשפט הבא: "${anecdotes[0]}"?`
-                : `מי הקבוצה שכולם בטוחים שתגיע הכי מוכנה ותכבוש את ${title}?`,
-            options: opt4,
-            correct: '1',
-            explanation: `בול למטרה! זיכרון בלתי נשכח של ${subtitle} 😄`,
-            points: 15,
-            isGolden: false,
-            isPoll: false
-        },
-        {
-            id: `wiz_s1_q3_${Date.now().toString().slice(-3)}`,
-            tag: '⚡ שאלת זהב (×2)',
-            question: anecdotes[1]
-                ? `ועוד רגע קלאסי: "${anecdotes[1]}" — איזו קבוצה אחראית לסיפור הזה?`
-                : `איזו קבוצה הכי ממהרת לתפוס את המקום הכי טוב ליד הקינוחים ב${title}?`,
-            options: opt4,
-            correct: '2',
-            explanation: 'ניקוד כפול ×2 לכל מי שזיהה בזמן! ⚡🎉',
-            points: 20,
-            isGolden: true,
-            isPoll: false
-        },
-        {
-            id: `wiz_s1_q4_${Date.now().toString().slice(-3)}`,
-            tag: '💖 סקר פרגון (+10 לכולם)',
-            question: `איזו ברכה הכי חמה הייתם רוצים לאחל היום ל${honoree}?`,
-            options: ['שמחה, נחת ובריאות איתנה תמיד!', 'הצלחה ענקית בכל דרך וכל פרויקט!', 'שנזכה לעוד המון חגיגות כאלו יחד!', 'אור, ברכה ושפע מכל הלב!'],
-            correct: '1',
-            explanation: 'כל הברכות מתקבלות באהבה — +10 נקודות מתנה לכל משתתף! 💖',
-            points: 10,
-            isGolden: false,
-            isPoll: true
-        }
-    ];
+    const extracted = {
+        eventPreset: VALID_EVENT_PRESETS.has(detectedPreset) ? detectedPreset : 'universal',
+        eventTitle: String(currentContext.eventTitle || '').trim(),
+        honoreeName: String(currentContext.honoreeName || '').trim(),
+        toneStyle: AI_TONE_STYLES[currentContext.toneStyle] ? currentContext.toneStyle : 'balanced',
+        teams: Array.isArray(currentContext.teams) ? currentContext.teams : []
+    };
 
-    const situationsStage2 = [
-        {
-            id: `wiz_s2_q1_${Date.now().toString().slice(-3)}`,
-            tag: 'סיטואציה #1 • ברגע האמת',
-            question: `באמצע ${title} יש הפסקת חשמל של דקה אחת בכל האולם. מה ${honoree} עושה ראשון?`,
-            options: [
-                'מתחיל שירה שמחה שסוחפת את כל האולם תוך 5 שניות!',
-                'מבקש מכולם להדליק פנסים ולהמשיך כאילו כלום לא קרה',
-                'בודק מיד אם הקינוחים עדיין במקרר',
-                'זורק בדיחה שגורמת לכולם לצחוק בחושך'
-            ],
-            correct: '1',
-            explanation: `אין רגע דל עם ${honoree}! ✨`,
-            points: 20,
-            isGolden: false,
-            isPoll: false
-        },
-        {
-            id: `wiz_s2_q2_${Date.now().toString().slice(-3)}`,
-            tag: 'סיטואציה #2 • ארגון השמחה',
-            question: anecdotes[2]
-                ? `בהשראת הסיפור "${anecdotes[2]}" — מה צפוי לקרות במפגש הבא של ${subtitle}?`
-                : `כשצריך לארגן מפגש משותף של כל ${subtitle}, כמה זמן לוקח לקבוע תאריך?`,
-            options: [
-                'דקה אחת — כולם אומרים כן מיד!',
-                '48 הודעות בקבוצה, 3 סקרים ובסוף חוזרים לתאריך הראשון!',
-                'קובעים רק יום לפני ברגע האחרון',
-                'נותנים ל-AI לבחור את התאריך'
-            ],
-            correct: '2',
-            explanation: 'קלאסיקה של כל קבוצת וואטסאפ משפחתית! 😂📱',
-            points: 20,
-            isGolden: false,
-            isPoll: false
-        }
-    ];
+    if (turnCount === 0) {
+        return {
+            reply: 'היי! אני מפיק האירוע האישי שלך 🎬\nספר לי בקצרה: איזה אירוע חוגגים ולכבוד מי? (למשל: יום הולדת 50 לאבא, שבע ברכות ליוסי וריקי, שבת גיבוש, או ערב משפחתי)',
+            extracted,
+            readyToBuild: false,
+            suggestedReplies: ['🎂 יום הולדת משפחתי', '🥂 שבע ברכות', '🏆 שבת גיבוש / צוות', '🕎 מסיבת חנוכה']
+        };
+    }
 
-    const certificatesStage6 = [
-        {
-            id: `wiz_s6_q1_${Date.now().toString().slice(-3)}`,
-            tag: '🎓 תעודת כבוד #1',
-            title: `תעודת "כוכב הערב – ${honoree}"`,
-            question: `מוענקת בגאווה ובאהבה רבה על השמחה, הלב הגדול והאור שמלווה את כולנו ב${title}!`,
-            options: [honoree, opt4[0], opt4[1], opt4[2]],
-            correct: '1',
-            recipient: honoree,
-            explanation: `מחיאות כפיים סוערות ל${honoree}! 🏆🎉`,
-            points: 20,
-            isGolden: true,
-            isPoll: false
-        },
-        {
-            id: `wiz_s6_q2_${Date.now().toString().slice(-3)}`,
-            tag: '💖 תעודת הוקרה לכולם (+15 נק׳)',
-            title: `תעודת "אחדות ושמחה – ${subtitle}"`,
-            question: `מה הכוח הכי גדול של ${subtitle} שהופך כל אירוע שלנו לבלתי נשכח?`,
-            options: ['האהבה והפרגון ההדדי', 'הצחוקים והאווירה החמה', 'העזרה והלב הפתוח בכל זמן', 'כל התשובות יחד!'],
-            correct: '4',
-            recipient: subtitle,
-            explanation: '+15 נקודות מתנה לכל המשתתפים — תודה שבאתם לשמוח יחד! ❤️',
-            points: 15,
-            isGolden: false,
-            isPoll: true
-        }
-    ];
+    if (turnCount === 1) {
+        return {
+            reply: 'איזה כיף! 🙌\nכמה משתתפים או קבוצות יהיו בערב, ומה השמות המרכזיים שתרצה שנשלב בשאלות ובתעודות? (אפשר לכתוב רשימה קצרה של שמות/משפחות)',
+            extracted,
+            readyToBuild: false,
+            suggestedReplies: ['אנחנו 6 קבוצות משפחתיות', 'קהל גדול של כ-40 איש']
+        };
+    }
 
-    const wheelTasksStage7 = [
-        {
-            id: `wiz_s7_t1_${Date.now().toString().slice(-3)}`,
-            tag: '🎤 ברכה בחרוזים',
-            text: `להמציא תוך 15 שניות ברכה שמחה בת שתי שורות שמתחרזת עם השם "${honoree}"!`,
-            points: 20
-        },
-        {
-            id: `wiz_s7_t2_${Date.now().toString().slice(-3)}`,
-            tag: '💖 מחמאה מהלב',
-            text: `לומר בקול מול כולם זיכרון אחד יפה או תכונה מיוחדת שמעריכים אצל ${honoree}!`,
-            points: 25
-        },
-        {
-            id: `wiz_s7_t3_${Date.now().toString().slice(-3)}`,
-            tag: '🎁 מתנת בונוס!',
-            text: `מתנה מ${honoree}! מקבלים +15 נקודות בונוס חינם מיד!`,
-            points: 15
-        }
-    ];
+    if (turnCount === 2) {
+        return {
+            reply: 'מעולה! עכשיו לחלק שיהפוך את המשחק לבלתי נשכח 😄\nספר לי 3–5 פרטים מצחיקים או מרגשים על האנשים: משפטים קבועים שלהם, הרגלים, תחביבים, פדיחות חמודות או מאכלים שכולם צוחקים עליהם.',
+            extracted,
+            readyToBuild: false,
+            suggestedReplies: []
+        };
+    }
 
     return {
-        quizStage1,
-        situationsStage2,
-        certificatesStage6,
-        wheelTasksStage7
+        reply: 'וואו, יש לי כבר חומר מעולה בשביל 8 שלבים מפוצצים! 🔥\nתבחר למטה את הסגנון המדויק שתרצה לשאלות ולתשובות (עוקצני, ציני, מחבר, מפרגן או מיקס) — ואפשר גם להוסיף עוד פרט או ללחוץ ישר על "✨ צור את כל 8 השלבים!"',
+        extracted,
+        readyToBuild: true,
+        suggestedReplies: ['צור עכשיו את כל 8 השלבים!']
     };
 }
 
-async function generateGameWithGemini(payload = {}) {
-    const fallback = buildFallbackWizardGame(payload);
+async function runAiChatInterview(payload = {}) {
+    const messages = Array.isArray(payload.messages) ? payload.messages.slice(-14) : [];
+    const currentContext = payload.context && typeof payload.context === 'object' ? payload.context : {};
+    const fallback = buildFallbackInterviewReply(messages, currentContext);
+
     if (!GEMINI_API_KEY || typeof fetch !== 'function') {
-        return { source: 'smart_template', data: fallback };
+        return { source: 'smart_interviewer', ...fallback };
     }
 
-    const reqSummary = JSON.stringify({
-        eventPreset: payload.eventPreset || 'birthday_barmitzvah',
-        eventTitle: payload.eventTitle || 'האירוע שלנו',
-        eventSubtitle: payload.eventSubtitle || 'המשפחה והחברים',
-        honoreeName: payload.honoreeName || 'בעל השמחה',
-        anecdotes: String(payload.anecdotes || '').slice(0, 1200),
-        teams: (Array.isArray(payload.houses) ? payload.houses : []).slice(0, 10).map((h) => h.shortName || h.name)
+    const transcriptText = messages
+        .map((m) => `${m.role === 'user' ? 'לקוח' : 'מפיק'}: ${String(m.text || '').trim()}`)
+        .join('\n');
+
+    const systemPrompt = [
+        'אתה מפיק שעשועוני קליקרים ישראלי חם, שנון, זורם ומקצועי בשיחת צ׳אט בעברית.',
+        'מטרתך לראיין את הלקוח בצורה נעימה וקצרה (3–5 הודעות בסך הכול) כדי לאסוף מספיק "חומר זהב" לבניית משחק מלא של 8 שלבים.',
+        'מה עליך לברר בשיחה (אל תשאל הכול בהודעה אחת! שאל 1–2 שאלות ממוקדות בכל תור):',
+        '1. איזה אירוע חוגגים ולכבוד מי (כדי לזהות eventPreset: universal | sheva_brachot | birthday_barmitzvah | gibush_corporate | holidays | hanukkah).',
+        '2. כמה משתתפים/קבוצות ומה השמות המרכזיים.',
+        '3. סיפורים, הרגלים, משפטים קבועים, בדיחות פנימיות ופרטים אישיים על האנשים (אם הלקוח כתב מעט מדי — תבקש בעדינות עוד 2–3 דוגמאות מצחיקות/מרגשות!).',
+        '4. איזה סגנון שאלות ותשובות הוא רוצה (sarcastic=עוקצני, cynical=ציני, heartwarming=מחבר, supportive=מפרגן, balanced=מיקס מאוזן).',
+        'שמור על שפה מכבדת, נקייה, צנועה ושמחה.',
+        'החזר אך ורק JSON תקני במבנה המדויק:',
+        '{"reply":"התגובה שלך בעברית ללקוח (עד 4 שורות קצרות וממוקדות)","readyToBuild":false,"suggestedReplies":["הצעה קצרה 1","הצעה קצרה 2"],"extracted":{"eventPreset":"universal","eventTitle":"שם קצר לאירוע","eventSubtitle":"תת-כותרת","honoreeName":"שם כוכב הערב","participantMode":"teams","toneStyle":"balanced","teams":["שם1","שם2"]}}',
+        'הפוך readyToBuild ל-true ברגע שכבר יש לך סוג אירוע, כמה שמות ולפחות 2–3 פרטים/סיפורים טובים.',
+        `הקשר נוכחי: ${JSON.stringify(currentContext)}`,
+        'היסטוריית השיחה:',
+        transcriptText || '(תחילת שיחה — הצג את עצמך ושאל איזה אירוע חוגגים ולכבוד מי)'
+    ].join('\n');
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_TEXT_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+
+    try {
+        const json = await fetchJsonWithTimeout(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: systemPrompt }] }],
+                generationConfig: {
+                    temperature: 0.75,
+                    responseMimeType: 'application/json'
+                }
+            })
+        }, 14000);
+
+        const rawText = json && json.candidates && json.candidates[0] &&
+            json.candidates[0].content && json.candidates[0].content.parts &&
+            json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+        const parsed = JSON.parse(stripJsonFences(rawText));
+        if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
+            const ext = parsed.extracted && typeof parsed.extracted === 'object' ? parsed.extracted : {};
+            const mergedPreset = VALID_EVENT_PRESETS.has(ext.eventPreset)
+                ? ext.eventPreset
+                : fallback.extracted.eventPreset;
+            return {
+                source: 'gemini_ai',
+                reply: parsed.reply.trim(),
+                readyToBuild: Boolean(parsed.readyToBuild),
+                suggestedReplies: Array.isArray(parsed.suggestedReplies) ? parsed.suggestedReplies.slice(0, 4) : [],
+                extracted: {
+                    eventPreset: mergedPreset,
+                    eventTitle: String(ext.eventTitle || currentContext.eventTitle || '').trim().slice(0, 60),
+                    eventSubtitle: String(ext.eventSubtitle || currentContext.eventSubtitle || '').trim().slice(0, 60),
+                    honoreeName: String(ext.honoreeName || currentContext.honoreeName || '').trim().slice(0, 40),
+                    participantMode: ext.participantMode === 'individuals' ? 'individuals' : (currentContext.participantMode || 'teams'),
+                    toneStyle: AI_TONE_STYLES[ext.toneStyle] ? ext.toneStyle : (currentContext.toneStyle || 'balanced'),
+                    teams: Array.isArray(ext.teams) && ext.teams.length > 0
+                        ? ext.teams.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 20)
+                        : (Array.isArray(currentContext.teams) ? currentContext.teams : [])
+                }
+            };
+        }
+    } catch (err) {
+        console.warn('AI chat interview fallback used:', err.message);
+    }
+
+    return { source: 'smart_interviewer', ...fallback };
+}
+
+function normalizeQuizItem(raw, fallbackId, defaultPts = 15, isCert = false) {
+    const opts = Array.isArray(raw && raw.options) && raw.options.length === 4
+        ? raw.options.map((o) => String(o || '').trim() || 'אפשרות')
+        : ['אפשרות א׳', 'אפשרות ב׳', 'אפשרות ג׳', 'אפשרות ד׳'];
+    const cStr = String((raw && raw.correct) || '1').trim();
+    const correct = ['1', '2', '3', '4'].includes(cStr) ? cStr : '1';
+    const base = {
+        id: String((raw && raw.id) || fallbackId),
+        tag: String((raw && raw.tag) || (isCert ? '🎓 תעודת הוקרה' : 'שאלת קליקרים')).trim(),
+        question: String((raw && raw.question) || 'שאלה מיוחדת לאירוע!').trim(),
+        options: opts,
+        correct,
+        explanation: String((raw && raw.explanation) || 'כל הכבוד לעונים נכונה! 🎉').trim(),
+        points: Math.max(5, Math.min(50, Number((raw && raw.points) || defaultPts))),
+        isGolden: Boolean(raw && raw.isGolden),
+        isPoll: Boolean(raw && raw.isPoll)
+    };
+    if (isCert) {
+        base.title = String((raw && raw.title) || 'תעודת הצטיינות מיוחדת').trim();
+        base.recipient = String((raw && raw.recipient) || opts[Number(correct) - 1] || '').trim();
+    }
+    return base;
+}
+
+function buildFallbackFull8Stages(payload = {}) {
+    const ctx = payload.context && typeof payload.context === 'object' ? payload.context : {};
+    const honoree = String(ctx.honoreeName || payload.honoreeName || 'כוכב הערב').trim();
+    const eventTitle = String(ctx.eventTitle || payload.eventTitle || 'החגיגה הגדולה').trim();
+    const eventSubtitle = String(ctx.eventSubtitle || payload.eventSubtitle || 'ערב של שמחה וצחוק').trim();
+    const toneStyle = AI_TONE_STYLES[payload.toneStyle || ctx.toneStyle] ? (payload.toneStyle || ctx.toneStyle) : 'balanced';
+    const toneHint = toneStyle === 'sarcastic'
+        ? 'בעקיצה חברית 😂'
+        : toneStyle === 'cynical'
+            ? 'בקריצה צינית 😏'
+            : toneStyle === 'heartwarming'
+                ? 'מכל הלב 💖'
+                : 'בשמחה גדולה 🎉';
+
+    const rawTeams = Array.isArray(ctx.teams) && ctx.teams.length >= 4
+        ? ctx.teams
+        : (Array.isArray(payload.houses) && payload.houses.length >= 4
+            ? payload.houses.map((h) => String(h.shortName || h.name || '').trim()).filter(Boolean)
+            : ['המשפחה הקרובה', 'שולחן החברים', 'האחים והאחיות', 'האלופים מהצפון']);
+    const opt4 = [rawTeams[0] || 'קבוצה 1', rawTeams[1] || 'קבוצה 2', rawTeams[2] || 'קבוצה 3', rawTeams[3] || 'קבוצה 4'];
+
+    const userLines = (Array.isArray(payload.messages) ? payload.messages : [])
+        .filter((m) => m && m.role === 'user')
+        .map((m) => String(m.text || '').trim())
+        .filter((t) => t.length > 10);
+    const storySnippet = userLines[userLines.length - 1] ? userLines[userLines.length - 1].slice(0, 75) : '';
+    const stamp = Date.now().toString().slice(-4);
+
+    return {
+        stage1: {
+            title: 'חימום ומי בחדר?',
+            items: [
+                {
+                    id: `ai_s1_1_${stamp}`,
+                    tag: 'שלב 1 • פתיחה חגיגית',
+                    question: `מה התכונה הראשונה שכולם חושבים עליה כששומעים את השם ${honoree}?`,
+                    options: ['הלב הענק והאנרגיה הטובה', 'ההומור והצחוקים בכל מפגש', 'היכולת להרים כל חדר תוך דקה', 'כל התשובות נכונות ובגדול!'],
+                    correct: '4',
+                    explanation: `אין ספק — אצל ${honoree} כל התשובות נכונות ${toneHint}`,
+                    points: 15, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s1_2_${stamp}`,
+                    tag: 'שלב 1 • שאלה מהשטח',
+                    question: storySnippet
+                        ? `בהשראת מה שסיפרתם ("${storySnippet}...") — מי לדעתכם מככב בסיפור הזה?`
+                        : `מי הקבוצה שתגיע הכי חדה ותכבוש ראשונה את הלוח ב${eventTitle}?`,
+                    options: opt4,
+                    correct: '1',
+                    explanation: `בול למטרה! ${opt4[0]} פתחו מבערים ${toneHint}`,
+                    points: 15, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s1_3_${stamp}`,
+                    tag: '⚡ שאלת זהב (×2)',
+                    question: `איזו קבוצה הכי ממהרת לתפוס את המקום הכי קרוב לקינוחים ב${eventTitle}?`,
+                    options: opt4,
+                    correct: '2',
+                    explanation: `ניקוד כפול ×2 לכל מי שזיהה בזמן! ⚡`,
+                    points: 20, isGolden: true, isPoll: false
+                },
+                {
+                    id: `ai_s1_4_${stamp}`,
+                    tag: '💖 סקר פרגון (+10 לכולם)',
+                    question: `איזו ברכה הכי חמה הייתם רוצים לאחל היום ל${honoree}?`,
+                    options: ['שמחה, נחת ובריאות איתנה תמיד!', 'הצלחה ענקית בכל דרך וכל פרויקט!', 'עוד המון חגיגות ושמחות כאלו יחד!', 'אור, ברכה ושפע מכל הלב!'],
+                    correct: '1',
+                    explanation: 'כל הברכות מתקבלות באהבה — +10 נקודות מתנה לכל משתתף! 💖',
+                    points: 10, isGolden: false, isPoll: true
+                }
+            ]
+        },
+        stage2: {
+            title: 'מה יעשו בסיטואציה?',
+            items: [
+                {
+                    id: `ai_s2_1_${stamp}`,
+                    tag: 'סיטואציה #1 • ברגע האמת',
+                    question: `באמצע ${eventTitle} יש הפסקת חשמל של דקה בכל האולם. מה ${honoree} עושה ראשון?`,
+                    options: ['מתחיל שירה שמחה שסוחפת את כל האולם!', 'מדליק פנסים ומנהל את העניינים בקור רוח', 'בודק מיד אם הקינוחים שרדו במקרר', 'זורק בדיחה שגורמת לכולם לצחוק בחושך'],
+                    correct: '1',
+                    explanation: `אין רגע דל עם ${honoree}! ${toneHint}`,
+                    points: 20, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s2_2_${stamp}`,
+                    tag: 'סיטואציה #2 • קבוצת הוואטסאפ',
+                    question: `כשמנסים לקבוע תאריך למפגש של כל ${eventSubtitle}, מה באמת קורה בקבוצה?`,
+                    options: ['כולם מסכימים תוך 30 שניות', '48 הודעות, 3 סקרים ובסוף חוזרים לתאריך הראשון!', 'אף אחד לא מגיב עד ערב לפני', 'מבקשים מה-AI לבחור תאריך'],
+                    correct: '2',
+                    explanation: `קלאסיקה אמיתית של כל קבוצה! 😂📱`,
+                    points: 20, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s2_3_${stamp}`,
+                    tag: '⚡ שאלת זהב (×2) • סיטואציה #3',
+                    question: `מי הראשון שמציע להזמין פיצה או קינוח בשעה 23:30 אחרי שכולם כבר אכלו?`,
+                    options: opt4,
+                    correct: '3',
+                    explanation: `תמיד יש מקום לעוד ביס קטן — ניקוד כפול ×2! 🍕⚡`,
+                    points: 20, isGolden: true, isPoll: false
+                }
+            ]
+        },
+        stage3: {
+            title: 'זירת הבאזזר והאתגרים החיים!',
+            items: [
+                {
+                    id: `ai_s3_1_${stamp}`,
+                    tag: 'אתגר באזזר #1 • 15 שניות',
+                    title: 'ברכה בחרוזים בשידור חי!',
+                    prompt: `הראשון שתופס בבאזזר ממציא תוך 15 שניות ברכה שמחה בת שתי שורות שמתחרזת עם השם "${honoree}"!`,
+                    timerSec: 15, points: 20
+                },
+                {
+                    id: `ai_s3_2_${stamp}`,
+                    tag: 'אתגר באזזר #2 • 15 שניות',
+                    title: 'ספירת מחמאות בזק!',
+                    prompt: `למנות תוך 15 שניות לפחות 5 דברים טובים ומיוחדים על ${honoree} בלי לגמגם ובלי לחזור על מילה!`,
+                    timerSec: 15, points: 20
+                },
+                {
+                    id: `ai_s3_3_${stamp}`,
+                    tag: 'אתגר באזזר #3 • 20 שניות',
+                    title: 'חיקוי או פנטומימה של רגע קלאסי!',
+                    prompt: `להציג ב-20 שניות בפנטומימה בלי מילים רגע מצחיק שקרה ל${honoree} — והקהל נותן ציון!`,
+                    timerSec: 20, points: 25
+                }
+            ]
+        },
+        stage4: {
+            title: 'טעמים, הרגלים וזיכרונות משותפים',
+            items: [
+                {
+                    id: `ai_s4_1_${stamp}`,
+                    tag: 'טעמים והרגלים #1',
+                    question: `איזה מאכל או פינוק תמיד נעלם ראשון מהשולחן במפגשים של ${eventSubtitle}?`,
+                    options: ['העוגה הביתית המפורסמת', 'הסלטים והחלות הטריות', 'הקינוחים המתוקים', 'הכול נעלם ביחד תוך 5 דקות!'],
+                    correct: '4',
+                    explanation: `כשאוהבים לשבת יחד, השולחן תמיד מתרוקן בשמחה! 🍽️`,
+                    points: 15, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s4_2_${stamp}`,
+                    tag: 'טעמים והרגלים #2',
+                    question: `מי בקבוצה ידוע בתור זה ש"רק טועם ביס קטן" ואז לוקח תוספת שנייה?`,
+                    options: opt4,
+                    correct: '4',
+                    explanation: `ביס קטן שמביא שמחה גדולה ${toneHint}`,
+                    points: 15, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s4_3_${stamp}`,
+                    tag: '💖 סקר קהל (+10 לכולם)',
+                    question: `מה הופך את המפגשים שלנו לבלתי נשכחים באמת?`,
+                    options: ['האוכל והפינוקים על השולחן', 'הצחוקים והבדיחות הפנימיות', 'השיחות מהלב והחיבור', 'השילוב של כולם ביחד!'],
+                    correct: '4',
+                    explanation: 'איזה כיף שאתם כאן — +10 נקודות מתנה לכולם! 💖',
+                    points: 10, isGolden: false, isPoll: true
+                }
+            ]
+        },
+        stage5: {
+            title: 'אתגר הידענים והטוויסטים',
+            items: [
+                {
+                    id: `ai_s5_1_${stamp}`,
+                    tag: 'חידת מחשבה #1',
+                    question: 'אם במרוץ עוקפים את המשתתף שנמצא במקום השני — באיזה מקום נמצאים עכשיו?',
+                    options: ['במקום הראשון!', 'במקום השני!', 'במקום השלישי!', 'תלוי כמה מהר רצים'],
+                    correct: '2',
+                    explanation: 'במקום השני! עקפתם את מקום 2 אז תפסתם את מקומו 😄🎯',
+                    points: 20, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s5_2_${stamp}`,
+                    tag: '🔥 טוויסט לידענים (30 נק׳)',
+                    question: 'מה עולה תמיד למעלה ולעולם לא יורד בחזרה למטה?',
+                    options: ['מחיר הדלק', 'הגיל שלנו!', 'המעלית בבניין', 'הניקוד בקליקרים'],
+                    correct: '2',
+                    explanation: 'הגיל שלנו — ושנזכה תמיד לעלות בשמחה ובבריאות עד 120! 🎂✨',
+                    points: 30, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s5_3_${stamp}`,
+                    tag: '⚡ שאלת זהב (×2)',
+                    question: `כמה נקודות בונוס שווה התשובה הכי מהירה בשאלת זהב כפולה?`,
+                    options: ['פי 2 מכל שאלה רגילה!', 'חצי ניקוד', 'נקודה אחת בלבד', 'רק מחיאות כפיים'],
+                    correct: '1',
+                    explanation: 'פי 2 על הכול — מי שענה מהר טס עכשיו לצמרת! ⚡🏆',
+                    points: 20, isGolden: true, isPoll: false
+                }
+            ]
+        },
+        stage6: {
+            title: 'תעודות האוסקר וההוקרה של הערב',
+            items: [
+                {
+                    id: `ai_s6_1_${stamp}`,
+                    tag: '🎓 תעודה #1',
+                    title: `תעודת "כוכב הערב הבלתי מעורער – ${honoree}"`,
+                    question: `מוענקת בגאווה ובאהבה ענקית על האור, השמחה והחיוך שממלאים את כל האולם ב${eventTitle}!`,
+                    options: [honoree, opt4[0], opt4[1], opt4[2]],
+                    correct: '1',
+                    recipient: honoree,
+                    explanation: `מחיאות כפיים סוערות ל${honoree}! 🏆🎉`,
+                    points: 20, isGolden: true, isPoll: false
+                },
+                {
+                    id: `ai_s6_2_${stamp}`,
+                    tag: '🎓 תעודה #2',
+                    title: `תעודת "אלופי האווירה והצחוקים"`,
+                    question: `מוענקת לקבוצה שגם ברגע הכי שקט יודעת להפוך את החדר לחגיגה אחת גדולה!`,
+                    options: opt4,
+                    correct: '1',
+                    recipient: opt4[0],
+                    explanation: `כל הכבוד ל${opt4[0]}! 👏✨`,
+                    points: 15, isGolden: false, isPoll: false
+                },
+                {
+                    id: `ai_s6_3_${stamp}`,
+                    tag: '💖 תעודת הוקרה לכולם (+15 נק׳)',
+                    title: `תעודת "לב אחד גדול – ${eventSubtitle}"`,
+                    question: `מה הכוח הסודי הכי גדול של כל המשתתפים הערב?`,
+                    options: ['האהבה והפרגון ההדדי', 'ההומור והצחוקים', 'העזרה והלב הפתוח', 'כל התשובות ביחד!'],
+                    correct: '4',
+                    recipient: eventSubtitle,
+                    explanation: '+15 נקודות מתנה לכל המשתתפים — תודה שבאתם לשמוח יחד! ❤️',
+                    points: 15, isGolden: false, isPoll: true
+                }
+            ]
+        },
+        stage7: {
+            title: 'גלגל המשימות המרכזי',
+            items: [
+                { id: `ai_s7_1_${stamp}`, tag: '🎤 ברכה בחרוזים', text: `להמציא תוך 15 שניות ברכה שמחה בת שתי שורות שמתחרזת עם "${honoree}"!`, points: 20 },
+                { id: `ai_s7_2_${stamp}`, tag: '💖 מחמאה מהלב', text: `לומר בקול מול כולם זיכרון יפה אחד או תכונה מיוחדת שמעריכים אצל ${honoree}!`, points: 25 },
+                { id: `ai_s7_3_${stamp}`, tag: '🎭 משימת החיקוי', text: `לחקות משפט קבוע או תנועה מוכרת של מישהו מהחדר — והקהל מנחש מי זה!`, points: 20 },
+                { id: `ai_s7_4_${stamp}`, tag: '🎁 מתנת בונוס!', text: `מתנה מ${honoree}! מקבלים +15 נקודות בונוס חינם מיד!`, points: 15 }
+            ]
+        },
+        stage8: {
+            title: 'בחירת הגמר ופודיום האלופים',
+            bonusPoints: 15,
+            choices: [
+                { id: 'finale_sweet', icon: '🍰', title: 'מתוק וחגיגי לכולם!', subtitle: 'בונוס +15 נקודות מתנה לכל המשתתפים!' },
+                { id: 'finale_cheer', icon: '🎵', title: 'שיר ומחיאות כפיים!', subtitle: 'בונוס +15 נקודות מתנה לכל המשתתפים!' }
+            ]
+        }
+    };
+}
+
+function sanitizeFull8StagesResponse(parsed, fallback) {
+    const out = {};
+    const quizStageMeta = [
+        { key: 'stage1', defaultPts: 15, isCert: false },
+        { key: 'stage2', defaultPts: 20, isCert: false },
+        { key: 'stage4', defaultPts: 15, isCert: false },
+        { key: 'stage5', defaultPts: 20, isCert: false },
+        { key: 'stage6', defaultPts: 15, isCert: true }
+    ];
+
+    quizStageMeta.forEach(({ key, defaultPts, isCert }) => {
+        const src = parsed && parsed[key];
+        const fb = fallback[key];
+        const rawItems = src && Array.isArray(src.items) && src.items.length > 0 ? src.items : fb.items;
+        out[key] = {
+            title: String((src && src.title) || fb.title).trim().slice(0, 50),
+            items: rawItems.slice(0, 10).map((it, idx) =>
+                normalizeQuizItem(it, `ai_${key}_${idx + 1}_${Date.now().toString().slice(-3)}`, defaultPts, isCert)
+            )
+        };
     });
 
-    const fence = String.fromCharCode(96).repeat(3);
+    // שלב 3: באזזר
+    const src3 = parsed && parsed.stage3;
+    const raw3 = src3 && Array.isArray(src3.items) && src3.items.length > 0 ? src3.items : fallback.stage3.items;
+    out.stage3 = {
+        title: String((src3 && src3.title) || fallback.stage3.title).trim().slice(0, 50),
+        items: raw3.slice(0, 6).map((it, idx) => ({
+            id: String((it && it.id) || `ai_s3_${idx + 1}`),
+            tag: String((it && it.tag) || `אתגר באזזר #${idx + 1}`).trim(),
+            title: String((it && it.title) || 'אתגר באזזר מהיר!').trim(),
+            prompt: String((it && it.prompt) || 'הראשון שתופס בבאזזר מבצע את המשימה!').trim(),
+            timerSec: Math.max(10, Math.min(60, Number((it && it.timerSec) || 15))),
+            points: Math.max(10, Math.min(50, Number((it && it.points) || 20)))
+        }))
+    };
+
+    // שלב 7: גלגל המשימות
+    const src7 = parsed && parsed.stage7;
+    const raw7 = src7 && Array.isArray(src7.items) && src7.items.length > 0 ? src7.items : fallback.stage7.items;
+    out.stage7 = {
+        title: String((src7 && src7.title) || fallback.stage7.title).trim().slice(0, 50),
+        items: raw7.slice(0, 10).map((it, idx) => ({
+            id: String((it && it.id) || `ai_s7_${idx + 1}`),
+            tag: String((it && it.tag) || `משימה #${idx + 1}`).trim(),
+            text: String((it && it.text) || 'משימת פרגון ושמחה!').trim(),
+            points: Math.max(10, Math.min(50, Number((it && it.points) || 20)))
+        }))
+    };
+
+    // שלב 8: בחירת הגמר
+    const src8 = parsed && parsed.stage8;
+    const rawChoices = src8 && Array.isArray(src8.choices) && src8.choices.length >= 2
+        ? src8.choices.slice(0, 2)
+        : fallback.stage8.choices;
+    out.stage8 = {
+        title: String((src8 && src8.title) || fallback.stage8.title).trim().slice(0, 50),
+        bonusPoints: Math.max(5, Math.min(50, Number((src8 && src8.bonusPoints) || 15))),
+        choices: rawChoices.map((ch, idx) => ({
+            id: String((ch && ch.id) || `finale_c_${idx + 1}`),
+            icon: String((ch && ch.icon) || (idx === 0 ? '🍰' : '🎵')).slice(0, 4),
+            title: String((ch && ch.title) || (idx === 0 ? 'מתוק לכולם!' : 'שיר ומחיאות כפיים!')).trim(),
+            subtitle: String((ch && ch.subtitle) || 'בונוס +15 נקודות מתנה לכל המשתתפים!').trim()
+        }))
+    };
+
+    return out;
+}
+
+async function buildFull8StageGameWithGemini(payload = {}) {
+    const fallback = buildFallbackFull8Stages(payload);
+    const ctx = payload.context && typeof payload.context === 'object' ? payload.context : {};
+    const toneId = AI_TONE_STYLES[payload.toneStyle || ctx.toneStyle] ? (payload.toneStyle || ctx.toneStyle) : 'balanced';
+    const toneSpec = AI_TONE_STYLES[toneId];
+
+    if (!GEMINI_API_KEY || typeof fetch !== 'function') {
+        return { source: 'smart_template', toneStyle: toneId, stages: fallback };
+    }
+
+    const transcript = (Array.isArray(payload.messages) ? payload.messages : [])
+        .map((m) => `${m.role === 'user' ? 'לקוח' : 'מפיק'}: ${String(m.text || '').trim()}`)
+        .join('\n')
+        .slice(0, 4500);
+
+    const refinement = String(payload.refinementRequest || '').trim().slice(0, 400);
+
     const prompt = [
-        'אתה כותב תוכן מקצועי למשחק קליקרים טלוויזיוני בעברית לאירוע משפחתי/קהילתי מכבד, שמח ונקי.',
-        'החזר אך ורק JSON תקני (בלי Markdown ובלי תגיות קוד) במבנה המדויק:',
-        '{"quizStage1":[{"id":"wiz_1","tag":"...","question":"...","options":["...","...","...","..."],"correct":"1","explanation":"...","points":15,"isGolden":false,"isPoll":false}],',
-        '"situationsStage2":[...], "certificatesStage6":[{"id":"wiz_c1","tag":"🎓 תעודה","title":"...","question":"...","options":["...","...","...","..."],"correct":"1","recipient":"...","explanation":"...","points":15,"isGolden":false,"isPoll":false}],',
-        '"wheelTasksStage7":[{"id":"wiz_w1","tag":"...","text":"...","points":20}]}',
-        'צור 5 שאלות ל-quizStage1 (אחת מהן isGolden:true ואחת isPoll:true), 3 שאלות ל-situationsStage2, 3 תעודות ל-certificatesStage6 ו-4 משימות ל-wheelTasksStage7.',
-        'נתוני האירוע:',
-        reqSummary
-    ].join('\n');
+        'אתה תסריטאי ומפיק בכיר של שעשועוני קליקרים ישראליים בעברית.',
+        'עליך לבנות תוכנית מלאה של כל 8 השלבים בהתבסס על כל השמות, הסיפורים והבדיחות הפנימיות מהשיחה עם הלקוח.',
+        `סגנון וטון נדרש לשאלות, לתשובות ולהסברים: ${toneSpec.label} — ${toneSpec.promptGuidance}`,
+        'כללים חשובים:',
+        '- כל השאלות והתשובות בעברית טבעית, חדה, נקייה ומכבדת.',
+        '- השתמש בשמות האמיתיים ובפרטים שהלקוח סיפר (לא להמציא שמות חנוכה אם האירוע אינו חנוכה!).',
+        '- לכל שאלת קליקרים (שלבים 1, 2, 4, 5, 6) חובה בדיוק 4 אפשרויות (options), שדה correct ("1"|"2"|"3"|"4") והסבר (explanation) קצר ושנון.',
+        '- החזר אך ורק JSON תקני במבנה המדויק הבא:',
+        '{"stage1":{"title":"...","items":[...5-6 שאלות כולל 1 isGolden:true ו-1 isPoll:true...]},',
+        '"stage2":{"title":"...","items":[...4-5 שאלות סיטואציה מצחיקות/מחברות...]},',
+        '"stage3":{"title":"...","items":[{"id":"s3_1","tag":"...","title":"...","prompt":"...","timerSec":15,"points":20} ...3-4 אתגרי באזזר...]},',
+        '"stage4":{"title":"...","items":[...4 שאלות טעמים/הרגלים/זיכרונות כולל 1 isPoll:true...]},',
+        '"stage5":{"title":"...","items":[...4 שאלות ידענים/חידות/טוויסט כולל 1 isGolden:true...]},',
+        '"stage6":{"title":"...","items":[{"id":"s6_1","tag":"🎓 תעודה #1","title":"תעודת ...","question":"תיאור קצר","options":["...","...","...","..."],"correct":"1","recipient":"...","explanation":"...","points":15,"isGolden":false,"isPoll":false} ...4-6 תעודות אישיות...]},',
+        '"stage7":{"title":"...","items":[{"id":"s7_1","tag":"...","text":"...","points":20} ...5-6 משימות גלגל...]},',
+        '"stage8":{"title":"...","bonusPoints":15,"choices":[{"id":"c1","icon":"🍰","title":"...","subtitle":"..."},{"id":"c2","icon":"🎵","title":"...","subtitle":"..."}]}}',
+        `פרטי הקשר: ${JSON.stringify(ctx)}`,
+        refinement ? `בקשת שינוי/חידוד מהלקוח: ${refinement}` : '',
+        'תמליל הראיון עם הלקוח:',
+        transcript || JSON.stringify(payload)
+    ].filter(Boolean).join('\n');
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_TEXT_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
 
@@ -1913,43 +2375,35 @@ async function generateGameWithGemini(payload = {}) {
             body: JSON.stringify({
                 contents: [{ role: 'user', parts: [{ text: prompt }] }],
                 generationConfig: {
-                    temperature: 0.75,
+                    temperature: 0.8,
                     responseMimeType: 'application/json'
                 }
             })
-        }, 16000);
+        }, 28000);
 
         const rawText = json && json.candidates && json.candidates[0] &&
             json.candidates[0].content && json.candidates[0].content.parts &&
             json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
 
-        const stripStart = new RegExp(`^${fence}json\\s*`, 'i');
-        const stripEnd = new RegExp(`${fence}\\s*$`, 'i');
-        const cleaned = String(rawText || '').replace(stripStart, '').replace(stripEnd, '').trim();
-        const parsed = JSON.parse(cleaned);
-        if (parsed && Array.isArray(parsed.quizStage1) && parsed.quizStage1.length > 0) {
+        const parsed = JSON.parse(stripJsonFences(rawText));
+        if (parsed && parsed.stage1 && Array.isArray(parsed.stage1.items) && parsed.stage1.items.length > 0) {
             return {
                 source: 'gemini_ai',
-                data: {
-                    quizStage1: parsed.quizStage1,
-                    situationsStage2: Array.isArray(parsed.situationsStage2) ? parsed.situationsStage2 : fallback.situationsStage2,
-                    certificatesStage6: Array.isArray(parsed.certificatesStage6) ? parsed.certificatesStage6 : fallback.certificatesStage6,
-                    wheelTasksStage7: Array.isArray(parsed.wheelTasksStage7) ? parsed.wheelTasksStage7 : fallback.wheelTasksStage7
-                }
+                toneStyle: toneId,
+                stages: sanitizeFull8StagesResponse(parsed, fallback)
             };
         }
     } catch (err) {
-        console.warn('Gemini game wizard fallback used:', err.message);
+        console.warn('Full 8-stage Gemini builder fallback used:', err.message);
     }
 
-    return { source: 'smart_template', data: fallback };
+    return { source: 'smart_template', toneStyle: toneId, stages: fallback };
 }
 
 // ============================================================================
-// 4. נתיבי HTTP: /, /app, /studio, /portal, /health, /play, /register, /remote, Auth & Workspace API
+// 4. נתיבי HTTP: /, /app, /studio, /portal, /health, /play, /register, /remote, Auth & AI
 // ============================================================================
 app.get('/', (req, res) => {
-    // תאימות 100% לאחור: אם יש ?room=XXXX פותח ישר את האולפן; אחרת מציג את דף הנחיתה!
     if (req.query && (req.query.room || req.query.roomCode)) {
         return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
     }
@@ -1973,8 +2427,6 @@ app.get('/studio/:roomCode', (req, res) => {
 });
 
 app.get('/portal', (req, res) => {
-    // v6.0 Pro: ממשק אחד מאוחד – מפנה ישירות לתוך האולפן עם פאנל האזור האישי פתוח!
-    // (גישה לפורטל הקלאסי נשמרת ב-/portal?classic=1)
     if (req.query && String(req.query.classic) === '1') {
         return res.sendFile(path.join(PUBLIC_DIR, 'portal.html'));
     }
@@ -1992,7 +2444,7 @@ app.get('/health', (req, res) => {
     res.json({
         ok: true,
         status: 'healthy',
-        version: '6.0-pro',
+        version: '7.0-pro',
         uptimeSec: Math.round(process.uptime()),
         activeRooms: activeRooms.size,
         persistMode: lastPersistMode,
@@ -2001,6 +2453,7 @@ app.get('/health', (req, res) => {
         hasRedis: Boolean(UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN),
         hasGoogleAuth: Boolean(GOOGLE_CLIENT_ID),
         hasResendEmail: Boolean(RESEND_API_KEY),
+        hasDodoBilling: Boolean(DODO_WEBHOOK_SECRET && (DODO_CHECKOUT_WEB_249 || DODO_CHECKOUT_STUDIO_499 || DODO_CHECKOUT_PRO_1690)),
         supportEmail: SUPPORT_EMAIL
     });
 });
@@ -2029,7 +2482,7 @@ app.get('/remote/:roomCode', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'remote.html'));
 });
 
-// --- נתיבי התחברות לקוחות (Google Sign-In + OTP במייל) עם Bootstrap אוטומטי לאולפן ---
+// --- נתיבי התחברות לקוחות (Google Sign-In + OTP במייל) ---
 app.get('/api/auth/config', (req, res) => {
     res.json({
         ok: true,
@@ -2138,7 +2591,7 @@ app.post('/api/auth/verify-code', (req, res) => {
     return res.json({ ok: true, token, user, workspace });
 });
 
-// --- v6.0 Pro Workspace API: כניסה ישירה לאולפן ופאנל אזור אישי ללא "חדרים" ---
+// --- Workspace API ---
 function handleWorkspaceBootstrap(req, res) {
     const authUser = getAuthUserFromRequest(req);
     if (!authUser) {
@@ -2170,12 +2623,12 @@ app.post('/api/workspace/new-event', async (req, res) => {
 
     try {
         const body = req.body || {};
-        const hostTitle = String(body.hostTitle || `אירוע חדש`).trim().slice(0, 60) || 'האירוע שלי';
-        const eventPreset = String(body.eventPreset || 'birthday_barmitzvah').trim().slice(0, 32);
+        const hostTitle = String(body.hostTitle || 'אירוע חדש').trim().slice(0, 60) || 'האירוע שלי';
+        const eventPreset = normalizeEventPreset(body.eventPreset, false);
         const honoreeName = String(body.honoreeName || '').trim().slice(0, 40);
         const participantMode = body.participantMode === 'individuals' ? 'individuals' : 'teams';
         const planInfo = PLAN_CATALOG[body.plan] || PLAN_CATALOG.studio_499;
-        const isAutoPaid = Boolean(authUser.isAdmin);
+        const isAutoPaid = Boolean(authUser.isAdmin || isProAnnualEmail(authUser.email));
 
         const room = createRoomSession(generateUniqueRoomCode(), {
             hostTitle,
@@ -2183,7 +2636,7 @@ app.post('/api/workspace/new-event', async (req, res) => {
             honoreeName,
             participantMode,
             ownerEmail: authUser.email,
-            plan: planInfo.id,
+            plan: isProAnnualEmail(authUser.email) ? 'pro_1690' : planInfo.id,
             paid: isAutoPaid,
             previewOnly: !isAutoPaid
         });
@@ -2225,8 +2678,8 @@ app.post('/api/workspace/event/:roomCode/update', (req, res) => {
     if (typeof body.hostTitle === 'string' && body.hostTitle.trim()) {
         room.hostTitle = body.hostTitle.trim().slice(0, 60);
     }
-    if (typeof body.eventPreset === 'string' && body.eventPreset.trim()) {
-        room.eventPreset = body.eventPreset.trim().slice(0, 32);
+    if (typeof body.eventPreset === 'string' && VALID_EVENT_PRESETS.has(body.eventPreset.trim())) {
+        room.eventPreset = body.eventPreset.trim();
     }
     if (typeof body.honoreeName === 'string') {
         room.honoreeName = body.honoreeName.trim().slice(0, 40);
@@ -2371,15 +2824,51 @@ app.post('/api/rooms/:roomCode/register-phone', (req, res) => {
     }
 });
 
-// --- אשף AI ליצירת משחק ב-60 שניות ---
-app.post('/api/ai/generate-game', async (req, res) => {
+// --- v7.0 AI Event Producer Chat + Full 8-Stage Builder (+ legacy generate-game) ---
+app.post('/api/ai/chat-interview', async (req, res) => {
     try {
-        const result = await generateGameWithGemini(req.body || {});
+        const result = await runAiChatInterview(req.body || {});
+        return res.json({
+            ok: true,
+            hasGeminiKey: Boolean(GEMINI_API_KEY),
+            toneStyles: Object.values(AI_TONE_STYLES).map((t) => ({ id: t.id, label: t.label })),
+            ...result
+        });
+    } catch (err) {
+        return res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
+app.post('/api/ai/build-full-game', async (req, res) => {
+    try {
+        const result = await buildFull8StageGameWithGemini(req.body || {});
         return res.json({
             ok: true,
             source: result.source,
+            toneStyle: result.toneStyle,
             hasGeminiKey: Boolean(GEMINI_API_KEY),
-            game: result.data
+            stages: result.stages
+        });
+    } catch (err) {
+        return res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
+// תאימות לאחור לנתיב אשף ה-AI הקודם
+app.post('/api/ai/generate-game', async (req, res) => {
+    try {
+        const full = await buildFull8StageGameWithGemini(req.body || {});
+        return res.json({
+            ok: true,
+            source: full.source,
+            hasGeminiKey: Boolean(GEMINI_API_KEY),
+            game: {
+                quizStage1: full.stages.stage1.items,
+                situationsStage2: full.stages.stage2.items,
+                certificatesStage6: full.stages.stage6.items,
+                wheelTasksStage7: full.stages.stage7.items
+            },
+            stages: full.stages
         });
     } catch (err) {
         return res.status(500).json({ ok: false, error: err.message });
@@ -2415,7 +2904,7 @@ function buildEventResponsePayload(room, baseUrl) {
     };
 }
 
-// --- פורטל לקוחות קלאסי (שמור לתאימות לאחור) + שחרור למנהל + Webhook סליקה ---
+// --- פורטל לקוחות קלאסי + שחרור למנהל + Webhook סליקה ---
 app.post('/api/portal/create-event', async (req, res) => {
     try {
         const authUser = getAuthUserFromRequest(req);
@@ -2424,13 +2913,14 @@ app.post('/api/portal/create-event', async (req, res) => {
         const ownerEmail = (authUser && authUser.email)
             ? authUser.email
             : String(body.ownerEmail || '').trim().toLowerCase();
-        const isAutoPaid = Boolean(authUser && authUser.isAdmin);
+        const isAutoPaid = Boolean((authUser && authUser.isAdmin) || isProAnnualEmail(ownerEmail));
         const requestedCode = sanitizeRoomCode(body.roomCode);
 
         const roomOpts = {
             ...body,
+            eventPreset: normalizeEventPreset(body.eventPreset, false),
             ownerEmail,
-            plan: planInfo.id,
+            plan: isProAnnualEmail(ownerEmail) ? 'pro_1690' : planInfo.id,
             participantMode: body.participantMode === 'individuals' ? 'individuals' : 'teams',
             paid: isAutoPaid,
             previewOnly: !isAutoPaid
@@ -2537,7 +3027,7 @@ app.post('/api/billing/webhook', async (req, res) => {
         } else {
             room = createRoomSession(generateUniqueRoomCode(), {
                 hostTitle: String(body.hostTitle || body.customerName || 'אירוע חדש משולם').trim(),
-                eventPreset: body.eventPreset || 'birthday_barmitzvah',
+                eventPreset: normalizeEventPreset(body.eventPreset, false),
                 honoreeName: body.honoreeName || '',
                 participantMode: body.participantMode === 'individuals' ? 'individuals' : 'teams',
                 ownerEmail: body.email || body.customerEmail || '',
@@ -2569,6 +3059,199 @@ app.post('/api/billing/webhook', async (req, res) => {
     }
 });
 
+// --- הגדרות סליקה ציבוריות ל-Dodo Payments (ללא חשיפת Secret) ---
+app.get('/api/billing/config', (req, res) => {
+    const plans = {};
+    Object.keys(PLAN_CATALOG).forEach((key) => {
+        const p = PLAN_CATALOG[key];
+        plans[key] = {
+            id: p.id,
+            name: p.name,
+            priceNis: p.priceNis,
+            yemotEnabled: p.yemotEnabled,
+            aiHostEnabled: p.aiHostEnabled,
+            checkoutUrl: p.checkoutUrl || ''
+        };
+    });
+    return res.json({
+        ok: true,
+        dodoConfigured: Boolean(DODO_CHECKOUT_WEB_249 || DODO_CHECKOUT_STUDIO_499 || DODO_CHECKOUT_PRO_1690),
+        supportEmail: SUPPORT_EMAIL,
+        plans
+    });
+});
+
+// --- Webhook מאובטח ישיר מ-Dodo Payments (HMAC-SHA256 + פתיחה חיה ב-WebSocket) ---
+app.post('/api/billing/dodo-webhook', async (req, res) => {
+    try {
+        const rawBody = typeof req.rawBody === 'string' && req.rawBody.length > 0
+            ? req.rawBody
+            : JSON.stringify(req.body || {});
+        const webhookId = String(req.headers['webhook-id'] || '').trim();
+        const webhookTimestamp = String(req.headers['webhook-timestamp'] || '').trim();
+        const webhookSignature = String(req.headers['webhook-signature'] || '').trim();
+
+        if (!DODO_WEBHOOK_SECRET || !verifyDodoWebhookSignature(rawBody, webhookId, webhookTimestamp, webhookSignature, DODO_WEBHOOK_SECRET)) {
+            return res.status(401).json({ ok: false, error: 'Unauthorized Dodo webhook signature' });
+        }
+
+        const payload = JSON.parse(rawBody);
+        const eventType = String(payload.type || '').trim();
+        const data = (payload && payload.data && typeof payload.data === 'object') ? payload.data : {};
+
+        const paymentId = data.payment_id ? String(data.payment_id).trim() : '';
+        const subscriptionId = data.subscription_id ? String(data.subscription_id).trim() : '';
+        const customerEmail = String((data.customer && data.customer.email) || data.customer_email || '').trim().toLowerCase();
+        const customerName = String((data.customer && data.customer.name) || '').trim();
+        const meta = (data.metadata && typeof data.metadata === 'object') ? data.metadata : {};
+        const metaRoomCode = sanitizeRoomCode(meta.room_code || meta.roomCode || '');
+        const productId = String(
+            data.product_id ||
+            (Array.isArray(data.product_cart) && data.product_cart[0] && data.product_cart[0].product_id) ||
+            ''
+        ).trim();
+
+        const rawAmount = Number(data.total_amount || data.settlement_amount || 0);
+        const normalizedAmount = rawAmount > 10000 ? rawAmount / 100 : rawAmount;
+        const resolvedPlan = resolveDodoPlan(productId, normalizedAmount);
+        const baseUrl = getRequestBaseUrl(req);
+
+        const unlockRoomAndNotify = async (room, sendEmail = false) => {
+            if (!room || room.isDemo) return null;
+            room.paid = true;
+            room.previewOnly = false;
+            room.plan = resolvedPlan.id;
+            if (customerEmail && !room.ownerEmail) {
+                room.ownerEmail = customerEmail;
+            }
+            room.lastActivityAt = Date.now();
+
+            broadcastToRoomRole(room, 'projector', {
+                type: 'EVENT_UNLOCKED',
+                roomCode: room.code,
+                plan: resolvedPlan.id,
+                planName: resolvedPlan.name,
+                paid: true,
+                previewOnly: false,
+                paymentId: paymentId || webhookId
+            });
+            broadcastLobbyUpdate(room);
+            broadcastPlayerSync(room);
+
+            if (sendEmail && (room.ownerEmail || customerEmail)) {
+                const evPayload = buildEventResponsePayload(room, baseUrl);
+                await sendWelcomeEventEmail(room.ownerEmail || customerEmail, evPayload).catch(() => {});
+            }
+            return room;
+        };
+
+        // 1. חיוב כספי מאושר (חד-פעמי או תשלום מנוי)
+        if (eventType === 'payment.succeeded') {
+            const dedupeKey = paymentId || webhookId;
+            if (dedupeKey && processedDodoPayments.has(dedupeKey)) {
+                return res.json({ ok: true, duplicate: true });
+            }
+            if (dedupeKey) {
+                processedDodoPayments.set(dedupeKey, {
+                    at: Date.now(),
+                    plan: resolvedPlan.id,
+                    email: customerEmail,
+                    roomCode: metaRoomCode
+                });
+            }
+
+            if (resolvedPlan.id === 'pro_1690' && customerEmail) {
+                proAnnualSubscribers.set(customerEmail, {
+                    subscriptionId,
+                    expiresAt: Date.now() + 367 * 24 * 60 * 60 * 1000,
+                    updatedAt: Date.now()
+                });
+                const ownedRooms = [];
+                activeRooms.forEach((r) => {
+                    if (!r.isDemo && r.ownerEmail && r.ownerEmail.toLowerCase() === customerEmail) {
+                        ownedRooms.push(r);
+                    }
+                });
+                if (metaRoomCode) {
+                    const byMeta = getRoom(metaRoomCode);
+                    if (byMeta && !ownedRooms.includes(byMeta)) ownedRooms.push(byMeta);
+                }
+                for (let i = 0; i < ownedRooms.length; i++) {
+                    await unlockRoomAndNotify(ownedRooms[i], i === 0);
+                }
+                scheduleRoomsPersist();
+                return res.json({ ok: true, unlockedCount: ownedRooms.length, plan: resolvedPlan.id });
+            }
+
+            let targetRoom = metaRoomCode ? getRoom(metaRoomCode) : null;
+            if (!targetRoom && customerEmail) {
+                const candidates = [];
+                activeRooms.forEach((r) => {
+                    if (!r.isDemo && r.ownerEmail && r.ownerEmail.toLowerCase() === customerEmail) {
+                        candidates.push(r);
+                    }
+                });
+                candidates.sort((a, b) => (b.lastActivityAt || b.createdAt || 0) - (a.lastActivityAt || a.createdAt || 0));
+                targetRoom = candidates.find((r) => !r.paid) || candidates[0] || null;
+            }
+            if (!targetRoom) {
+                targetRoom = createRoomSession(generateUniqueRoomCode(), {
+                    hostTitle: customerName ? `האירוע של ${customerName}` : 'האירוע שלי',
+                    eventPreset: 'universal',
+                    ownerEmail: customerEmail,
+                    plan: resolvedPlan.id,
+                    paid: true,
+                    previewOnly: false
+                });
+            }
+
+            await unlockRoomAndNotify(targetRoom, true);
+            scheduleRoomsPersist();
+            return res.json({ ok: true, activated: true, roomCode: targetRoom.code, plan: resolvedPlan.id });
+        }
+
+        // 2. הפעלת / חידוש מנוי שנתי (ללא רישום כפול)
+        if (eventType === 'subscription.active' || eventType === 'subscription.renewed') {
+            if (customerEmail) {
+                proAnnualSubscribers.set(customerEmail, {
+                    subscriptionId,
+                    expiresAt: Date.now() + 367 * 24 * 60 * 60 * 1000,
+                    updatedAt: Date.now()
+                });
+                for (const r of activeRooms.values()) {
+                    if (!r.isDemo && r.ownerEmail && r.ownerEmail.toLowerCase() === customerEmail) {
+                        await unlockRoomAndNotify(r, false);
+                    }
+                }
+                scheduleRoomsPersist();
+            }
+            return res.json({ ok: true, subscriptionActive: true });
+        }
+
+        // 3. ביטול מנוי / זיכוי כספי
+        if (eventType === 'subscription.expired' || eventType === 'subscription.cancelled' || eventType === 'refund.succeeded') {
+            if (customerEmail && (resolvedPlan.id === 'pro_1690' || eventType.startsWith('subscription.'))) {
+                proAnnualSubscribers.delete(customerEmail);
+            }
+            if (eventType === 'refund.succeeded' && metaRoomCode) {
+                const refundedRoom = getRoom(metaRoomCode);
+                if (refundedRoom && refundedRoom.code !== DEFAULT_ROOM_CODE && !refundedRoom.isDemo) {
+                    refundedRoom.paid = false;
+                    refundedRoom.previewOnly = true;
+                    broadcastLobbyUpdate(refundedRoom);
+                }
+            }
+            scheduleRoomsPersist();
+            return res.json({ ok: true, revoked: true });
+        }
+
+        return res.json({ ok: true, ignoredEvent: eventType });
+    } catch (err) {
+        console.error('Dodo webhook error:', err.message);
+        return res.status(400).json({ ok: false, error: 'Bad Request' });
+    }
+});
+
 app.get('/api/rooms', (req, res) => {
     const rooms = [];
     activeRooms.forEach((room) => {
@@ -2577,6 +3260,7 @@ app.get('/api/rooms', (req, res) => {
         rooms.push({
             roomCode: room.code,
             hostTitle: room.hostTitle,
+            eventPreset: room.eventPreset,
             participantMode: room.participantMode || 'teams',
             connectedHouses: lobby.connectedCount,
             totalHouses: lobby.totalHouses,
@@ -2733,8 +3417,8 @@ app.get('/status', (req, res) => {
         const l = buildLobbySnapshot(r);
         const isCurrent = r.code === focusRoom.code;
         return `
-            <tr style="border-bottom: 1px solid #1e293b; ${isCurrent ? 'background: rgba(251,191,36,0.12);' : ''}">
-                <td style="padding: 6px 8px; font-weight: bold;"><a href="/status?room=${encodeURIComponent(r.code)}" style="color:#fde047;">#${r.code}</a></td>
+            <tr style="border-bottom: 1px solid #e2e8f0; ${isCurrent ? 'background: #fef3c7;' : ''}">
+                <td style="padding: 6px 8px; font-weight: bold;"><a href="/status?room=${encodeURIComponent(r.code)}" style="color:#1d4ed8;">#${r.code}</a></td>
                 <td style="padding: 6px 8px;">${r.hostTitle}</td>
                 <td style="padding: 6px 8px;">${l.connectedCount}/${l.totalHouses} (${r.participantMode === 'individuals' ? 'יחידים' : 'קבוצות'})</td>
                 <td style="padding: 6px 8px;">🖥️ ${c.projectors} • 📱 ${c.players} • ☎️ ${c.activePhones}</td>
@@ -2745,39 +3429,39 @@ app.get('/status', (req, res) => {
 
     const diagRows = focusRoom.recentYemotEvents.length > 0
         ? focusRoom.recentYemotEvents.map((ev) => `
-            <tr style="border-bottom: 1px solid #1e293b;">
+            <tr style="border-bottom: 1px solid #e2e8f0;">
                 <td style="padding: 6px 8px;">${ev.time}</td>
                 <td style="padding: 6px 8px; direction: ltr;">${ev.phone}</td>
                 <td style="padding: 6px 8px;">${ev.houseName}</td>
                 <td style="padding: 6px 8px;">${ev.action}</td>
-                <td style="padding: 6px 8px; color: #34d399; font-weight: bold;">${ev.result}</td>
+                <td style="padding: 6px 8px; color: #059669; font-weight: bold;">${ev.result}</td>
             </tr>
         `).join('')
-        : '<tr><td colspan="5" style="padding: 10px; color: #94a3b8;">טרם נקלטו אירועים מימות המשיח בחדר זה</td></tr>';
+        : '<tr><td colspan="5" style="padding: 10px; color: #64748b;">טרם נקלטו אירועים מימות המשיח בחדר זה</td></tr>';
 
     res.send(`
         <html dir="rtl" lang="he">
-        <head><meta charset="utf-8"><title>סטטוס שרת v6.0 Pro - אור האירוע</title></head>
-        <body style="font-family: sans-serif; text-align: center; padding: 30px; background: #030611; color: #fef08a; line-height: 1.8;">
-            <h1>🎙️ שרת "אור האירוע" (v6.0 Pro) פעיל בענן!</h1>
-            <div style="max-width: 780px; margin: 18px auto; padding: 20px; border-radius: 18px; background: #0d162d; border: 1px solid #fbbf24; color: #f8fafc;">
+        <head><meta charset="utf-8"><title>סטטוס שרת v7.0 Pro - אור האירוע</title></head>
+        <body style="font-family: sans-serif; text-align: center; padding: 30px; background: #f8fafc; color: #0f172a; line-height: 1.8;">
+            <h1 style="color:#1e3a8a;">🎙️ שרת "אור האירוע" (v7.0 Pro) פעיל בענן!</h1>
+            <div style="max-width: 780px; margin: 18px auto; padding: 20px; border-radius: 18px; background: #ffffff; border: 2px solid #f59e0b; box-shadow: 0 10px 25px rgba(15,23,42,0.08);">
                 <p style="font-size: 16px; margin: 6px 0;">
                     🏷️ אירוע מוצג: <strong>#${focusRoom.code} (${focusRoom.hostTitle})</strong> • סה״כ אירועים פעילים: <strong>${activeRooms.size}</strong><br>
                     ☎️ מספר המשחק (ימות המשיח): <strong>${focusRoom.gameState.phoneNumber} (שלוחה ${focusRoom.gameState.phoneExt})</strong><br>
                     👥 מחוברים בלובי: <strong>${lobby.connectedCount} / ${lobby.totalHouses}</strong> (טלפונים על הקו: ${counts.activePhones} | ממופים: ${mappedCount})<br>
-                    🖥️ מסכי מקרן: <strong>${counts.projectors}</strong> • 📱 שלטי סמארטפון/חו״ל (/play): <strong>${counts.players}</strong>
+                    🖥️ מסכי מקרן: <strong>${counts.projectors}</strong> • 📱 שלטי סמארטפון (/play): <strong>${counts.players}</strong>
                     ${onlinePlayers.length ? `(${onlinePlayers.slice(0, 8).map((p) => p.houseName).join(', ')})` : ''}<br>
                     🎙️ קבצי מנחה: <strong>${hostCount}</strong> • 🗣️ קולות בתים: <strong>${housesCount}</strong> • 🎵 שירי רקע: <strong>${bgmCount}</strong> • 🔑 PIN: <strong>${focusRoom.gameState.pin}</strong><br>
                     🔐 Google Auth: <strong>${GOOGLE_CLIENT_ID ? 'מחובר ✅' : 'קוד למייל פעיל'}</strong> • 📧 Resend Email: <strong>${RESEND_API_KEY ? 'מחובר ✅' : 'מוכן לחיבור'}</strong><br>
-                    🤖 שדרן AI היברידי: <strong>${GEMINI_API_KEY ? `פעיל (${GEMINI_VOICE_NAME}) ✅` : 'מצב טקסט'}</strong> • 💾 גיבוי: <strong>${lastPersistMode}</strong>
+                    🤖 מפיק AI + שדרן היברידי: <strong>${GEMINI_API_KEY ? `פעיל (${GEMINI_TEXT_MODEL}) ✅` : 'מצב תבנית חכמה'}</strong> • 💾 גיבוי: <strong>${lastPersistMode}</strong>
                 </p>
             </div>
 
-            <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
-                <h3 style="margin: 0 0 8px 0; color: #fbbf24;">🏢 אירועים פעילים ומבודדים כעת (${activeRooms.size})</h3>
+            <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #ffffff; border: 1px solid #cbd5e1; text-align: right;">
+                <h3 style="margin: 0 0 8px 0; color: #b45309;">🏢 אירועים פעילים ומבודדים כעת (${activeRooms.size})</h3>
                 <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                     <thead>
-                        <tr style="border-bottom: 2px solid #334155; color: #fde047;">
+                        <tr style="border-bottom: 2px solid #cbd5e1; color: #1e3a8a;">
                             <th style="padding: 6px 8px; text-align: right;">מזהה</th>
                             <th style="padding: 6px 8px; text-align: right;">שם אירוע</th>
                             <th style="padding: 6px 8px; text-align: right;">משתתפים</th>
@@ -2789,11 +3473,11 @@ app.get('/status', (req, res) => {
                 </table>
             </div>
 
-            <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #0a1224; border: 1px solid #334155; color: #e2e8f0; text-align: right;">
-                <h3 style="margin: 0 0 8px 0; color: #38bdf8;">📡 יומן אבחון חי (#${focusRoom.code}) – 8 אירועים אחרונים מימות המשיח</h3>
+            <div style="max-width: 780px; margin: 16px auto; padding: 16px; border-radius: 18px; background: #ffffff; border: 1px solid #cbd5e1; text-align: right;">
+                <h3 style="margin: 0 0 8px 0; color: #0284c7;">📡 יומן אבחון חי (#${focusRoom.code}) – 8 אירועים אחרונים מימות המשיח</h3>
                 <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                     <thead>
-                        <tr style="border-bottom: 2px solid #334155; color: #fde047;">
+                        <tr style="border-bottom: 2px solid #cbd5e1; color: #1e3a8a;">
                             <th style="padding: 6px 8px; text-align: right;">שעה</th>
                             <th style="padding: 6px 8px; text-align: right;">טלפון</th>
                             <th style="padding: 6px 8px; text-align: right;">משתתף</th>
@@ -2805,12 +3489,11 @@ app.get('/status', (req, res) => {
                 </table>
             </div>
 
-            <p style="color: #cbd5e1; font-size: 15px;">
-                <a href="/" style="color:#fbbf24; font-weight:bold;">🌐 דף נחיתה</a> &nbsp;•&nbsp;
-                <a href="/studio?room=${encodeURIComponent(focusRoom.code)}" style="color:#fde047; font-weight:bold;">📺 למסך האולפן</a> &nbsp;•&nbsp;
-                <a href="/play/${encodeURIComponent(focusRoom.code)}" style="color:#34d399; font-weight:bold;">📱 שלט /play</a> &nbsp;•&nbsp;
-                <a href="/portal?classic=1" style="color:#f472b6; font-weight:bold;">🏢 פורטל קלאסי</a> &nbsp;•&nbsp;
-                <a href="/health" style="color:#a7f3d0; font-weight:bold;">💚 /health</a>
+            <p style="font-size: 15px;">
+                <a href="/" style="color:#1d4ed8; font-weight:bold;">🌐 דף נחיתה</a> &nbsp;•&nbsp;
+                <a href="/studio?room=${encodeURIComponent(focusRoom.code)}" style="color:#b45309; font-weight:bold;">📺 למסך האולפן</a> &nbsp;•&nbsp;
+                <a href="/play/${encodeURIComponent(focusRoom.code)}" style="color:#059669; font-weight:bold;">📱 שלט /play</a> &nbsp;•&nbsp;
+                <a href="/health" style="color:#0284c7; font-weight:bold;">💚 /health</a>
             </p>
         </body>
         </html>
@@ -2838,7 +3521,6 @@ app.all('/yemot', (req, res) => {
         const isMultiMode = String(params.multi || '') === '1' || YEMOT_MULTI_ROOM_ENV;
         const explicitRoomCode = sanitizeRoomCode(params.room || params.roomCode);
 
-        // 1. טיפול בניתוק שיחה מימות המשיח (hangup=yes)
         if (String(params.hangup || '').toLowerCase() === 'yes') {
             const roomFromCall = findActiveCallRoom(callId)
                 || (explicitRoomCode && getRoom(explicitRoomCode))
@@ -2865,7 +3547,6 @@ app.all('/yemot', (req, res) => {
             return res.send('ok');
         }
 
-        // 2. איתור החדר המתאים לשיחה
         let room = findActiveCallRoom(callId);
 
         if (!room && explicitRoomCode) {
@@ -2898,7 +3579,6 @@ app.all('/yemot', (req, res) => {
 
         rememberPhoneRoom(phone, room.code);
 
-        // 3. זיהוי דינמי של המפתח הגבוה ביותר שהגיע מהשיחה (k1, k2, ... kN)
         let maxPresentK = 0;
         for (const key of Object.keys(params)) {
             const match = /^k(\d+)$/.exec(key);
@@ -2940,7 +3620,6 @@ app.all('/yemot', (req, res) => {
             broadcastLobbyUpdate(room);
         }
 
-        // 4. קליטת הקשה חדשה (kN)
         if (maxPresentK > callInfo.lastHandledK) {
             const rawVal = String(params[`k${maxPresentK}`] || '').trim();
             callInfo.lastHandledK = maxPresentK;
@@ -3063,7 +3742,6 @@ wss.on('connection', (ws, req) => {
 
             let room = getClientRoom(ws);
 
-            // --- הודעות ממסך המקרן הראשי (Projector) ---
             if (data.type === 'REGISTER_PROJECTOR') {
                 if (data.roomCode) {
                     room = getOrCreateRoom(data.roomCode);
@@ -3118,79 +3796,82 @@ wss.on('connection', (ws, req) => {
                 ws.role = 'projector';
                 const gs = room.gameState;
 
-                if (typeof data.hostTitle === 'string' && data.hostTitle.trim()) {
-                    room.hostTitle = data.hostTitle.trim().slice(0, 60);
-                }
-                if (typeof data.eventPreset === 'string' && data.eventPreset.trim()) {
-                    room.eventPreset = data.eventPreset.trim().slice(0, 32);
-                }
-                if (data.participantMode === 'individuals' || data.participantMode === 'teams') {
-                    room.participantMode = data.participantMode;
-                    gs.participantMode = data.participantMode;
-                }
-                if (typeof data.pin === 'string' && data.pin.trim().length >= 2) {
-                    gs.pin = data.pin.trim();
-                }
-                if (typeof data.phoneNumber === 'string' && data.phoneNumber.trim()) {
-                    gs.phoneNumber = data.phoneNumber.trim();
-                }
-                if (data.phoneExt !== undefined && String(data.phoneExt).trim()) {
-                    gs.phoneExt = String(data.phoneExt).trim();
-                }
-                if (typeof data.meetFallbackUrl === 'string') {
-                    gs.meetFallbackUrl = data.meetFallbackUrl.trim();
-                }
-
-                if (Array.isArray(data.houses) && data.houses.length > 0) {
-                    let incomingPhonesCount = 0;
-                    data.houses.forEach((h) => {
-                        if (Array.isArray(h.phones)) {
-                            h.phones.forEach((p) => {
-                                const clean = normalizePhone(p);
-                                if (clean !== 'unknown' && clean.length >= 7) {
-                                    incomingPhonesCount += 1;
-                                }
-                            });
-                        }
-                    });
-
-                    const shouldReplacePhones = incomingPhonesCount > 0 || data.forceClearPhones === true;
-                    const existingPhonesByHouse = new Map();
-                    gs.houses.forEach((h) => {
-                        existingPhonesByHouse.set(Number(h.id), Array.isArray(h.phones) ? h.phones.slice() : []);
-                    });
-
-                    if (shouldReplacePhones) {
-                        gs.phoneToHouseId.clear();
+                // הגנה על חדר DEMO הציבורי מפני דריסת PIN וקבוצות ע״י אורחים
+                if (!room.isDemo) {
+                    if (typeof data.hostTitle === 'string' && data.hostTitle.trim()) {
+                        room.hostTitle = data.hostTitle.trim().slice(0, 60);
+                    }
+                    if (typeof data.eventPreset === 'string' && VALID_EVENT_PRESETS.has(data.eventPreset.trim())) {
+                        room.eventPreset = data.eventPreset.trim();
+                    }
+                    if (data.participantMode === 'individuals' || data.participantMode === 'teams') {
+                        room.participantMode = data.participantMode;
+                        gs.participantMode = data.participantMode;
+                    }
+                    if (typeof data.pin === 'string' && data.pin.trim().length >= 2) {
+                        gs.pin = data.pin.trim();
+                    }
+                    if (typeof data.phoneNumber === 'string' && data.phoneNumber.trim()) {
+                        gs.phoneNumber = data.phoneNumber.trim();
+                    }
+                    if (data.phoneExt !== undefined && String(data.phoneExt).trim()) {
+                        gs.phoneExt = String(data.phoneExt).trim();
+                    }
+                    if (typeof data.meetFallbackUrl === 'string') {
+                        gs.meetFallbackUrl = data.meetFallbackUrl.trim();
                     }
 
-                    gs.houses = data.houses.map((h) => {
-                        const id = Number(h.id);
-                        let phones = [];
+                    if (Array.isArray(data.houses) && data.houses.length > 0) {
+                        let incomingPhonesCount = 0;
+                        data.houses.forEach((h) => {
+                            if (Array.isArray(h.phones)) {
+                                h.phones.forEach((p) => {
+                                    const clean = normalizePhone(p);
+                                    if (clean !== 'unknown' && clean.length >= 7) {
+                                        incomingPhonesCount += 1;
+                                    }
+                                });
+                            }
+                        });
+
+                        const shouldReplacePhones = incomingPhonesCount > 0 || data.forceClearPhones === true;
+                        const existingPhonesByHouse = new Map();
+                        gs.houses.forEach((h) => {
+                            existingPhonesByHouse.set(Number(h.id), Array.isArray(h.phones) ? h.phones.slice() : []);
+                        });
+
                         if (shouldReplacePhones) {
-                            const seen = new Set();
-                            (Array.isArray(h.phones) ? h.phones : []).forEach((p) => {
-                                const clean = normalizePhone(p);
-                                if (clean !== 'unknown' && clean.length >= 7 && !seen.has(clean)) {
-                                    seen.add(clean);
-                                    phones.push(clean);
-                                    gs.phoneToHouseId.set(clean, id);
-                                    rememberPhoneRoom(clean, room.code);
-                                }
-                            });
-                        } else {
-                            phones = existingPhonesByHouse.get(id) || [];
+                            gs.phoneToHouseId.clear();
                         }
-                        return {
-                            id,
-                            name: h.name || '',
-                            shortName: h.shortName || h.name || '',
-                            icon: h.icon || '🏠',
-                            color: h.color || '#fbbf24',
-                            score: Number(h.score || 0),
-                            phones
-                        };
-                    });
+
+                        gs.houses = data.houses.map((h) => {
+                            const id = Number(h.id);
+                            let phones = [];
+                            if (shouldReplacePhones) {
+                                const seen = new Set();
+                                (Array.isArray(h.phones) ? h.phones : []).forEach((p) => {
+                                    const clean = normalizePhone(p);
+                                    if (clean !== 'unknown' && clean.length >= 7 && !seen.has(clean)) {
+                                        seen.add(clean);
+                                        phones.push(clean);
+                                        gs.phoneToHouseId.set(clean, id);
+                                        rememberPhoneRoom(clean, room.code);
+                                    }
+                                });
+                            } else {
+                                phones = existingPhonesByHouse.get(id) || [];
+                            }
+                            return {
+                                id,
+                                name: h.name || '',
+                                shortName: h.shortName || h.name || '',
+                                icon: h.icon || '🌟',
+                                color: h.color || '#f59e0b',
+                                score: Number(h.score || 0),
+                                phones
+                            };
+                        });
+                    }
                 }
 
                 if (data.screen && typeof data.screen === 'object') {
@@ -3199,7 +3880,7 @@ wss.on('connection', (ws, req) => {
 
                 broadcastPlayerSync(room);
                 broadcastLobbyUpdate(room);
-                scheduleRoomsPersist();
+                if (!room.isDemo) scheduleRoomsPersist();
                 return;
             }
 
@@ -3341,8 +4022,8 @@ wss.on('connection', (ws, req) => {
                             id,
                             name: h.name || '',
                             shortName: h.shortName || h.name || '',
-                            icon: h.icon || '🏠',
-                            color: h.color || '#fbbf24',
+                            icon: h.icon || '🌟',
+                            color: h.color || '#f59e0b',
                             score: Number(h.score || 0),
                             phones: Array.isArray(h.phones) && h.phones.length > 0
                                 ? h.phones.map(normalizePhone).filter((p) => p !== 'unknown')
@@ -3354,7 +4035,7 @@ wss.on('connection', (ws, req) => {
                 gs.screen.reveal = data.reveal || null;
                 broadcastPlayerSync(room);
                 broadcastRemoteSync(room);
-                scheduleRoomsPersist();
+                if (!room.isDemo) scheduleRoomsPersist();
                 return;
             }
 
@@ -3368,13 +4049,13 @@ wss.on('connection', (ws, req) => {
                 return;
             }
 
-            // --- הודעות משחקנים בשלט הסמארטפון וחו"ל (/play) ---
+            // --- הודעות משחקנים בשלט הסמארטפון (/play) ---
             if (data.type === 'JOIN_PLAYER') {
                 const requestedRoomCode = sanitizeRoomCode(data.roomCode);
                 if (requestedRoomCode) {
                     const targetRoom = getRoom(requestedRoomCode);
                     if (!targetRoom) {
-                        safeSend(ws, { type: 'JOIN_ERROR', message: `המשחק לא נמצא – בדקו את הקישור מול המארח.` });
+                        safeSend(ws, { type: 'JOIN_ERROR', message: 'המשחק לא נמצא – בדקו את הקישור מול המארח.' });
                         return;
                     }
                     room = targetRoom;
@@ -3404,7 +4085,7 @@ wss.on('connection', (ws, req) => {
                 }
 
                 if (!house) {
-                    safeSend(ws, { type: 'JOIN_ERROR', message: 'נא לבחור קבוצה / בית מהרשימה.' });
+                    safeSend(ws, { type: 'JOIN_ERROR', message: 'נא לבחור קבוצה מהרשימה.' });
                     return;
                 }
 
@@ -3445,7 +4126,7 @@ wss.on('connection', (ws, req) => {
                 if (requestedRoomCode) {
                     const targetRoom = getRoom(requestedRoomCode);
                     if (!targetRoom) {
-                        safeSend(ws, { type: 'REMOTE_ERROR', message: `המשחק לא נמצא.` });
+                        safeSend(ws, { type: 'REMOTE_ERROR', message: 'המשחק לא נמצא.' });
                         return;
                     }
                     room = targetRoom;
@@ -3477,7 +4158,7 @@ wss.on('connection', (ws, req) => {
             if (data.type === 'REMOTE_CMD') {
                 if (ws.role !== 'remote') return;
                 const allowedCommands = new Set([
-                    'toggle_freeze', 'next', 'prev', 'toggle_mute', 'cycle_theme', 'skip_read', 'reveal'
+                    'toggle_freeze', 'next', 'prev', 'toggle_mute', 'skip_read', 'reveal'
                 ]);
                 const cmd = String(data.command || '').trim();
                 if (!allowedCommands.has(cmd)) return;
@@ -3535,7 +4216,7 @@ wss.on('connection', (ws, req) => {
                 lastCheerByClient.set(ws, now);
 
                 const house = getHouseById(room, ws.houseId);
-                const emoji = String(data.emoji || '✈️👏').slice(0, 8);
+                const emoji = String(data.emoji || '👏✨').slice(0, 8);
                 const text = String(data.message || 'ד״ש חם!').trim().slice(0, 60);
 
                 broadcastToRoomRole(room, 'projector', {
@@ -3543,7 +4224,7 @@ wss.on('connection', (ws, req) => {
                     roomCode: room.code,
                     houseId: ws.houseId,
                     houseName: house ? house.shortName : `שחקן ${ws.houseId}`,
-                    houseIcon: house ? house.icon : '✈️',
+                    houseIcon: house ? house.icon : '👏',
                     playerName: ws.playerName || (house ? house.shortName : ''),
                     emoji,
                     message: text,
@@ -3777,7 +4458,6 @@ const yemotPresenceCleanupInterval = setInterval(() => {
             broadcastLobbyUpdate(room);
         }
 
-        // חדרים עם בעל חשבון (ownerEmail) או חדר 2026 / DEMO לא נמחקים אוטומטית
         if (
             room.code !== DEFAULT_ROOM_CODE &&
             room.code !== DEMO_ROOM_CODE &&
@@ -3813,6 +4493,6 @@ wss.on('close', () => {
 const PORT = process.env.PORT || 3000;
 restoreRoomsSnapshot().finally(() => {
     server.listen(PORT, () => {
-        console.log(`Or HaErua Studio Pro Server v6.0 listening on port ${PORT} (Default Room: #${DEFAULT_ROOM_CODE}, Demo: #${DEMO_ROOM_CODE})`);
+        console.log(`Or HaErua Studio Pro Server v7.0 listening on port ${PORT} (Default Room: #${DEFAULT_ROOM_CODE}, Demo: #${DEMO_ROOM_CODE})`);
     });
 });

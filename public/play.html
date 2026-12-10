@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>אור האירוע 📱 שלט קליקר חי לסמארטפון (v5.0)</title>
+    <title>אור האירוע 📱 שלט קליקר חי לסמארטפון (v7.0)</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -23,11 +23,10 @@
             margin: 0;
             padding: 0;
             font-family: 'Heebo', system-ui, sans-serif;
-            background: linear-gradient(165deg, #0d2154 0%, #163580 50%, #0f2459 100%);
-            color: #f8fafc;
+            background: linear-gradient(168deg, #fffdf9 0%, #f5f2e8 48%, #eaf1fc 100%);
+            color: #0f172a;
             min-height: 100dvh;
             overflow-x: hidden;
-            transition: background 0.4s ease, color 0.3s ease;
         }
 
         .font-display {
@@ -39,132 +38,100 @@
             inset: 0;
             pointer-events: none;
             z-index: 0;
-            transition: background 0.85s ease;
             background:
-                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(254, 240, 138, 0.28), transparent 66%),
-                radial-gradient(ellipse 60% 42% at 15% 88%, rgba(56, 189, 248, 0.24), transparent 68%),
-                radial-gradient(ellipse 60% 42% at 85% 88%, rgba(16, 185, 129, 0.2), transparent 68%);
+                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(251, 191, 36, 0.3), transparent 64%),
+                radial-gradient(ellipse 60% 42% at 15% 88%, rgba(56, 189, 248, 0.22), transparent 68%),
+                radial-gradient(ellipse 60% 42% at 85% 88%, rgba(16, 185, 129, 0.16), transparent 68%);
         }
 
-        /* מצב אולם מואר בהיר לסמארטפון (לחיצה על כפתור ☀️) */
-        body.play-daylight {
-            background: linear-gradient(168deg, #fffdf8 0%, #f5efe0 50%, #e8effc 100%);
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.96);
+            border: 1.5px solid rgba(217, 119, 6, 0.36);
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+            backdrop-filter: blur(16px);
             color: #0f172a;
+            transition: border-color 0.35s ease, box-shadow 0.35s ease;
         }
 
-        body.play-daylight .studio-glow {
-            background:
-                radial-gradient(ellipse 84% 48% at 50% 0%, rgba(251, 191, 36, 0.32), transparent 64%),
-                radial-gradient(ellipse 60% 42% at 15% 88%, rgba(56, 189, 248, 0.22), transparent 68%);
+        .glass-panel .text-slate-200,
+        .glass-panel .text-slate-300,
+        .glass-panel .text-slate-400 {
+            color: #475569;
         }
 
-        body.play-daylight .glass-panel {
-            background: rgba(255, 255, 255, 0.94);
-            border-color: rgba(217, 119, 6, 0.42);
-            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12);
-            color: #0f172a;
+        .glass-panel .text-amber-200,
+        .glass-panel .text-amber-300 {
+            color: #b45309;
         }
 
-        body.play-daylight .text-slate-300,
-        body.play-daylight .text-slate-400 {
-            color: #475569 !important;
+        .glass-panel .text-yellow-200,
+        .glass-panel .text-yellow-300 {
+            color: #92400e;
         }
 
-        body.play-daylight .play-q-box {
+        .glass-panel .text-emerald-300 {
+            color: #047857;
+        }
+
+        .glass-panel .text-sky-300,
+        .glass-panel .text-cyan-200,
+        .glass-panel .text-cyan-300 {
+            color: #0369a1;
+        }
+
+        .play-q-box {
             background: linear-gradient(145deg, #1e3a8a, #172554) !important;
             border-color: #f59e0b !important;
             color: #ffffff !important;
         }
 
-        body.play-daylight .house-pick-btn {
-            background: #f8fafc !important;
-            border-color: #cbd5e1 !important;
-            color: #0f172a !important;
-        }
+        .play-q-box .text-white { color: #ffffff !important; }
+        .play-q-box .text-yellow-300 { color: #fde047 !important; }
 
-        body.play-daylight .house-pick-btn .text-white {
-            color: #0f172a !important;
-        }
-
-        body.play-daylight .play-input-field {
+        .play-input-field {
             background: #ffffff !important;
             color: #0f172a !important;
             border-color: #cbd5e1 !important;
         }
 
-        body.play-daylight .play-hdr-title {
+        .play-hdr-title {
             color: #0f172a !important;
         }
 
-        /* עולמות צבע בסנכרון חי עם השלב הפעיל במקרן */
-        body:not(.play-daylight).candle-theme-1 .studio-glow {
-            background: radial-gradient(ellipse 80% 48% at 50% 0%, rgba(56, 189, 248, 0.32), transparent 66%);
-        }
-        body:not(.play-daylight).candle-theme-2 .studio-glow {
-            background: radial-gradient(ellipse 82% 48% at 50% 0%, rgba(192, 132, 252, 0.34), transparent 66%);
-        }
-        body:not(.play-daylight).candle-theme-3 .studio-glow {
-            background: radial-gradient(ellipse 82% 48% at 50% 0%, rgba(244, 63, 94, 0.34), transparent 66%);
-        }
-        body:not(.play-daylight).candle-theme-4 .studio-glow {
-            background: radial-gradient(ellipse 82% 48% at 50% 0%, rgba(251, 146, 60, 0.34), transparent 66%);
-        }
-        body:not(.play-daylight).candle-theme-5 .studio-glow {
-            background: radial-gradient(ellipse 82% 48% at 50% 0%, rgba(52, 211, 153, 0.32), transparent 66%);
-        }
-        body:not(.play-daylight).candle-theme-6 .studio-glow {
-            background: radial-gradient(ellipse 82% 48% at 50% 0%, rgba(253, 224, 71, 0.3), transparent 66%);
-        }
-        body:not(.play-daylight).candle-theme-7 .studio-glow {
-            background: radial-gradient(ellipse 82% 48% at 50% 0%, rgba(232, 121, 249, 0.34), transparent 66%);
-        }
-        body:not(.play-daylight).candle-theme-8 .studio-glow,
-        body:not(.play-daylight).candle-theme-podium .studio-glow {
-            background: radial-gradient(ellipse 85% 52% at 50% 0%, rgba(254, 240, 138, 0.36), transparent 66%);
-        }
-
-        .glass-panel {
-            background: linear-gradient(155deg, rgba(13, 26, 62, 0.92), rgba(20, 38, 86, 0.88));
-            border: 1.5px solid rgba(253, 224, 71, 0.42);
-            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48);
-            backdrop-filter: blur(16px);
-            transition: border-color 0.35s ease, box-shadow 0.35s ease, background 0.35s ease;
-        }
-
         .phase-glow-read {
-            border-color: rgba(56, 189, 248, 0.78) !important;
-            box-shadow: 0 0 28px rgba(56, 189, 248, 0.24), 0 18px 45px rgba(0, 0, 0, 0.46) !important;
+            border-color: rgba(56, 189, 248, 0.85) !important;
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.22), 0 16px 40px rgba(15, 23, 42, 0.12) !important;
         }
 
         .phase-glow-answer {
-            border-color: rgba(52, 211, 153, 0.88) !important;
-            box-shadow: 0 0 32px rgba(16, 185, 129, 0.3), 0 18px 45px rgba(0, 0, 0, 0.46) !important;
+            border-color: rgba(16, 185, 129, 0.9) !important;
+            box-shadow: 0 0 28px rgba(16, 185, 129, 0.26), 0 16px 40px rgba(15, 23, 42, 0.12) !important;
         }
 
         .phase-glow-urgent {
-            border-color: rgba(251, 113, 133, 0.95) !important;
-            box-shadow: 0 0 38px rgba(244, 63, 94, 0.45), 0 18px 45px rgba(0, 0, 0, 0.5) !important;
+            border-color: rgba(244, 63, 94, 0.95) !important;
+            box-shadow: 0 0 34px rgba(244, 63, 94, 0.35), 0 16px 40px rgba(15, 23, 42, 0.16) !important;
             animation: playUrgentPulse 0.6s ease-in-out infinite alternate;
         }
 
         .phase-glow-reveal {
-            border-color: rgba(253, 224, 71, 0.9) !important;
-            box-shadow: 0 0 32px rgba(251, 191, 36, 0.3), 0 18px 45px rgba(0, 0, 0, 0.48) !important;
+            border-color: rgba(245, 158, 11, 0.92) !important;
+            box-shadow: 0 0 28px rgba(245, 158, 11, 0.28), 0 16px 40px rgba(15, 23, 42, 0.12) !important;
         }
 
         @keyframes playUrgentPulse {
-            0%   { box-shadow: 0 0 22px rgba(244, 63, 94, 0.32), 0 18px 45px rgba(0, 0, 0, 0.48); }
-            100% { box-shadow: 0 0 42px rgba(251, 146, 60, 0.55), 0 18px 45px rgba(0, 0, 0, 0.55); }
+            0%   { box-shadow: 0 0 20px rgba(244, 63, 94, 0.25), 0 16px 40px rgba(15, 23, 42, 0.14); }
+            100% { box-shadow: 0 0 38px rgba(251, 146, 60, 0.45), 0 16px 40px rgba(15, 23, 42, 0.18); }
         }
 
         .play-stage-poll .play-q-box {
-            background: linear-gradient(145deg, rgba(131, 24, 67, 0.52), rgba(15, 23, 42, 0.92));
-            border-color: rgba(244, 114, 182, 0.72);
+            background: linear-gradient(145deg, #831843, #500724) !important;
+            border-color: #f472b6 !important;
         }
 
         .play-stage-golden .play-q-box {
-            background: linear-gradient(145deg, rgba(120, 53, 15, 0.54), rgba(15, 23, 42, 0.94));
-            border-color: rgba(253, 224, 71, 0.82);
+            background: linear-gradient(145deg, #92400e, #78350f) !important;
+            border-color: #fde047 !important;
         }
 
         /* פס התקדמות וטיימר מנצנץ ("פתיל האור") */
@@ -172,8 +139,8 @@
             position: relative;
             height: 12px;
             border-radius: 999px;
-            background: rgba(2, 6, 23, 0.85);
-            border: 1px solid rgba(251, 191, 36, 0.38);
+            background: #e2e8f0;
+            border: 1px solid #cbd5e1;
             overflow: visible;
         }
 
@@ -250,7 +217,24 @@
         }
 
         .house-pick-btn {
+            background: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
             transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .house-pick-btn .text-white {
+            color: #0f172a !important;
+        }
+
+        .house-pick-btn:active {
+            transform: scale(0.96);
+        }
+
+        .house-pick-selected {
+            border-color: #f59e0b !important;
+            background: linear-gradient(135deg, #fef3c7, #fde68a) !important;
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.32);
         }
 
         .house-pick-btn:active {
@@ -332,19 +316,15 @@
     <section id="joinView" class="relative z-10 flex-1 flex items-center justify-center p-4">
         <div class="glass-panel rounded-3xl w-full max-w-lg p-5 sm:p-7 space-y-5 pop-in">
             <div class="flex items-center justify-between gap-2">
-                <span id="joinRoomBadge" class="hidden inline-block px-3 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-display font-black text-xs"></span>
-                <button id="joinThemeBtn" type="button" onclick="PlayClient.toggleDaylight()"
-                        class="mr-auto px-2.5 py-1 rounded-xl bg-slate-900/80 border border-amber-400/45 text-amber-200 text-xs font-black transition">
-                    ☀️ בהיר
-                </button>
+                <span id="joinRoomBadge" class="hidden inline-block px-3 py-0.5 rounded-full bg-blue-100 border border-blue-300 text-blue-900 font-display font-black text-xs"></span>
             </div>
 
             <div class="text-center space-y-1.5">
                 <div id="joinBrandIcon" class="text-5xl">📱✨</div>
-                <span id="joinModeBadge" class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-xs">
+                <span id="joinModeBadge" class="inline-block px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-xs">
                     שלט קליקר חי לסמארטפון • ללא צורך בחיוג!
                 </span>
-                <h1 id="joinEventTitle" class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
+                <h1 id="joinEventTitle" class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-blue-800 via-indigo-700 to-amber-600">
                     אור האירוע – שלט חי!
                 </h1>
                 <p id="joinSubtitleText" class="text-xs sm:text-sm text-slate-300 font-bold">
@@ -415,26 +395,21 @@
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-                <div class="px-2.5 py-1 rounded-xl bg-amber-400/20 border border-amber-300/60 text-center">
-                    <div class="text-[10px] font-bold text-amber-200 leading-none">ניקוד</div>
-                    <div id="hdrHouseScore" class="font-display font-black text-base text-yellow-300 leading-tight">0</div>
+                <div class="px-2.5 py-1 rounded-xl bg-amber-100 border border-amber-300 text-center">
+                    <div class="text-[10px] font-bold text-amber-900 leading-none">ניקוד</div>
+                    <div id="hdrHouseScore" class="font-display font-black text-base text-amber-950 leading-tight">0</div>
                 </div>
-                <div class="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-700 text-center">
-                    <div class="text-[10px] font-bold text-slate-400 leading-none">דירוג</div>
-                    <div id="hdrHouseRank" class="font-display font-black text-sm sm:text-base text-white leading-tight">#-</div>
+                <div class="px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-300 text-center">
+                    <div class="text-[10px] font-bold text-slate-600 leading-none">דירוג</div>
+                    <div id="hdrHouseRank" class="font-display font-black text-sm sm:text-base text-slate-900 leading-tight">#-</div>
                 </div>
                 <!-- כפתור פתיחת וידאו חי (מוסתר כברירת מחדל ליושבים באולם למניעת Echo!) -->
                 <button id="hdrVideoDrawerBtn" type="button" onclick="PlayClient.toggleVideoDrawer()"
-                        class="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/55 text-cyan-200 text-xs font-black transition"
+                        class="px-2.5 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-900 text-xs font-black transition"
                         title="משחקים מרחוק / חו״ל? פתח וידאו חי">
                     ✈️🎥
                 </button>
-                <button id="gameThemeBtn" type="button" onclick="PlayClient.toggleDaylight()"
-                        class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/45 text-xs font-black"
-                        title="החלף תאורה בהירה / כהה">
-                    ☀️
-                </button>
-                <button onclick="PlayClient.leaveToJoin()" class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-black" title="החלף שם / קבוצה">
+                <button onclick="PlayClient.leaveToJoin()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-black" title="החלף שם / קבוצה">
                     ⚙️
                 </button>
             </div>
@@ -566,7 +541,6 @@
 
             const LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳'];
             const STORAGE_KEY = 'or_haerua_play_profile_v5';
-            const THEME_STORAGE_KEY = 'or_haerua_play_daylight_v5';
 
             const RTC_CONFIG = {
                 iceServers: [
@@ -577,6 +551,7 @@
             };
 
             const PRESET_ICONS = {
+                universal: '✨📱',
                 hanukkah: '🕎📱',
                 sheva_brachot: '🥂📱',
                 birthday_barmitzvah: '🎂📱',
@@ -600,7 +575,7 @@
                 clientId: null,
                 roomCode: '',
                 hostTitle: 'אור האירוע – שלט חי!',
-                eventPreset: 'birthday_barmitzvah',
+                eventPreset: 'universal',
                 participantMode: 'teams', // 'teams' (2–20) | 'individuals' (עד 250!)
                 connected: false,
                 joined: false,
@@ -611,7 +586,6 @@
                 phoneNumber: '077-532-9536',
                 phoneExt: '7',
                 meetFallbackUrl: '',
-                daylightMode: false,
 
                 // דירוג אישי מדויק גם בקהל גדול של עד 250 שחקנים
                 myRank: null,
@@ -707,22 +681,6 @@
                 state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
             }
 
-            function applyDaylightUI() {
-                document.body.classList.toggle('play-daylight', state.daylightMode);
-                const b1 = document.getElementById('joinThemeBtn');
-                const b2 = document.getElementById('gameThemeBtn');
-                if (b1) b1.textContent = state.daylightMode ? '🌙 אולפן' : '☀️ בהיר';
-                if (b2) b2.textContent = state.daylightMode ? '🌙' : '☀️';
-            }
-
-            function toggleDaylight() {
-                state.daylightMode = !state.daylightMode;
-                try {
-                    localStorage.setItem(THEME_STORAGE_KEY, state.daylightMode ? '1' : '0');
-                } catch (e) {}
-                applyDaylightUI();
-            }
-
             function saveProfile() {
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -803,8 +761,6 @@
             function loadProfile() {
                 try {
                     state.roomCode = detectRoomCodeFromUrl();
-                    state.daylightMode = localStorage.getItem(THEME_STORAGE_KEY) === '1';
-                    applyDaylightUI();
 
                     const params = new URLSearchParams(window.location.search);
                     const urlPin = params.get('pin');
@@ -1864,7 +1820,6 @@
                 leaveToJoin,
                 castVote,
                 sendCheer,
-                toggleDaylight,
                 toggleVideoDrawer,
                 toggleVideoCall,
                 toggleVideoCollapse,

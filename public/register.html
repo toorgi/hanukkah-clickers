@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>אור האירוע 📲 הרשמה מהירה לטלפון כשר (v5.0)</title>
+    <title>אור האירוע 📲 הרשמה מהירה לטלפון כשר (v7.0)</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -23,11 +23,10 @@
             margin: 0;
             padding: 0;
             font-family: 'Heebo', system-ui, sans-serif;
-            background: linear-gradient(165deg, #0d2154 0%, #163580 50%, #0f2459 100%);
-            color: #f8fafc;
+            background: linear-gradient(168deg, #fffdf9 0%, #f5f2e8 48%, #eaf1fc 100%);
+            color: #0f172a;
             min-height: 100dvh;
             overflow-x: hidden;
-            transition: background 0.35s ease, color 0.3s ease;
         }
 
         .font-display {
@@ -40,60 +39,53 @@
             pointer-events: none;
             z-index: 0;
             background:
-                radial-gradient(ellipse 84% 46% at 50% 0%, rgba(254, 240, 138, 0.28), transparent 65%),
-                radial-gradient(ellipse 58% 40% at 15% 88%, rgba(56, 189, 248, 0.24), transparent 68%),
-                radial-gradient(ellipse 58% 40% at 85% 88%, rgba(16, 185, 129, 0.2), transparent 68%);
+                radial-gradient(ellipse 84% 46% at 50% 0%, rgba(251, 191, 36, 0.32), transparent 64%),
+                radial-gradient(ellipse 58% 40% at 15% 88%, rgba(56, 189, 248, 0.22), transparent 68%),
+                radial-gradient(ellipse 58% 40% at 85% 88%, rgba(16, 185, 129, 0.16), transparent 68%);
         }
 
         .glass-card {
-            background: linear-gradient(155deg, rgba(13, 26, 62, 0.94), rgba(20, 38, 86, 0.9));
-            border: 1.5px solid rgba(253, 224, 71, 0.42);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
+            background: rgba(255, 255, 255, 0.96);
+            border: 1.5px solid rgba(217, 119, 6, 0.38);
+            box-shadow: 0 18px 44px rgba(15, 23, 42, 0.12);
             backdrop-filter: blur(18px);
-        }
-
-        /* מצב אולם מואר בהיר (☀️) */
-        body.reg-daylight {
-            background: linear-gradient(168deg, #fffdf8 0%, #f5efe0 50%, #e8effc 100%);
             color: #0f172a;
         }
 
-        body.reg-daylight .studio-glow {
-            background:
-                radial-gradient(ellipse 84% 46% at 50% 0%, rgba(251, 191, 36, 0.32), transparent 64%),
-                radial-gradient(ellipse 58% 40% at 15% 88%, rgba(56, 189, 248, 0.22), transparent 68%);
-        }
-
-        body.reg-daylight .glass-card {
-            background: rgba(255, 255, 255, 0.95);
-            border-color: rgba(217, 119, 6, 0.4);
-            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12);
-            color: #0f172a;
-        }
-
-        body.reg-daylight .text-slate-300,
-        body.reg-daylight .text-slate-400 {
+        .glass-card .text-slate-300,
+        .glass-card .text-slate-400 {
             color: #475569 !important;
         }
 
-        body.reg-daylight .reg-input-field {
+        .glass-card .text-amber-300,
+        .glass-card .text-amber-200 {
+            color: #b45309;
+        }
+
+        .glass-card .text-emerald-300 {
+            color: #047857;
+        }
+
+        .glass-card .text-sky-300,
+        .glass-card .text-cyan-300 {
+            color: #0369a1;
+        }
+
+        .reg-input-field {
             background: #ffffff !important;
             color: #0f172a !important;
             border-color: #cbd5e1 !important;
         }
 
-        body.reg-daylight .house-card-btn {
+        .house-card-btn {
             background: #f8fafc !important;
             border-color: #cbd5e1 !important;
             color: #0f172a !important;
-        }
-
-        body.reg-daylight .house-card-btn .text-white {
-            color: #0f172a !important;
-        }
-
-        .house-card-btn {
             transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .house-card-btn .text-white {
+            color: #0f172a !important;
         }
 
         .house-card-btn:active {
@@ -101,9 +93,9 @@
         }
 
         .house-card-selected {
-            border-color: #fde047 !important;
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.16)) !important;
-            box-shadow: 0 0 22px rgba(251, 191, 36, 0.35);
+            border-color: #f59e0b !important;
+            background: linear-gradient(135deg, #fef3c7, #fde68a) !important;
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.3);
         }
 
         .pop-in {
@@ -127,22 +119,18 @@
 
             <!-- כותרת עליונה -->
             <header class="text-center space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <span id="regRoomCodeBadge" class="px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-yellow-200 font-display font-black text-xs">
+                <div class="flex items-center justify-center gap-2">
+                    <span id="regRoomCodeBadge" class="px-3 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-display font-black text-xs">
                         חדר #----
                     </span>
-                    <button id="regThemeBtn" type="button" onclick="RegisterApp.toggleDaylight()"
-                            class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-amber-400/45 text-amber-200 text-xs font-black transition">
-                        ☀️ בהיר
-                    </button>
                 </div>
                 <div id="regHeaderIcon" class="text-5xl drop-shadow">📲🎉</div>
                 <div class="flex flex-wrap items-center justify-center gap-2">
-                    <span id="regModeBadge" class="px-3 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/60 text-sky-200 font-black text-xs">
+                    <span id="regModeBadge" class="px-3 py-0.5 rounded-full bg-sky-100 border border-sky-300 text-sky-900 font-black text-xs">
                         הרשמה מהירה תוך 10 שניות לטלפון כשר
                     </span>
                 </div>
-                <h1 id="regEventTitle" class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-amber-300 to-orange-400">
+                <h1 id="regEventTitle" class="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-l from-blue-800 via-indigo-700 to-amber-600">
                     טוען את פרטי האירוע...
                 </h1>
                 <p id="regIntroText" class="text-xs sm:text-sm text-slate-300 font-bold leading-relaxed">
@@ -283,9 +271,8 @@
         (function () {
             'use strict';
 
-            const THEME_STORAGE_KEY = 'or_haerua_reg_daylight_v5';
-
             const PRESET_ICONS = {
+                universal: '✨📲',
                 hanukkah: '🕎📲',
                 sheva_brachot: '🥂📲',
                 birthday_barmitzvah: '🎂📲',
@@ -298,7 +285,6 @@
                 roomInfo: null,
                 participantMode: 'teams', // 'teams' | 'individuals'
                 selectedHouseId: null,
-                daylightMode: false,
                 submitting: false,
                 toastTimer: null
             };
@@ -331,18 +317,6 @@
                 }
                 box.textContent = msg;
                 box.classList.remove('hidden');
-            }
-
-            function applyDaylightUI() {
-                document.body.classList.toggle('reg-daylight', state.daylightMode);
-                const btn = document.getElementById('regThemeBtn');
-                if (btn) btn.textContent = state.daylightMode ? '🌙 אולפן' : '☀️ בהיר';
-            }
-
-            function toggleDaylight() {
-                state.daylightMode = !state.daylightMode;
-                try { localStorage.setItem(THEME_STORAGE_KEY, state.daylightMode ? '1' : '0'); } catch (e) {}
-                applyDaylightUI();
             }
 
             function applyParticipantModeUI() {
@@ -577,16 +551,13 @@
             }
 
             // אתחול אוטומטי בטעינת הדף
-            try { state.daylightMode = localStorage.getItem(THEME_STORAGE_KEY) === '1'; } catch (e) {}
-            applyDaylightUI();
             loadRoomInfo(detectRoomCodeFromUrl());
 
             window.RegisterApp = {
                 selectHouse,
                 loadManualRoom,
                 submitRegistration,
-                registerAnother,
-                toggleDaylight
+                registerAnother
             };
         })();
     </script>

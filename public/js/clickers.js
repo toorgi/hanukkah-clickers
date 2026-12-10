@@ -1463,6 +1463,14 @@
             return;
         }
 
+        if (msg.type === 'EVENT_UNLOCKED') {
+            const app = getApp();
+            if (app && typeof app.handleEventUnlockedFromServer === 'function') {
+                app.handleEventUnlockedFromServer(msg);
+            }
+            return;
+        }
+
         if (msg.type === 'SYNC_STATE') {
             const data = getData();
             const app = getApp();
