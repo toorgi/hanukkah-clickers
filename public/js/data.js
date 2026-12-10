@@ -28,6 +28,45 @@
         dramatic: 950
     };
 
+    const AUTOPILOT_PRESETS = {
+        energetic: {
+            id: 'energetic',
+            label: '✈️ קצבי (מומלץ!)',
+            readDelaySec: 7,
+            answerDurationSec: 10,
+            revealDurationSec: 4,
+            animSpeed: 'normal',
+            autoFlow: true,
+            autoAdvanceStages: true,
+            stageSummaryAutoSec: 10,
+            autoBuzzer: true
+        },
+        relaxed: {
+            id: 'relaxed',
+            label: '🌿 משפחתי רגוע',
+            readDelaySec: 10,
+            answerDurationSec: 15,
+            revealDurationSec: 5,
+            animSpeed: 'dramatic',
+            autoFlow: true,
+            autoAdvanceStages: true,
+            stageSummaryAutoSec: 14,
+            autoBuzzer: true
+        },
+        manual: {
+            id: 'manual',
+            label: '👆 שליטה ידנית',
+            readDelaySec: 8,
+            answerDurationSec: 12,
+            revealDurationSec: 4,
+            animSpeed: 'normal',
+            autoFlow: false,
+            autoAdvanceStages: false,
+            stageSummaryAutoSec: 0,
+            autoBuzzer: false
+        }
+    };
+
     const AI_TONE_STYLES = [
         { id: 'balanced', label: '🎭 מיקס מאוזן (מומלץ!)' },
         { id: 'sarcastic', label: '😈 עוקצני ומצחיק' },
@@ -149,7 +188,7 @@
             unitIcon: '⚡',
             titleDefault: 'אור האירוע',
             subtitleDefault: 'שעשועון קליקרים חי',
-            honoreeName: 'כוכב הערב',
+            honoreeDefault: 'כוכב הערב',
             greetingBanner: '✨ ברוכים הבאים למשחק החי! ✨',
             homeHeading: 'בחרו שלב וצאו לדרך! ✨',
             shamashTitle: 'השלב הבא',
@@ -229,7 +268,7 @@
             unitIcon: '🏆',
             titleDefault: 'המרוץ לגביע',
             subtitleDefault: 'ערב גיבוש ואתגר חי',
-            honoreeName: 'האלופים',
+            honoreeDefault: 'האלופים',
             greetingBanner: '🏆 שידור חי – המרוץ לגביע! 🏆',
             homeHeading: 'בחרו מקצה תחרותי – המרוץ לגביע! 🏆',
             shamashTitle: 'הגביע הגדול',
@@ -249,7 +288,7 @@
             unitIcon: '🕯️',
             titleDefault: 'המרוץ לאור',
             subtitleDefault: 'חגיגת חנוכה משפחתית',
-            honoreeName: 'כוכבי החג',
+            honoreeDefault: 'כוכבי החג',
             greetingBanner: '✨ חנוכה שמח! ✨',
             homeHeading: 'בחרו נר להדלקה – המרוץ לאור! 🕎',
             shamashTitle: 'השמש הראשי',
@@ -485,11 +524,11 @@
                     options: [
                         'עד 6 שחקנים בלבד',
                         'עד 10 שחקנים בלבד',
-                        'מ-2 קבוצות משפחתיות ועד 200 משתתפים בודדים במקביל!',
+                        'מ-2 קבוצות משפחתיות ועד 250 משתתפים בודדים במקביל!',
                         'רק מי שנמצא באותה עיר'
                     ],
                     correct: '3',
-                    explanation: 'מ-2 קבוצות בסלון ועד 200 משתתפים באולם גדול — עם ניקוד חי ודירוג אישי! ⚡🏆',
+                    explanation: 'מ-2 קבוצות בסלון ועד 250 משתתפים באולם גדול — עם ניקוד חי ודירוג אישי! ⚡🏆',
                     points: 20,
                     isGolden: true,
                     isPoll: false

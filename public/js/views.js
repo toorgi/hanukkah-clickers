@@ -2550,11 +2550,11 @@
                     <span class="inline-block px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow">
                         ${branding.preset.unitIcon} ${escapeHtml(unitName)} 8 החגיגי • מתנה לכל ${housesCount} הקבוצות!
                     </span>
-                    <h2 class="font-display font-black text-3xl sm:text-5xl text-yellow-200 drop-shadow">
+                    <h2 class="font-display font-black text-3xl sm:text-5xl text-amber-900 drop-shadow-sm">
                         👑 הבחירה החגיגית של ${escapeHtml(branding.honoreeName)}!
                     </h2>
-                    <p class="text-base sm:text-xl text-slate-200 font-bold">
-                        לחצו על אחת משתי האפשרויות הגדולות – וכולם מקבלים <span class="text-amber-300 font-black">+${bonus} נקודות מתנה!</span>
+                    <p class="text-base sm:text-xl text-slate-700 font-bold">
+                        לחצו על אחת משתי האפשרויות הגדולות – וכולם מקבלים <span class="text-amber-700 font-black">+${bonus} נקודות מתנה!</span>
                     </p>
                 </div>
 
@@ -2569,8 +2569,8 @@
                     `).join('')}
                 </div>
 
-                <div id="noaResultBanner" class="hidden rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 p-4 space-y-3 pop-bounce-in">
-                    <div id="noaResultText" class="font-display text-2xl font-black text-yellow-200"></div>
+                <div id="noaResultBanner" class="hidden rounded-2xl bg-emerald-50 border-2 border-emerald-500 p-4 space-y-3 pop-bounce-in">
+                    <div id="noaResultText" class="font-display text-2xl font-black text-emerald-950"></div>
                     <button onclick="GameApp.openPodium()"
                             class="gold-sheen px-8 py-3.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-110 text-slate-950 font-display font-black text-xl shadow-2xl transition active:scale-95">
                         🏆 אל טקס פודיום המנצחים הגדול!
@@ -2707,22 +2707,22 @@
             <div class="question-stage-card ${analytics.leaderChanged ? 'question-stage-golden' : ''} w-full h-full max-w-6xl rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden fade-slide-in">
                 <div class="flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div class="text-right">
-                        <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-xs mb-1">
+                        <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-amber-100 border border-amber-400 text-amber-950 font-black text-xs mb-1">
                             <span>${doneStatusText}</span>
                             ${analytics.leaderChanged ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white animate-pulse">🔥 מהפך בצמרת הלוח!</span>' : ''}
                         </div>
-                        <h2 class="font-display font-black text-2xl sm:text-4xl text-yellow-200 leading-tight">
+                        <h2 class="font-display font-black text-2xl sm:text-4xl text-slate-900 leading-tight">
                             ${summaryHeading}
                         </h2>
                     </div>
 
                     ${fastest ? `
-                        <div class="rounded-2xl bg-gradient-to-l from-amber-500/25 to-emerald-500/20 border border-amber-300/70 px-4 py-2 flex items-center gap-3 shadow-lg">
+                        <div class="rounded-2xl bg-amber-50 border-2 border-amber-400 px-4 py-2 flex items-center gap-3 shadow-md">
                             <span class="text-3xl">⚡</span>
                             <div class="text-right leading-tight">
-                                <div class="text-[11px] font-black text-amber-200">שיאן המהירות של ${escapeHtml(unitName)} ${stage.id}:</div>
-                                <div class="font-display font-black text-base text-white">
-                                    ${fastest.houseIcon} ${escapeHtml(fastest.houseShortName)} • <span class="text-emerald-300">${escapeHtml(fastest.elapsedSec)} שנ׳!</span>
+                                <div class="text-[11px] font-black text-amber-900">שיאן המהירות של ${escapeHtml(unitName)} ${stage.id}:</div>
+                                <div class="font-display font-black text-base text-slate-900">
+                                    ${fastest.houseIcon} ${escapeHtml(fastest.houseShortName)} • <span class="text-emerald-700">${escapeHtml(fastest.elapsedSec)} שנ׳!</span>
                                 </div>
                             </div>
                         </div>
@@ -3203,7 +3203,7 @@
                     ${second ? `
                         <div id="podiumStep2" class="podium-step-hidden flex flex-col items-center w-28 sm:w-44">
                             <div class="text-3xl sm:text-4xl mb-1">${second.icon}</div>
-                            <div class="font-display font-black text-sm sm:text-lg text-white text-center leading-tight mb-1">${escapeHtml(second.name)}</div>
+                            <div class="font-display font-black text-sm sm:text-lg text-slate-900 text-center leading-tight mb-1">${escapeHtml(second.name)}</div>
                             <div class="podium-pillar-2 w-full h-24 sm:h-32 rounded-t-2xl flex flex-col items-center justify-center p-2 text-slate-950">
                                 <span class="text-2xl sm:text-3xl">🥈</span>
                                 <span class="font-display font-black text-xl sm:text-2xl">${second.score} נק׳</span>
@@ -3215,7 +3215,7 @@
                         <div id="podiumStep1" class="podium-step-hidden flex flex-col items-center w-36 sm:w-56">
                             <div class="text-4xl sm:text-5xl animate-bounce">👑</div>
                             <div class="text-3xl sm:text-4xl">${first.icon}</div>
-                            <div class="font-display font-black text-base sm:text-2xl text-yellow-200 text-center leading-tight mb-1.5">${escapeHtml(first.name)}</div>
+                            <div class="font-display font-black text-base sm:text-2xl text-amber-900 text-center leading-tight mb-1.5">${escapeHtml(first.name)}</div>
                             <div class="podium-pillar-1 gold-sheen w-full h-32 sm:h-44 rounded-t-3xl flex flex-col items-center justify-center p-2 text-slate-950">
                                 <span class="text-3xl sm:text-4xl">🥇</span>
                                 <span class="font-display font-black text-2xl sm:text-4xl">${first.score} נק׳</span>
@@ -3227,7 +3227,7 @@
                     ${third ? `
                         <div id="podiumStep3" class="podium-step-hidden flex flex-col items-center w-28 sm:w-44">
                             <div class="text-3xl sm:text-4xl mb-1">${third.icon}</div>
-                            <div class="font-display font-black text-sm sm:text-lg text-white text-center leading-tight mb-1">${escapeHtml(third.name)}</div>
+                            <div class="font-display font-black text-sm sm:text-lg text-slate-900 text-center leading-tight mb-1">${escapeHtml(third.name)}</div>
                             <div class="podium-pillar-3 w-full h-20 sm:h-24 rounded-t-2xl flex flex-col items-center justify-center p-2 text-white">
                                 <span class="text-2xl sm:text-3xl">🥉</span>
                                 <span class="font-display font-black text-xl sm:text-2xl">${third.score} נק׳</span>
@@ -3246,7 +3246,7 @@
                         </div>
                     `).join('')}
                     ${extraCrowdCount > 0 ? `
-                        <div class="col-span-full text-center text-xs font-black text-sky-300 pt-0.5">
+                        <div class="col-span-full text-center text-xs font-black text-sky-800 pt-0.5">
                             🏟️ ועוד ${extraCrowdCount} משתתפים אלופים שלקחו חלק בערב!
                         </div>
                     ` : ''}

@@ -494,6 +494,7 @@
         const planBadge = document.getElementById('proPlanStatusBadge');
         const adminUnlockBtn = document.getElementById('proAdminUnlockBtn');
         const upgradeBtn = document.getElementById('proUpgradePlanBtn');
+        const upgradePlansGroup = document.getElementById('proUpgradePlansGroup');
         const openAuthBtn = document.getElementById('proOpenAuthBtn');
         const logoutBtn = document.getElementById('proLogoutBtn');
 
@@ -510,8 +511,12 @@
         if (adminUnlockBtn) {
             adminUnlockBtn.classList.toggle('hidden', !(user && user.isAdmin && !isPaid && currentRoom !== 'DEMO'));
         }
+        const showUpgradeOptions = !isPaid && !Boolean(user && user.isAdmin);
+        if (upgradePlansGroup) {
+            upgradePlansGroup.classList.toggle('hidden', !showUpgradeOptions);
+        }
         if (upgradeBtn) {
-            upgradeBtn.classList.toggle('hidden', isPaid || Boolean(user && user.isAdmin));
+            upgradeBtn.classList.toggle('hidden', !showUpgradeOptions || Boolean(upgradePlansGroup));
             if (workspaceState.dodoConfigured) {
                 upgradeBtn.href = '#upgrade';
                 upgradeBtn.onclick = (e) => {
@@ -594,6 +599,31 @@
             audio.burstConfetti(180);
         }
         showToast('🎉 התשלום אושר! כל 8 השלבים באירוע המלא פתוחים עכשיו!', 5000);
+    }
+
+    function handleEventLockedFromServer(msg = {}) {
+        const data = getData();
+        if (data && typeof data.setRoomAccessState === 'function') {
+            data.setRoomAccessState({ paid: false, previewOnly: true });
+        }
+        if (workspaceState.activeEvent && (!msg.roomCode || String(workspaceState.activeEvent.roomCode) === String(msg.roomCode))) {
+            workspaceState.activeEvent.paid = false;
+            workspaceState.activeEvent.previewOnly = true;
+        }
+        if (Array.isArray(workspaceState.events) && msg.roomCode) {
+            workspaceState.events.forEach((ev) => {
+                if (String(ev.roomCode) === String(msg.roomCode)) {
+                    ev.paid = false;
+                    ev.previewOnly = true;
+                }
+            });
+        }
+        renderAccountDrawer();
+        refreshCurrentView(true);
+        const reasonTxt = msg.reason === 'refunded'
+            ? 'האירוע הוחזר למצב הצצה בעקבות זיכוי כספי.'
+            : 'תוקף המנוי הסתיים — האירוע הוחזר למצב הצצה (3 שאלות).';
+        showToast(`🔒 ${reasonTxt}`, 5000);
     }
 
     function toggleAccountDrawer(forceOpen) {
@@ -770,6 +800,60 @@
         } else {
             toggleAccountDrawer(true);
         }
+    }
+
+    function openShareSheet() {
+        const modal = document.getElementById('proShareSheetModal');
+        const qrImg = document.getElementById('proShareQrImg');
+        const pinBadge = document.getElementById('proSharePinBadge');
+        const clickers = getClickers();
+        const data = getData();
+
+        if (clickers) {
+            const shareUrl = clickers.buildOverseasShareUrl();
+            if (qrImg) qrImg.src = clickers.buildQrImageUrl(shareUrl);
+        }
+        if (pinBadge && data) {
+            const pin = (data.getSettings && data.getSettings().familyPin) || '2026';
+            pinBadge.textContent = `קוד כניסה: ${pin}`;
+        }
+        syncPhoneDisplays();
+
+        appState.shareSheetOpen = true;
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+    }
+
+    function closeShareSheet() {
+        appState.shareSheetOpen = false;
+        const modal = document.getElementById('proShareSheetModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    }
+
+    function shareToWhatsApp() {
+        const clickers = getClickers();
+        const data = getData();
+        const settings = data ? data.getSettings() : {};
+        const branding = data && typeof data.getEventBranding === 'function' ? data.getEventBranding() : { eventTitle: 'אור האירוע' };
+        const playUrl = clickers ? clickers.buildOverseasShareUrl() : `${window.location.origin}/play`;
+        const regUrl = clickers ? clickers.buildRegisterShareUrl() : `${window.location.origin}/register`;
+        const pin = settings.familyPin || '2026';
+
+        const text = [
+            `🎉 מוזמנים לשחק יחד ב-${branding.eventTitle}!`,
+            `📱 שלט קליקר חי בסמארטפון (בלי לחייג):`,
+            playUrl,
+            `☎️ בעלי טלפון כשר — רישום מהיר ב-10 שניות:`,
+            regUrl,
+            `🔑 קוד כניסה (PIN): ${pin}`
+        ].join('\n');
+
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     }
 
     // =========================================================================
@@ -2080,6 +2164,7 @@
         openAccountOrUpgrade,
         openDodoCheckout,
         handleEventUnlockedFromServer,
+        handleEventLockedFromServer,
         openShareSheet,
         closeShareSheet,
         shareToWhatsApp,

@@ -1471,6 +1471,14 @@
             return;
         }
 
+        if (msg.type === 'EVENT_LOCKED') {
+            const app = getApp();
+            if (app && typeof app.handleEventLockedFromServer === 'function') {
+                app.handleEventLockedFromServer(msg);
+            }
+            return;
+        }
+
         if (msg.type === 'SYNC_STATE') {
             const data = getData();
             const app = getApp();

@@ -170,6 +170,14 @@ function verifyDodoWebhookSignature(rawBody, webhookId, webhookTimestamp, webhoo
         if (!rawBody || !webhookId || !webhookTimestamp || !webhookSignature || !secret) {
             return false;
         }
+        // הגנה מפני Replay Attacks (חלון זמן של ±10 דקות על webhook-timestamp)
+        const tsSec = Number(webhookTimestamp);
+        if (Number.isFinite(tsSec) && tsSec > 1000000000) {
+            const nowSec = Math.floor(Date.now() / 1000);
+            if (Math.abs(nowSec - tsSec) > 600) {
+                return false;
+            }
+        }
         const cleanSecret = secret.startsWith('whsec_') ? secret.slice(6) : secret;
         const secretBytes = Buffer.from(cleanSecret, 'base64');
         const signedContent = `${webhookId}.${webhookTimestamp}.${rawBody}`;
@@ -327,6 +335,7 @@ function createRoomSession(roomCode, opts = {}) {
         ownerEmail: String(opts.ownerEmail || '').trim().toLowerCase(),
         plan: PLAN_CATALOG[opts.plan] ? opts.plan : 'studio_499',
         paid: Boolean(opts.paid || isDefaultPrivate),
+        paidViaSubscription: Boolean(opts.paidViaSubscription),
         previewOnly: isDemo ? true : (opts.previewOnly !== undefined ? Boolean(opts.previewOnly) : !Boolean(opts.paid || isDefaultPrivate)),
         isDemo,
         maxPreviewQuestions: Number(opts.maxPreviewQuestions || MAX_PREVIEW_QUESTIONS),
@@ -450,6 +459,7 @@ function buildRoomsSnapshot() {
             ownerEmail: r.ownerEmail || '',
             plan: r.plan,
             paid: Boolean(r.paid),
+            paidViaSubscription: Boolean(r.paidViaSubscription),
             previewOnly: Boolean(r.previewOnly),
             createdAt: r.createdAt,
             lastActivityAt: r.lastActivityAt,
@@ -467,7 +477,8 @@ function buildRoomsSnapshot() {
         savedAt: Date.now(),
         rooms: roomsArr,
         phoneToRoomEntries: Array.from(phoneToRoomMemory.entries()),
-        proAnnualEntries: Array.from(proAnnualSubscribers.entries())
+        proAnnualEntries: Array.from(proAnnualSubscribers.entries()),
+        processedDodoEntries: Array.from(processedDodoPayments.entries()).slice(-300)
     };
 }
 
@@ -501,6 +512,7 @@ function applyRoomsSnapshot(snapshot) {
         room.ownerEmail = String(saved.ownerEmail || '').trim().toLowerCase();
         room.plan = PLAN_CATALOG[saved.plan] ? saved.plan : room.plan;
         room.paid = Boolean(saved.paid || room.code === DEFAULT_ROOM_CODE);
+        room.paidViaSubscription = Boolean(saved.paidViaSubscription);
         room.previewOnly = saved.previewOnly !== undefined ? Boolean(saved.previewOnly) : !room.paid;
         room.gameState.participantMode = room.participantMode;
         if (saved.pin) room.gameState.pin = String(saved.pin);
@@ -532,6 +544,14 @@ function applyRoomsSnapshot(snapshot) {
         snapshot.proAnnualEntries.forEach(([emailKey, rec]) => {
             if (emailKey && rec && (!rec.expiresAt || Number(rec.expiresAt) > Date.now())) {
                 proAnnualSubscribers.set(String(emailKey).toLowerCase(), rec);
+            }
+        });
+    }
+
+    if (Array.isArray(snapshot.processedDodoEntries)) {
+        snapshot.processedDodoEntries.forEach(([payId, rec]) => {
+            if (payId && rec) {
+                processedDodoPayments.set(String(payId), rec);
             }
         });
     }
@@ -3040,64 +3060,76 @@ app.post('/api/billing/webhook', async (req, res) => {
         scheduleRoomsPersist();
         const baseUrl = getRequestBaseUrl(req);
         const eventPayload = buildEventResponsePayload(room, baseUrl);
+        broadcastToRoomRole(room, 'projector', {
+            type: 'EVENT_UNLOCKED',
+            roomCode: room.code,
+            plan: resolvedPlan.id,
+            planName: resolvedPlan.name,
+            paid: true,
+            previewOnly: false
+        });
         broadcastLobbyUpdate(room);
 
-        let emailSent = false;
         if (room.ownerEmail) {
-            const mailRes = await sendWelcomeEventEmail(room.ownerEmail, eventPayload);
-            emailSent = Boolean(mailRes && mailRes.sent);
+            await sendWelcomeEventEmail(room.ownerEmail, eventPayload).catch(() => {});
         }
 
         return res.json({
             ok: true,
             activated: true,
-            emailSent,
-            ...eventPayload
+            event: eventPayload
         });
     } catch (err) {
         return res.status(500).json({ ok: false, error: err.message });
     }
 });
 
-// --- הגדרות סליקה ציבוריות ל-Dodo Payments (ללא חשיפת Secret) ---
+// --- הגדרות סליקה Dodo Payments לצד הלקוח (ללא חשיפת Secret) ---
 app.get('/api/billing/config', (req, res) => {
-    const plans = {};
-    Object.keys(PLAN_CATALOG).forEach((key) => {
-        const p = PLAN_CATALOG[key];
-        plans[key] = {
-            id: p.id,
-            name: p.name,
-            priceNis: p.priceNis,
-            yemotEnabled: p.yemotEnabled,
-            aiHostEnabled: p.aiHostEnabled,
-            checkoutUrl: p.checkoutUrl || ''
-        };
-    });
+    const dodoConfigured = Boolean(DODO_CHECKOUT_WEB_249 || DODO_CHECKOUT_STUDIO_499 || DODO_CHECKOUT_PRO_1690);
     return res.json({
         ok: true,
-        dodoConfigured: Boolean(DODO_CHECKOUT_WEB_249 || DODO_CHECKOUT_STUDIO_499 || DODO_CHECKOUT_PRO_1690),
+        dodoConfigured,
         supportEmail: SUPPORT_EMAIL,
-        plans
+        plans: {
+            web_249: {
+                id: 'web_249',
+                name: PLAN_CATALOG.web_249.name,
+                priceNis: PLAN_CATALOG.web_249.priceNis,
+                checkoutUrl: DODO_CHECKOUT_WEB_249
+            },
+            studio_499: {
+                id: 'studio_499',
+                name: PLAN_CATALOG.studio_499.name,
+                priceNis: PLAN_CATALOG.studio_499.priceNis,
+                checkoutUrl: DODO_CHECKOUT_STUDIO_499
+            },
+            pro_1690: {
+                id: 'pro_1690',
+                name: PLAN_CATALOG.pro_1690.name,
+                priceNis: PLAN_CATALOG.pro_1690.priceNis,
+                checkoutUrl: DODO_CHECKOUT_PRO_1690
+            }
+        }
     });
 });
 
-// --- Webhook מאובטח ישיר מ-Dodo Payments (HMAC-SHA256 + פתיחה חיה ב-WebSocket) ---
+// --- Webhook מאובטח ל-Dodo Payments (HMAC-SHA256 + פתיחה/נעילה חיה ב-WebSocket) ---
 app.post('/api/billing/dodo-webhook', async (req, res) => {
     try {
-        const rawBody = typeof req.rawBody === 'string' && req.rawBody.length > 0
-            ? req.rawBody
-            : JSON.stringify(req.body || {});
+        const rawBody = typeof req.rawBody === 'string' ? req.rawBody : JSON.stringify(req.body || {});
         const webhookId = String(req.headers['webhook-id'] || '').trim();
         const webhookTimestamp = String(req.headers['webhook-timestamp'] || '').trim();
         const webhookSignature = String(req.headers['webhook-signature'] || '').trim();
 
         if (!DODO_WEBHOOK_SECRET || !verifyDodoWebhookSignature(rawBody, webhookId, webhookTimestamp, webhookSignature, DODO_WEBHOOK_SECRET)) {
-            return res.status(401).json({ ok: false, error: 'Unauthorized Dodo webhook signature' });
+            console.warn('Dodo webhook rejected: invalid signature');
+            return res.status(401).json({ ok: false, error: 'Unauthorized' });
         }
 
-        const payload = JSON.parse(rawBody);
+        const payload = typeof req.body === 'object' && req.body ? req.body : JSON.parse(rawBody);
         const eventType = String(payload.type || '').trim();
-        const data = (payload && payload.data && typeof payload.data === 'object') ? payload.data : {};
+        const data = (payload.data && typeof payload.data === 'object') ? payload.data : {};
 
         const paymentId = data.payment_id ? String(data.payment_id).trim() : '';
         const subscriptionId = data.subscription_id ? String(data.subscription_id).trim() : '';
@@ -3110,16 +3142,15 @@ app.post('/api/billing/dodo-webhook', async (req, res) => {
             (Array.isArray(data.product_cart) && data.product_cart[0] && data.product_cart[0].product_id) ||
             ''
         ).trim();
-
-        const rawAmount = Number(data.total_amount || data.settlement_amount || 0);
-        const normalizedAmount = rawAmount > 10000 ? rawAmount / 100 : rawAmount;
-        const resolvedPlan = resolveDodoPlan(productId, normalizedAmount);
+        const amountVal = Number(data.total_amount || data.settlement_amount || data.amount || 0);
+        const resolvedPlan = resolveDodoPlan(productId, amountVal > 10000 ? amountVal / 100 : amountVal);
         const baseUrl = getRequestBaseUrl(req);
 
-        const unlockRoomAndNotify = async (room, sendEmail = false) => {
+        const unlockRoomAndNotify = async (room, sendEmail = false, viaSubscription = false) => {
             if (!room || room.isDemo) return null;
             room.paid = true;
             room.previewOnly = false;
+            room.paidViaSubscription = Boolean(viaSubscription);
             room.plan = resolvedPlan.id;
             if (customerEmail && !room.ownerEmail) {
                 room.ownerEmail = customerEmail;
@@ -3145,24 +3176,36 @@ app.post('/api/billing/dodo-webhook', async (req, res) => {
             return room;
         };
 
+        const lockRoomAndNotify = (room, reason = 'revoked') => {
+            if (!room || room.code === DEFAULT_ROOM_CODE || room.isDemo) return false;
+            room.paid = false;
+            room.previewOnly = true;
+            room.paidViaSubscription = false;
+            room.lastActivityAt = Date.now();
+
+            broadcastToRoomRole(room, 'projector', {
+                type: 'EVENT_LOCKED',
+                roomCode: room.code,
+                reason,
+                paid: false,
+                previewOnly: true
+            });
+            broadcastLobbyUpdate(room);
+            broadcastPlayerSync(room);
+            return true;
+        };
+
         // 1. חיוב כספי מאושר (חד-פעמי או תשלום מנוי)
         if (eventType === 'payment.succeeded') {
             const dedupeKey = paymentId || webhookId;
             if (dedupeKey && processedDodoPayments.has(dedupeKey)) {
                 return res.json({ ok: true, duplicate: true });
             }
-            if (dedupeKey) {
-                processedDodoPayments.set(dedupeKey, {
-                    at: Date.now(),
-                    plan: resolvedPlan.id,
-                    email: customerEmail,
-                    roomCode: metaRoomCode
-                });
-            }
 
             if (resolvedPlan.id === 'pro_1690' && customerEmail) {
                 proAnnualSubscribers.set(customerEmail, {
                     subscriptionId,
+                    autoRenew: true,
                     expiresAt: Date.now() + 367 * 24 * 60 * 60 * 1000,
                     updatedAt: Date.now()
                 });
@@ -3177,7 +3220,15 @@ app.post('/api/billing/dodo-webhook', async (req, res) => {
                     if (byMeta && !ownedRooms.includes(byMeta)) ownedRooms.push(byMeta);
                 }
                 for (let i = 0; i < ownedRooms.length; i++) {
-                    await unlockRoomAndNotify(ownedRooms[i], i === 0);
+                    await unlockRoomAndNotify(ownedRooms[i], i === 0, true);
+                }
+                if (dedupeKey) {
+                    processedDodoPayments.set(dedupeKey, {
+                        at: Date.now(),
+                        plan: resolvedPlan.id,
+                        email: customerEmail,
+                        roomCode: ownedRooms[0] ? ownedRooms[0].code : metaRoomCode
+                    });
                 }
                 scheduleRoomsPersist();
                 return res.json({ ok: true, unlockedCount: ownedRooms.length, plan: resolvedPlan.id });
@@ -3201,11 +3252,20 @@ app.post('/api/billing/dodo-webhook', async (req, res) => {
                     ownerEmail: customerEmail,
                     plan: resolvedPlan.id,
                     paid: true,
+                    paidViaSubscription: false,
                     previewOnly: false
                 });
             }
 
-            await unlockRoomAndNotify(targetRoom, true);
+            await unlockRoomAndNotify(targetRoom, true, false);
+            if (dedupeKey) {
+                processedDodoPayments.set(dedupeKey, {
+                    at: Date.now(),
+                    plan: resolvedPlan.id,
+                    email: customerEmail,
+                    roomCode: targetRoom.code
+                });
+            }
             scheduleRoomsPersist();
             return res.json({ ok: true, activated: true, roomCode: targetRoom.code, plan: resolvedPlan.id });
         }
@@ -3215,12 +3275,13 @@ app.post('/api/billing/dodo-webhook', async (req, res) => {
             if (customerEmail) {
                 proAnnualSubscribers.set(customerEmail, {
                     subscriptionId,
+                    autoRenew: true,
                     expiresAt: Date.now() + 367 * 24 * 60 * 60 * 1000,
                     updatedAt: Date.now()
                 });
                 for (const r of activeRooms.values()) {
                     if (!r.isDemo && r.ownerEmail && r.ownerEmail.toLowerCase() === customerEmail) {
-                        await unlockRoomAndNotify(r, false);
+                        await unlockRoomAndNotify(r, false, true);
                     }
                 }
                 scheduleRoomsPersist();
@@ -3228,21 +3289,69 @@ app.post('/api/billing/dodo-webhook', async (req, res) => {
             return res.json({ ok: true, subscriptionActive: true });
         }
 
-        // 3. ביטול מנוי / זיכוי כספי
-        if (eventType === 'subscription.expired' || eventType === 'subscription.cancelled' || eventType === 'refund.succeeded') {
-            if (customerEmail && (resolvedPlan.id === 'pro_1690' || eventType.startsWith('subscription.'))) {
-                proAnnualSubscribers.delete(customerEmail);
+        // 3. ביטול חידוש מנוי (שומר גישה עד תום התקופה ששולמה)
+        if (eventType === 'subscription.cancelled') {
+            if (customerEmail && proAnnualSubscribers.has(customerEmail)) {
+                const cur = proAnnualSubscribers.get(customerEmail);
+                cur.autoRenew = false;
+                cur.cancelledAt = Date.now();
+                proAnnualSubscribers.set(customerEmail, cur);
+                scheduleRoomsPersist();
             }
-            if (eventType === 'refund.succeeded' && metaRoomCode) {
-                const refundedRoom = getRoom(metaRoomCode);
-                if (refundedRoom && refundedRoom.code !== DEFAULT_ROOM_CODE && !refundedRoom.isDemo) {
-                    refundedRoom.paid = false;
-                    refundedRoom.previewOnly = true;
-                    broadcastLobbyUpdate(refundedRoom);
+            return res.json({ ok: true, autoRenewDisabled: true });
+        }
+
+        // 4. פקיעת תוקף מנוי שנתי – שלילת מנוי ונעילת חדרי מנוי בזמן אמת
+        if (eventType === 'subscription.expired') {
+            let lockedCount = 0;
+            if (customerEmail) {
+                proAnnualSubscribers.delete(customerEmail);
+                activeRooms.forEach((r) => {
+                    const isOwner = r.ownerEmail && r.ownerEmail.toLowerCase() === customerEmail;
+                    if (isOwner && (r.paidViaSubscription || r.plan === 'pro_1690')) {
+                        if (lockRoomAndNotify(r, 'subscription_expired')) lockedCount += 1;
+                    }
+                });
+                scheduleRoomsPersist();
+            }
+            return res.json({ ok: true, expired: true, lockedCount });
+        }
+
+        // 5. זיכוי כספי (Refund) – איתור לפי room_code / payment_id / אימייל + נעילה חיה ב-WebSocket
+        if (eventType === 'refund.succeeded') {
+            let lockedCount = 0;
+            const recordedPayment = paymentId ? processedDodoPayments.get(paymentId) : null;
+            const effectivePlanId = (recordedPayment && recordedPayment.plan) || resolvedPlan.id;
+            const effectiveEmail = customerEmail || (recordedPayment && recordedPayment.email) || '';
+            const effectiveRoomCode = metaRoomCode || (recordedPayment && recordedPayment.roomCode) || '';
+
+            if (effectivePlanId === 'pro_1690' && effectiveEmail) {
+                proAnnualSubscribers.delete(effectiveEmail);
+                activeRooms.forEach((r) => {
+                    const isOwner = r.ownerEmail && r.ownerEmail.toLowerCase() === effectiveEmail;
+                    if (isOwner && (r.paidViaSubscription || r.plan === 'pro_1690')) {
+                        if (lockRoomAndNotify(r, 'refunded')) lockedCount += 1;
+                    }
+                });
+            } else {
+                let targetRefundRoom = effectiveRoomCode ? getRoom(effectiveRoomCode) : null;
+                if (!targetRefundRoom && effectiveEmail) {
+                    const ownedPaid = [];
+                    activeRooms.forEach((r) => {
+                        if (!r.isDemo && r.code !== DEFAULT_ROOM_CODE && r.paid && r.ownerEmail && r.ownerEmail.toLowerCase() === effectiveEmail) {
+                            ownedPaid.push(r);
+                        }
+                    });
+                    ownedPaid.sort((a, b) => (b.lastActivityAt || b.createdAt || 0) - (a.lastActivityAt || a.createdAt || 0));
+                    targetRefundRoom = ownedPaid[0] || null;
+                }
+                if (targetRefundRoom && lockRoomAndNotify(targetRefundRoom, 'refunded')) {
+                    lockedCount += 1;
                 }
             }
+
             scheduleRoomsPersist();
-            return res.json({ ok: true, revoked: true });
+            return res.json({ ok: true, refunded: true, lockedCount });
         }
 
         return res.json({ ok: true, ignoredEvent: eventType });
