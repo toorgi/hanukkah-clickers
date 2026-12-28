@@ -434,6 +434,19 @@
         { id: 7, name: 'שלמה יצחק', shortName: 'שלמה יצחק', icon: '👨‍🍳', color: '#f97316', desc: 'שף ופיג׳ו 107', score: 0, streak: 0, phones: [] },
         { id: 8, name: 'פנחס מנחם ומרית', shortName: 'פנחס ומרית', icon: '🤖', color: '#6366f1', desc: 'שף, AI, הפקות ורישיון חדש + 2', score: 0, streak: 0, phones: [] },
         { id: 9, name: 'חווה ושמואל', shortName: 'חווה ושמואל', icon: '🚴‍♂️', color: '#14b8a6', desc: 'הומור, אופניים ומצפים + 1', score: 0, streak: 0, phones: [] },
+        { id: 10, name: 'אבישג ושמעון', shortName: 'אבישג ושמעון', icon: '\uD83C\uDFD9\uFE0F', color: '#e11d48', desc: 'בני ברק, מעליות ומעשיות', score: 0, streak: 0, phones: [] }
+    ];
+
+    const DEFAULT_COMMERCIAL_TEAMS = [
+        { id: 1, name: 'קבוצה 1 • האלופים', shortName: 'קבוצה 1', icon: '\uD83D\uDC51', color: '#f59e0b', desc: '', score: 0, streak: 0, phones: [] },
+        { id: 2, name: 'קבוצה 2 • הכוכבים', shortName: 'קבוצה 2', icon: '\uD83C\uDF1F', color: '#3b82f6', desc: '', score: 0, streak: 0, phones: [] },
+        { id: 3, name: 'קבוצה 3 • הברקים', shortName: 'קבוצה 3', icon: '\u26A1', color: '#10b981', desc: '', score: 0, streak: 0, phones: [] },
+        { id: 4, name: 'קבוצה 4 • המנצחים', shortName: 'קבוצה 4', icon: '\uD83C\uDFC6', color: '#ec4899', desc: '', score: 0, streak: 0, phones: [] },
+        { id: 5, name: 'קבוצה 5 • האריות', shortName: 'קבוצה 5', icon: '\uD83E\uDD81', color: '#8b5cf6', desc: '', score: 0, streak: 0, phones: [] },
+        { id: 6, name: 'קבוצה 6 • המטאורים', shortName: 'קבוצה 6', icon: '\uD83D\uDE80', color: '#06b6d4', desc: '', score: 0, streak: 0, phones: [] },
+        { id: 7, name: 'קבוצה 7 • השמחים', shortName: 'קבוצה 7', icon: '\uD83C\uDF89', color: '#f97316', desc: '', score: 0, streak: 0, phones: [] },
+        { id: 8, name: 'קבוצה 8 • היהלומים', shortName: 'קבוצה 8', icon: '\uD83D\uDC8E', color: '#6366f1', desc: '', score: 0, streak: 0, phones: [] }
+    ];
     const WHEEL_GROUPS = IS_PRIVATE_HOME_ROOM
         ? {
             houses: {
