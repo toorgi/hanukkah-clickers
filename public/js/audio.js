@@ -1413,7 +1413,7 @@
 
         return fetch('/api/ai/precache-names', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: (() => { const h = { 'Content-Type': 'application/json' }; try { const t = localStorage.getItem('or_haerua_auth_token_v5'); if (t) h.Authorization = 'Bearer ' + t; } catch (e) {} return h; })(),
             body: JSON.stringify({
                 roomCode: code,
                 eventTitle: String(eventTitle || '').trim(),

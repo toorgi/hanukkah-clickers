@@ -190,6 +190,10 @@
     }
 
     function closeProAuthOverlay() {
+        if (!workspaceState.user && getExplicitRoomParamFromUrl() !== 'DEMO') {
+            window.location.replace('/studio?room=DEMO');
+            return;
+        }
         const overlay = document.getElementById('proAuthOverlay');
         if (overlay) overlay.classList.add('hidden');
     }
@@ -227,7 +231,7 @@
             activeEv &&
             activeEv.roomCode &&
             activeEv.roomCode !== currentRoom &&
-            explicitRoom !== '2026' &&
+            !(explicitRoom === '2026' && user && user.isAdmin) &&
             (fromExplicitAuth || (!explicitRoom || (explicitRoom !== activeEv.roomCode && explicitRoom !== 'DEMO')))
         );
 
@@ -236,7 +240,7 @@
             nextQs.set('room', activeEv.roomCode);
             if (openDrawerAfter) nextQs.set('panel', 'account');
             window.location.replace(`/studio?${nextQs.toString()}`);
-            return;
+            return false;
         }
 
         if (activeEv && data && activeEv.roomCode === currentRoom) {
@@ -263,6 +267,7 @@
         if (openDrawerAfter) {
             toggleAccountDrawer(true);
         }
+        return true;
     }
 
     async function loadRoomContentFromCloud(roomCodeOverride = '') {
@@ -455,8 +460,7 @@
                 });
                 const boot = await bootRes.json();
                 if (bootRes.ok && boot && boot.ok && boot.user) {
-                    applyWorkspacePayload(boot.user, savedToken, boot, shouldOpenPanel, false);
-                    return;
+                    return applyWorkspacePayload(boot.user, savedToken, boot, shouldOpenPanel, false);
                 }
                 workspaceState.token = '';
                 try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (e) {}
@@ -465,10 +469,12 @@
 
         renderAccountDrawer();
 
-        const isGuestAllowedDirect = explicitRoom === 'DEMO' || explicitRoom === '2026';
+        const isGuestAllowedDirect = explicitRoom === 'DEMO';
         if (!isGuestAllowedDirect || shouldOpenPanel) {
             openProAuthOverlay();
+            return false;
         }
+        return true;
     }
 
     // =========================================================================
@@ -842,14 +848,25 @@
     }
 
     function logoutAccount() {
-        try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (e) {}
+        try {
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+            const data = getData();
+            const code = data && data.ACTIVE_ROOM_CODE;
+            if (code && code !== 'DEMO') {
+                Object.keys(localStorage).forEach((k) => {
+                    if (k.includes(`_room_${code}`) || (code === '2026' && k.startsWith('hanukkah_v3_'))) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            }
+        } catch (e) {}
         workspaceState.token = '';
         workspaceState.user = null;
         workspaceState.events = [];
         workspaceState.activeEvent = null;
         toggleAccountDrawer(false);
-        renderAccountDrawer();
-        showToast('התנתקת מהחשבון');
+        showToast('התנתקת מהחשבון — עובר למצב הצצה...');
+        window.location.replace('/studio?room=DEMO');
     }
 
     function openAccountOrUpgrade() {
@@ -2130,7 +2147,6 @@
         updateGlobalFreezeUI();
 
         if (audio && typeof audio.init === 'function') audio.init();
-        if (clickers && typeof clickers.init === 'function') clickers.init();
 
         bindAutoDjControls();
         bindHybridAiControls();
@@ -2138,8 +2154,11 @@
         initFloatingMiniPill();
         renderScoreboard();
         goHome();
-        initWorkspaceAndAuth().finally(() => {
-            loadRoomContentFromCloud();
+        initWorkspaceAndAuth().then((authorized) => {
+            if (authorized) {
+                if (clickers && typeof clickers.init === 'function') clickers.init();
+                loadRoomContentFromCloud();
+            }
         });
     }
 

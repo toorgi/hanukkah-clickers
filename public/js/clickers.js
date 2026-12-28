@@ -222,9 +222,13 @@
         else if (clean.startsWith('http://')) wsBase = clean.replace('http://', 'ws://');
         else if (!clean.startsWith('ws://') && !clean.startsWith('wss://')) wsBase = 'wss://' + clean;
 
-        return state.roomCode
-            ? `${wsBase}/?room=${encodeURIComponent(state.roomCode)}`
-            : wsBase;
+        let authTok = '';
+        try { authTok = localStorage.getItem('or_haerua_auth_token_v5') || ''; } catch (e) {}
+        const qs = new URLSearchParams();
+        if (state.roomCode) qs.set('room', state.roomCode);
+        if (authTok) qs.set('token', authTok);
+        const qStr = qs.toString();
+        return qStr ? `${wsBase}/?${qStr}` : wsBase;
     }
 
     function makeSimPhoneForHouse(houseId) {
@@ -1441,6 +1445,12 @@
 
     function handleServerMessage(msg) {
         if (!msg || !msg.type) return;
+
+        if (msg.type === 'AUTH_REQUIRED') {
+            const app = getApp();
+            if (app && typeof app.openProAuthOverlay === 'function') app.openProAuthOverlay();
+            return;
+        }
 
         if (msg.type === 'ROOM_CREATED' && msg.roomCode) {
             state.roomCode = String(msg.roomCode);

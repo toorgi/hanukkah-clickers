@@ -726,6 +726,15 @@ function getAuthUserFromRequest(req) {
     return token ? verifySessionToken(token) : null;
 }
 
+function canAccessRoomAsHost(room, authUser) {
+    if (!room) return false;
+    if (room.isDemo) return true;
+    if (!authUser || !authUser.email) return false;
+    if (authUser.isAdmin) return true;
+    if (room.code === DEFAULT_ROOM_CODE) return false;
+    return Boolean(room.ownerEmail && room.ownerEmail.toLowerCase() === authUser.email.toLowerCase());
+}
+
 function getRequestBaseUrl(req) {
     const proto = String((req.headers && req.headers['x-forwarded-proto']) || req.protocol || 'https').split(',')[0].trim();
     const host = req.get('host');
@@ -2728,6 +2737,8 @@ app.post('/api/workspace/event/:roomCode/update', (req, res) => {
 // --- ניהול חדרים והרשמה עצמית ---
 app.post('/api/rooms', (req, res) => {
     try {
+        const authUser = getAuthUserFromRequest(req);
+        if (!authUser) return res.status(401).json({ ok: false, error: 'נדרשת התחברות' });
         const body = req.body || {};
         const requestedCode = sanitizeRoomCode(body.roomCode);
         const room = requestedCode && !activeRooms.has(requestedCode)
@@ -2853,6 +2864,7 @@ app.get('/api/rooms/:roomCode/content', (req, res) => {
     if (!room) {
         return res.status(404).json({ ok: false, error: 'חדר המשחק לא נמצא' });
     }
+    if (!canAccessRoomAsHost(room, getAuthUserFromRequest(req))) { return res.status(403).json({ ok: false, error: 'אין הרשאה לצפות בתוכן אירוע זה' }); }
     return res.json({
         ok: true,
         roomCode: room.code,
@@ -2874,13 +2886,8 @@ app.post('/api/rooms/:roomCode/content', (req, res) => {
 
         const body = req.body || {};
         const authUser = getAuthUserFromRequest(req);
-        if (room.ownerEmail) {
-            const isOwner = Boolean(authUser && authUser.email && authUser.email.toLowerCase() === room.ownerEmail.toLowerCase());
-            const isAdmin = Boolean(authUser && authUser.isAdmin);
-            const hasValidPin = Boolean(body.pin && String(body.pin).trim() === String(room.gameState.pin));
-            if (!isOwner && !isAdmin && !hasValidPin) {
-                return res.status(403).json({ ok: false, error: 'נדרשת התחברות כבעל האירוע לשמירת תוכן בענן' });
-            }
+        if (!canAccessRoomAsHost(room, authUser)) {
+            return res.status(403).json({ ok: false, error: 'נדרשת התחברות כבעל האירוע לשמירת תוכן בענן' });
         }
 
         if (!Array.isArray(body.stages) || body.stages.length === 0 || body.stages.length > 12) {
@@ -2931,6 +2938,7 @@ app.post('/api/rooms/:roomCode/content', (req, res) => {
 // --- v7.0 AI Event Producer Chat + Full 8-Stage Builder (+ legacy generate-game) ---
 app.post('/api/ai/chat-interview', async (req, res) => {
     try {
+        if (!getAuthUserFromRequest(req)) return res.status(401).json({ ok: false, error: 'נדרשת התחברות לשימוש במפיק ה-AI' });
         const result = await runAiChatInterview(req.body || {});
         return res.json({
             ok: true,
@@ -2945,6 +2953,7 @@ app.post('/api/ai/chat-interview', async (req, res) => {
 
 app.post('/api/ai/build-full-game', async (req, res) => {
     try {
+        if (!getAuthUserFromRequest(req)) return res.status(401).json({ ok: false, error: 'נדרשת התחברות לשימוש במפיק ה-AI' });
         const result = await buildFull8StageGameWithGemini(req.body || {});
         return res.json({
             ok: true,
@@ -2961,6 +2970,7 @@ app.post('/api/ai/build-full-game', async (req, res) => {
 // תאימות לאחור לנתיב אשף ה-AI הקודם
 app.post('/api/ai/generate-game', async (req, res) => {
     try {
+        if (!getAuthUserFromRequest(req)) return res.status(401).json({ ok: false, error: 'נדרשת התחברות לשימוש במפיק ה-AI' });
         const full = await buildFull8StageGameWithGemini(req.body || {});
         return res.json({
             ok: true,
@@ -3448,6 +3458,8 @@ app.post('/api/billing/dodo-webhook', async (req, res) => {
 });
 
 app.get('/api/rooms', (req, res) => {
+    const authUser = getAuthUserFromRequest(req);
+    if (!authUser || !authUser.isAdmin) return res.status(403).json({ ok: false, error: 'Admin only' });
     const rooms = [];
     activeRooms.forEach((room) => {
         const counts = getRoomConnectionCounts(room);
@@ -3475,6 +3487,7 @@ app.get('/api/rooms/:roomCode/lobby', (req, res) => {
     if (!room) {
         return res.status(404).json({ ok: false, error: 'Room not found' });
     }
+    if (!canAccessRoomAsHost(room, getAuthUserFromRequest(req))) return res.status(403).json({ ok: false, error: 'Forbidden' });
     return res.json({ ok: true, lobby: buildLobbySnapshot(room) });
 });
 
@@ -3496,6 +3509,7 @@ app.get('/api/audio-list', (req, res) => {
 
 app.get('/api/lobby', (req, res) => {
     const room = getOrCreateRoom(req.query.room || DEFAULT_ROOM_CODE);
+    if (!canAccessRoomAsHost(room, getAuthUserFromRequest(req))) return res.status(403).json({ ok: false, error: 'Forbidden' });
     res.json({
         ok: true,
         lobby: buildLobbySnapshot(room)
@@ -3529,6 +3543,7 @@ app.get('/api/ai/audio/:roomCode/:clipKey', (req, res) => {
 });
 
 app.post('/api/ai/precache-names', (req, res) => {
+    if (!getAuthUserFromRequest(req)) return res.status(401).json({ ok: false, error: 'נדרשת התחברות' });
     const body = req.body || {};
     const room = getOrCreateRoom(body.roomCode || DEFAULT_ROOM_CODE);
     const houses = Array.isArray(body.houses) && body.houses.length ? body.houses : room.gameState.houses;
@@ -3597,6 +3612,8 @@ app.post('/api/ai/live-commentary', async (req, res) => {
 });
 
 app.get('/status', (req, res) => {
+    const authUser = getAuthUserFromRequest(req);
+    if (!authUser || !authUser.isAdmin) return res.status(403).send('<html dir="rtl"><body style="font-family:sans-serif;text-align:center;padding:40px;"><h2>🔒 גישה למנהל המערכת בלבד</h2></body></html>');
     const requestedRoom = sanitizeRoomCode(req.query.room);
     const focusRoom = (requestedRoom && getRoom(requestedRoom)) || getOrCreateRoom(DEFAULT_ROOM_CODE);
     const counts = getRoomConnectionCounts(focusRoom);
@@ -3879,7 +3896,9 @@ wss.on('connection', (ws, req) => {
     ws.clientId = `c_${clientIdSequence++}_${Math.random().toString(36).slice(2, 6)}`;
     ws.roomCode = initialRoom.code;
     ws.isAlive = true;
-    ws.role = 'projector';
+    const wsToken = String((parsedUrl.query && parsedUrl.query.token) || '').trim();
+    ws.authUser = wsToken ? verifySessionToken(wsToken) : null;
+    ws.role = canAccessRoomAsHost(initialRoom, ws.authUser) ? 'projector' : 'guest';
     ws.houseId = null;
     ws.playerName = '';
     ws.rtcJoined = false;
@@ -3890,13 +3909,30 @@ wss.on('connection', (ws, req) => {
         ws.isAlive = true;
     });
 
-    safeSend(ws, buildInitialSyncPayload(initialRoom, ws));
+    if (ws.role === 'projector') {
+        safeSend(ws, buildInitialSyncPayload(initialRoom, ws));
+    } else {
+        safeSend(ws, {
+            type: 'SYNC_STATE',
+            roomCode: initialRoom.code,
+            hostTitle: initialRoom.hostTitle,
+            eventPreset: initialRoom.eventPreset,
+            participantMode: initialRoom.participantMode || 'teams',
+            previewOnly: Boolean(initialRoom.previewOnly),
+            clientId: ws.clientId,
+            serverTime: Date.now(),
+            phoneNumber: initialRoom.gameState.phoneNumber,
+            phoneExt: initialRoom.gameState.phoneExt,
+            houses: initialRoom.gameState.houses.map((h) => ({ id: h.id, name: h.name, shortName: h.shortName, icon: h.icon, color: h.color, score: Number(h.score || 0) }))
+        });
+    }
 
     ws.on('message', (rawMsg) => {
         ws.isAlive = true;
         try {
             const data = JSON.parse(rawMsg);
             if (!data || !data.type) return;
+            if (data.token && !ws.authUser) { ws.authUser = verifySessionToken(data.token); }
 
             if (data.type === 'PING') {
                 safeSend(ws, {
@@ -3908,6 +3944,7 @@ wss.on('connection', (ws, req) => {
             }
 
             if (data.type === 'CREATE_ROOM') {
+                if (!ws.authUser) { safeSend(ws, { type: 'AUTH_REQUIRED' }); return; }
                 const requestedCode = sanitizeRoomCode(data.roomCode);
                 const newRoom = requestedCode && !activeRooms.has(requestedCode)
                     ? createRoomSession(requestedCode, data)
@@ -3936,6 +3973,14 @@ wss.on('connection', (ws, req) => {
             }
 
             let room = getClientRoom(ws);
+            const HOST_ONLY_WS = new Set(['REGISTER_PROJECTOR','REQUEST_LOBBY','MAP_PHONE_QUICK','UNMAP_PHONE_QUICK','SYNC_GAME_STATE','START_READING','START_ROUND','SHOW_PAUSED','PAUSE_ROUND','STOP_ROUND','REVEAL_RESULT','SIMULATE_VOTE']);
+            if (HOST_ONLY_WS.has(data.type)) {
+                const targetHostRoom = data.roomCode ? getRoom(data.roomCode) : room;
+                if (!canAccessRoomAsHost(targetHostRoom, ws.authUser)) {
+                    safeSend(ws, { type: 'AUTH_REQUIRED', roomCode: (targetHostRoom && targetHostRoom.code) || room.code });
+                    return;
+                }
+            }
 
             if (data.type === 'REGISTER_PROJECTOR') {
                 if (data.roomCode) {
