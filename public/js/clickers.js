@@ -187,7 +187,7 @@
 
     function detectRoomCodeFromUrl() {
         try {
-            const pathMatch = /^\/studio\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
+            const pathMatch = /^\/(?:studio|app)\/([0-9A-Za-z_-]{2,12})\/?$/.exec(window.location.pathname || '');
             if (pathMatch && pathMatch[1]) {
                 return pathMatch[1].trim();
             }
@@ -203,7 +203,15 @@
     }
 
     function getRoomCode() {
-        return state.roomCode || '2026';
+        const data = getData();
+        return state.roomCode || (data && data.ACTIVE_ROOM_CODE) || 'DEMO';
+    }
+
+    function isPrivateHanukkahRoom() {
+        const data = getData();
+        if (!data) return false;
+        const s = data.getSettings ? data.getSettings() : {};
+        return Boolean(data.IS_PRIVATE_HOME_ROOM && !s.commercialMode);
     }
 
     function buildWsUrl(httpUrl) {
@@ -1938,15 +1946,16 @@
         const meta = state.currentMeta || {};
         const stageId = Number(meta.stageId || 0);
         const idx = Number(meta.itemIndex || 0);
+        const isPrivate = isPrivateHanukkahRoom();
 
         // מניעת רצף כפול בשאלת נר הזהב (כמו תעודה #10 בנר 6)
         if (q && q.isGolden) return;
 
-        if (stageId === 4 && idx === 0) {
+        if (isPrivate && stageId === 4 && idx === 0) {
             audio.playHost('host_s4_men', { interrupt: true });
             return;
         }
-        if (stageId === 4 && idx === 1) {
+        if (isPrivate && stageId === 4 && idx === 1) {
             audio.playHost('host_s4_women', { interrupt: true });
             return;
         }
@@ -1957,10 +1966,12 @@
         if (idx === 0 && readDelaySec >= 13) {
             audio.playHost('host_question_intro', { interrupt: false });
         } else if (idx > 0 && idx % 2 === 1 && readDelaySec >= 6) {
-            // גיוון v3.7: מעברים ואווירת סלון משק הערבוב ללא חזרה (כולל סופגניות, לא להציץ וד"ש לחו"ל)
-            const transPool = readDelaySec >= 8
-                ? 'next_round'
-                : ['host_trans_no_peeking', 'host_trans_trap', 'host_trans_sufganiyot', 'host_trans_overseas', 'host_options_reveal'];
+            // מעברים נקיים לאירועים אוניברסליים (ללא סופגניות בחדרי לקוחות)
+            const transPool = isPrivate
+                ? (readDelaySec >= 8
+                    ? 'next_round'
+                    : ['host_trans_no_peeking', 'host_trans_trap', 'host_trans_sufganiyot', 'host_trans_overseas', 'host_options_reveal'])
+                : ['host_next_round_hype', 'host_trans_no_peeking', 'host_trans_trap', 'host_options_reveal'];
             const transClip = pickVarietyClip(audio, transPool, ['host_next_round_hype', 'host_options_reveal']);
             if (transClip) {
                 audio.playHost(transClip, { interrupt: false });
@@ -2524,9 +2535,16 @@
 
         const settings = data ? data.getSettings() : { autoFlow: true, revealDurationSec: 4 };
         const revealedRoundId = state.roundId;
+        const previewStatusNow = (data && typeof data.getPreviewStatus === 'function') ? data.getPreviewStatus() : null;
+        const reachedDemoLimit = Boolean(previewStatusNow && previewStatusNow.reachedLimit);
 
         const beginPostVoiceAutoAdvance = () => {
             if (state.phase !== 'revealed' || state.roundId !== revealedRoundId) return;
+            // בסיום שאלה 3 של מצב ההצצה (DEMO) לא מדלגים אוטומטית – נותנים ללקוח לצפות בנחת בתוצאה!
+            if (reachedDemoLimit) {
+                updateAutoAdvanceBadge('👀 סיימת 3 שאלות הצצה — לחץ להמשך לפתיחת האירוע המלא!');
+                return;
+            }
             if (settings.autoFlow && typeof state.callbacks.onAutoAdvance === 'function') {
                 const revealSec = Math.max(2, Number(settings.revealDurationSec ?? 4));
                 startAutoAdvance(revealSec, state.callbacks.onAutoAdvance);
@@ -2644,7 +2662,9 @@
             }
 
             if (voiceQueue.length > 0 && typeof audio.playVoiceQueue === 'function') {
-                if (settings.autoFlow) {
+                if (reachedDemoLimit) {
+                    updateAutoAdvanceBadge('👀 סיימת 3 שאלות הצצה — צפה בתוצאה ולחץ להמשך!');
+                } else if (settings.autoFlow) {
                     updateAutoAdvanceBadge('🎙️ המנחה מכריז – מיד ממשיכים...');
                 }
                 audio.playVoiceQueue(voiceQueue, {
@@ -2859,7 +2879,7 @@
             mode: 'buzzer',
             roundId: state.roundId,
             stageId: 3,
-            stageTitle: 'אבא המורה נותן ציון',
+            stageTitle: isPrivateHanukkahRoom() ? 'אבא המורה נותן ציון' : 'זירת הבאזזר המהיר',
             stageTheme: 'candle-theme-3',
             questionTitle: (challengeObj && challengeObj.title) || 'אתגר באזזר חי!',
             questionText: (challengeObj && (challengeObj.prompt || challengeObj.title)) || 'לחצו ראשון לתפוס!'

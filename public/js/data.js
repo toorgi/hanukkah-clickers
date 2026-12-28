@@ -99,9 +99,10 @@
             }
             const params = new URLSearchParams(window.location.search || '');
             const qRoom = (params.get('room') || params.get('roomCode') || '').replace(/[^0-9A-Za-z_-]/g, '').trim();
-            return qRoom ? qRoom.slice(0, 12) : DEFAULT_PRIVATE_ROOM;
+            // חדר 2026 הפרטי נטען אך ורק כשמצוין במפורש בכתובת; ברירת המחדל ללא ?room היא DEMO אוניברסלי
+            return qRoom ? qRoom.slice(0, 12) : DEMO_ROOM_CODE;
         } catch (err) {
-            return DEFAULT_PRIVATE_ROOM;
+            return DEMO_ROOM_CODE;
         }
     }
 
@@ -433,50 +434,50 @@
         { id: 7, name: 'שלמה יצחק', shortName: 'שלמה יצחק', icon: '👨‍🍳', color: '#f97316', desc: 'שף ופיג׳ו 107', score: 0, streak: 0, phones: [] },
         { id: 8, name: 'פנחס מנחם ומרית', shortName: 'פנחס ומרית', icon: '🤖', color: '#6366f1', desc: 'שף, AI, הפקות ורישיון חדש + 2', score: 0, streak: 0, phones: [] },
         { id: 9, name: 'חווה ושמואל', shortName: 'חווה ושמואל', icon: '🚴‍♂️', color: '#14b8a6', desc: 'הומור, אופניים ומצפים + 1', score: 0, streak: 0, phones: [] },
-        { id: 10, name: 'אבישג ושמעון', shortName: 'אבישג ושמעון', icon: '🏙️', color: '#e11d48', desc: 'בני ברק, מעליות ומעשיות', score: 0, streak: 0, phones: [] }
-    ];
-
-    const DEFAULT_COMMERCIAL_TEAMS = [
-        { id: 1, name: 'קבוצה 1 • האלופים', shortName: 'קבוצה 1', icon: '👑', color: '#f59e0b', desc: '', score: 0, streak: 0, phones: [] },
-        { id: 2, name: 'קבוצה 2 • הכוכבים', shortName: 'קבוצה 2', icon: '🌟', color: '#3b82f6', desc: '', score: 0, streak: 0, phones: [] },
-        { id: 3, name: 'קבוצה 3 • הברקים', shortName: 'קבוצה 3', icon: '⚡', color: '#10b981', desc: '', score: 0, streak: 0, phones: [] },
-        { id: 4, name: 'קבוצה 4 • המנצחים', shortName: 'קבוצה 4', icon: '🏆', color: '#ec4899', desc: '', score: 0, streak: 0, phones: [] },
-        { id: 5, name: 'קבוצה 5 • האריות', shortName: 'קבוצה 5', icon: '🦁', color: '#8b5cf6', desc: '', score: 0, streak: 0, phones: [] },
-        { id: 6, name: 'קבוצה 6 • המטאורים', shortName: 'קבוצה 6', icon: '🚀', color: '#06b6d4', desc: '', score: 0, streak: 0, phones: [] },
-        { id: 7, name: 'קבוצה 7 • השמחים', shortName: 'קבוצה 7', icon: '🎉', color: '#f97316', desc: '', score: 0, streak: 0, phones: [] },
-        { id: 8, name: 'קבוצה 8 • היהלומים', shortName: 'קבוצה 8', icon: '💎', color: '#6366f1', desc: '', score: 0, streak: 0, phones: [] }
-    ];
-
-    const WHEEL_GROUPS = {
-        houses: {
-            id: 'houses',
-            label: '🏠 כל הקבוצות / המשתתפים',
-            members: []
-        },
-        men: {
-            id: 'men',
-            label: '🎩 גלגל הגברים',
-            members: ['אבא', 'אליאב', 'משה', 'ישראל מאיר', 'יוסף חיים', 'שלמה יצחק', 'פנחס מנחם', 'שמואל', 'שמעון']
-        },
-        women: {
-            id: 'women',
-            label: '👑 גלגל הנשים',
-            members: ['אמא', 'הדסה', 'שרה', 'הודיה', 'חנה', 'מרית', 'חווה', 'אבישג', 'נועה']
+    const WHEEL_GROUPS = IS_PRIVATE_HOME_ROOM
+        ? {
+            houses: {
+                id: 'houses',
+                label: '🏠 כל הקבוצות / המשתתפים',
+                members: []
+            },
+            men: {
+                id: 'men',
+                label: '🎩 גלגל הגברים',
+                members: ['אבא', 'אליאב', 'משה', 'ישראל מאיר', 'יוסף חיים', 'שלמה יצחק', 'פנחס מנחם', 'שמואל', 'שמעון']
+            },
+            women: {
+                id: 'women',
+                label: '👑 גלגל הנשים',
+                members: ['אמא', 'הדסה', 'שרה', 'הודיה', 'חנה', 'מרית', 'חווה', 'אבישג', 'נועה']
+            }
         }
-    };
+        : {
+            houses: {
+                id: 'houses',
+                label: '🏠 כל הקבוצות / המשתתפים',
+                members: []
+            }
+        };
 
-    const MEMBER_TO_HOUSE_ID = {
-        'אבא': 1, 'אמא': 1, 'נועה': 1,
-        'הדסה': 2, 'אליאב': 2,
-        'שרה': 3, 'משה': 3,
-        'הודיה': 4,
-        'ישראל מאיר': 5, 'חנה': 5,
-        'יוסף חיים': 6,
-        'שלמה יצחק': 7,
-        'פנחס מנחם': 8, 'מרית': 8, 'מירית': 8,
-        'חווה': 9, 'שמואל': 9,
-        'אבישג': 10, 'שמעון': 10
-    };
+    const MEMBER_TO_HOUSE_ID = IS_PRIVATE_HOME_ROOM
+        ? {
+            'אבא': 1, 'אמא': 1, 'נועה': 1,
+            'הדסה': 2, 'אליאב': 2,
+            'שרה': 3, 'משה': 3,
+            'הודיה': 4,
+            'ישראל מאיר': 5, 'חנה': 5,
+            'יוסף חיים': 6,
+            'שלמה יצחק': 7,
+            'פנחס מנחם': 8, 'מרית': 8, 'מירית': 8,
+            'חווה': 9, 'שמואל': 9,
+            'אבישג': 10, 'שמעון': 10
+        }
+        : {};
+
+    function getAvailableWheelGroups() {
+        return Object.values(WHEEL_GROUPS).map((g) => deepClone(g));
+    }
 
     function resolveHouseIdByMemberName(name) {
         const clean = String(name || '').trim();
@@ -2509,6 +2510,59 @@
         return true;
     }
 
+    /**
+     * ייצוא כל 8 השלבים והמיתוג לשמירה בענן (Redis / Snapshot)
+     */
+    function exportCloudContentPayload() {
+        const b = getEventBranding();
+        return {
+            stages: deepClone(state.stages),
+            branding: {
+                eventPreset: b.eventPreset,
+                eventTitle: b.eventTitle,
+                eventSubtitle: b.eventSubtitle,
+                honoreeName: b.honoreeName,
+                stageUnitName: b.stageUnitName,
+                stageUnitPlural: b.stageUnitPlural,
+                commercialMode: Boolean(b.commercialMode),
+                customLogoDataUrl: b.customLogoDataUrl || ''
+            }
+        };
+    }
+
+    /**
+     * הטמעת תוכן 8 השלבים והמיתוג שנטענו מהענן (זמין מכל מחשב!)
+     */
+    function applyCloudContentPayload(content) {
+        if (!content || typeof content !== 'object' || IS_DEMO_ROOM) return false;
+        let changed = false;
+
+        if (Array.isArray(content.stages) && content.stages.length > 0) {
+            state.stages = deepClone(content.stages);
+            saveStages();
+            changed = true;
+        }
+
+        if (content.branding && typeof content.branding === 'object') {
+            const b = content.branding;
+            const patch = {};
+            if (b.eventPreset && EVENT_PRESETS[b.eventPreset]) patch.eventPreset = b.eventPreset;
+            if (typeof b.eventTitle === 'string' && b.eventTitle.trim()) patch.eventTitle = b.eventTitle.trim().slice(0, 60);
+            if (typeof b.eventSubtitle === 'string') patch.eventSubtitle = b.eventSubtitle.trim().slice(0, 60);
+            if (typeof b.honoreeName === 'string' && b.honoreeName.trim()) patch.honoreeName = b.honoreeName.trim().slice(0, 40);
+            if (typeof b.stageUnitName === 'string' && b.stageUnitName.trim()) patch.stageUnitName = b.stageUnitName.trim().slice(0, 16);
+            if (typeof b.stageUnitPlural === 'string' && b.stageUnitPlural.trim()) patch.stageUnitPlural = b.stageUnitPlural.trim().slice(0, 16);
+            if (typeof b.customLogoDataUrl === 'string') patch.customLogoDataUrl = b.customLogoDataUrl.trim();
+            if (typeof b.commercialMode === 'boolean') patch.commercialMode = IS_PRIVATE_HOME_ROOM ? b.commercialMode : true;
+            if (Object.keys(patch).length > 0) {
+                saveSettings(patch);
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
     function getLitCandles() {
         return state.litCandles;
     }
@@ -2783,6 +2837,7 @@
         init,
         deepClone,
         normalizePhone,
+        getAvailableWheelGroups,
         resolveHouseIdByMemberName,
         getEventPresets,
         getAutopilotPresets,
@@ -2834,6 +2889,8 @@
         resetStage,
         resetAllStages,
         applyFull8StageGame,
+        exportCloudContentPayload,
+        applyCloudContentPayload,
 
         getLitCandles,
         isCandleLit,

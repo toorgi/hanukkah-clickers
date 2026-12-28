@@ -237,16 +237,6 @@
             box-shadow: 0 0 18px rgba(245, 158, 11, 0.32);
         }
 
-        .house-pick-btn:active {
-            transform: scale(0.96);
-        }
-
-        .house-pick-selected {
-            border-color: #fde047 !important;
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.34), rgba(245, 158, 11, 0.22)) !important;
-            box-shadow: 0 0 22px rgba(251, 191, 36, 0.38);
-        }
-
         .answer-touch-btn {
             position: relative;
             overflow: hidden;
@@ -339,7 +329,7 @@
             </div>
 
             <!-- הודעה חגיגית למצב קהל גדול / יחידים (עד 250 משתתפים) -->
-            <div id="joinIndividualsBanner" class="hidden rounded-2xl bg-sky-500/20 border border-sky-400/60 p-3 text-center text-xs sm:text-sm font-black text-sky-100">
+            <div id="joinIndividualsBanner" class="hidden rounded-2xl bg-sky-50 border border-sky-300 p-3 text-center text-xs sm:text-sm font-black text-sky-900">
                 🏟️ משחק יחידים פתוח (עד 250 משתתפים)! הקלידו את שמכם הפרטי והיכנסו מיד לשלט!
             </div>
 
@@ -370,7 +360,7 @@
 
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-bold pt-1 border-t border-slate-700/60">
                 <span>סטטוס שרת: <strong id="joinConnText" class="text-amber-300">מתחבר...</strong></span>
-                <span id="joinPhoneHint">☎️ טלפון כשר: 077-532-9536 (שלוחה 7)</span>
+                <span id="joinPhoneHint" class="hidden">☎️ טלפון כשר: 077-532-9536 (שלוחה 7)</span>
             </div>
         </div>
     </section>
@@ -416,7 +406,7 @@
         </header>
 
         <!-- פס התראת שיחה חיה כשהאולפן לוחץ "🎤 דבר עם חו"ל" -->
-        <div id="talkModeBanner" class="hidden rounded-2xl bg-cyan-500/25 border-2 border-cyan-300 px-4 py-2 text-center font-display font-black text-cyan-100 text-sm animate-pulse">
+        <div id="talkModeBanner" class="hidden rounded-2xl bg-sky-100 border-2 border-sky-500 px-4 py-2 text-center font-display font-black text-sky-950 text-sm animate-pulse">
             🎤 האולפן מדבר איתכם עכשיו בשידור חי!
         </div>
 
@@ -428,23 +418,23 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                     <span id="videoStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-                    <span id="videoStatusText" class="text-xs font-black text-cyan-200">✈️ וידאו חי למתחברים מרחוק</span>
+                    <span id="videoStatusText" class="text-xs font-black text-sky-900">✈️ וידאו חי למתחברים מרחוק</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <button id="videoJoinBtn" onclick="PlayClient.toggleVideoCall()"
-                            class="px-3 py-1 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs shadow transition active:scale-95">
+                            class="px-3 py-1 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs shadow transition active:scale-95">
                         🎥 התחבר לווידאו חי
                     </button>
                     <button id="videoCollapseBtn" onclick="PlayClient.toggleVideoCollapse()"
-                            class="hidden px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-xs transition">
+                            class="hidden px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-black text-xs transition">
                         ⬆️ מזער
                     </button>
                     <a id="meetFallbackLink" href="#" target="_blank" rel="noopener noreferrer"
-                       class="hidden px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 font-black text-xs transition">
+                       class="hidden px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 text-emerald-900 font-black text-xs transition">
                         🔗 Meet
                     </a>
                     <button type="button" onclick="PlayClient.toggleVideoDrawer(false)"
-                            class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-white font-black text-xs transition" title="הסתר חלון וידאו (מצב אולם נקי)">
+                            class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white font-black text-xs transition" title="הסתר חלון וידאו (מצב אולם נקי)">
                         ✕
                     </button>
                 </div>
@@ -471,15 +461,15 @@
 
                 <div class="grid grid-cols-3 gap-1.5">
                     <button id="btnToggleCam" onclick="PlayClient.toggleLocalCamera()"
-                            class="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-400/60 text-emerald-200 font-black text-xs transition">
+                            class="py-1.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-emerald-900 font-black text-xs transition">
                         📹 מצלמה
                     </button>
                     <button id="btnToggleMic" onclick="PlayClient.toggleLocalMic()"
-                            class="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-400/60 text-emerald-200 font-black text-xs transition">
+                            class="py-1.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-emerald-900 font-black text-xs transition">
                         🎤 מיקרופון
                     </button>
                     <button id="btnToggleSpeaker" onclick="PlayClient.toggleRemoteAudio()"
-                            class="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-400/60 text-amber-200 font-black text-xs transition">
+                            class="py-1.5 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-400 text-amber-900 font-black text-xs transition">
                         🔊 שמע
                     </button>
                 </div>
@@ -487,8 +477,8 @@
         </div>
 
         <!-- פס עצור תוכנית גלובלי -->
-        <div id="pausedBanner" class="hidden rounded-2xl bg-amber-500/20 border-2 border-amber-400 px-4 py-2.5 text-center space-y-0.5">
-            <div class="font-display font-black text-base text-amber-200">
+        <div id="pausedBanner" class="hidden rounded-2xl bg-amber-100 border-2 border-amber-500 px-4 py-2.5 text-center space-y-0.5">
+            <div class="font-display font-black text-base text-amber-950">
                 ⏸️ המשחק בהפסקה קצרה – מיד ממשיכים!
             </div>
         </div>
@@ -501,32 +491,32 @@
 
         <!-- סרגל תגובות ומחיאות כפיים ישירות למקרן -->
         <footer class="glass-panel rounded-2xl p-2.5 space-y-1.5 shrink-0">
-            <div class="flex items-center justify-between text-[11px] font-black text-amber-200">
+            <div class="flex items-center justify-between text-[11px] font-black text-amber-900">
                 <span>🎉 שלחו תגובה או מחיאות כפיים ישר למסך הגדול:</span>
-                <button type="button" onclick="PlayClient.toggleVideoDrawer()" class="text-cyan-300 hover:underline font-black">
+                <button type="button" onclick="PlayClient.toggleVideoDrawer()" class="text-sky-700 hover:underline font-black">
                     ✈️ מרחוק? וידאו חי
                 </button>
             </div>
             <div class="grid grid-cols-4 gap-1.5">
                 <button onclick="PlayClient.sendCheer('👏👏', 'מחיאות כפיים סוערות!')"
-                        class="py-1.5 px-1 rounded-xl bg-slate-900/90 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                        class="py-1.5 px-1 rounded-xl bg-slate-100 hover:bg-amber-100 border border-slate-300 active:scale-95 text-center transition">
                     <div class="text-lg">👏👏</div>
-                    <div class="text-[10px] font-black text-slate-200">כפיים!</div>
+                    <div class="text-[10px] font-black text-slate-900">כפיים!</div>
                 </button>
                 <button onclick="PlayClient.sendCheer('🔥⚡', 'איזו מהירות מטורפת!')"
-                        class="py-1.5 px-1 rounded-xl bg-slate-900/90 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                        class="py-1.5 px-1 rounded-xl bg-slate-100 hover:bg-amber-100 border border-slate-300 active:scale-95 text-center transition">
                     <div class="text-lg">🔥⚡</div>
-                    <div class="text-[10px] font-black text-slate-200">אששש!</div>
+                    <div class="text-[10px] font-black text-slate-900">אששש!</div>
                 </button>
                 <button onclick="PlayClient.sendCheer('🎉🏆', 'אלופי הערב!')"
-                        class="py-1.5 px-1 rounded-xl bg-slate-900/90 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                        class="py-1.5 px-1 rounded-xl bg-slate-100 hover:bg-amber-100 border border-slate-300 active:scale-95 text-center transition">
                     <div class="text-lg">🎉🏆</div>
-                    <div class="text-[10px] font-black text-slate-200">אלופים!</div>
+                    <div class="text-[10px] font-black text-slate-900">אלופים!</div>
                 </button>
                 <button onclick="PlayClient.sendCheer('❤️✨', 'איזה ערב מושלם!')"
-                        class="py-1.5 px-1 rounded-xl bg-slate-900/90 hover:bg-amber-400/25 border border-slate-700 active:scale-95 text-center transition">
+                        class="py-1.5 px-1 rounded-xl bg-slate-100 hover:bg-amber-100 border border-slate-300 active:scale-95 text-center transition">
                     <div class="text-lg">❤️✨</div>
-                    <div class="text-[10px] font-black text-slate-200">מהלב!</div>
+                    <div class="text-[10px] font-black text-slate-900">מהלב!</div>
                 </button>
             </div>
         </footer>
@@ -1198,7 +1188,14 @@
 
                     const phoneHint = document.getElementById('joinPhoneHint');
                     if (phoneHint) {
-                        phoneHint.textContent = `☎️ טלפון כשר: ${state.phoneNumber} (שלוחה ${state.phoneExt})`;
+                        const isDemoRoom = String(state.roomCode || '').toUpperCase() === 'DEMO' || Boolean(msg.previewOnly);
+                        const hasPhone = Boolean(state.phoneNumber && String(state.phoneNumber).trim());
+                        if (!isDemoRoom && hasPhone) {
+                            phoneHint.textContent = `☎️ טלפון כשר: ${state.phoneNumber} (שלוחה ${state.phoneExt})`;
+                            phoneHint.classList.remove('hidden');
+                        } else {
+                            phoneHint.classList.add('hidden');
+                        }
                     }
                     if (Array.isArray(msg.houses) && msg.houses.length) {
                         state.houses = msg.houses;
@@ -1467,13 +1464,13 @@
                 const medals = ['🥇', '🥈', '🥉'];
 
                 bar.innerHTML = `
-                    <span class="text-amber-300 shrink-0">🏆 צמרת:</span>
+                    <span class="text-amber-800 shrink-0">🏆 צמרת:</span>
                     <div class="flex items-center gap-1.5 flex-1 justify-end min-w-0">
                         ${top3.map((h, i) => `
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg ${i === 0 ? 'bg-amber-400/25 border border-amber-300/60 text-yellow-200' : 'bg-slate-900/90 border border-slate-700 text-slate-200'} shrink-0">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg ${i === 0 ? 'bg-amber-100 border border-amber-400 text-amber-950' : 'bg-slate-100 border border-slate-300 text-slate-800'} shrink-0">
                                 <span>${medals[i]}</span>
                                 <span class="truncate max-w-[78px]">${escapeHtml(h.shortName || h.name)}</span>
-                                <span class="text-amber-300">${h.score}</span>
+                                <span class="text-amber-800 font-black">${h.score}</span>
                             </span>
                         `).join('')}
                     </div>
@@ -1556,34 +1553,34 @@
                         .slice(0, 5);
                     const totalP = state.totalParticipants || state.houses.length;
                     const myRankLine = state.myRank
-                        ? `<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-yellow-200 font-display font-black text-xs sm:text-sm">🏅 הדירוג האישי שלך כרגע: מקום #${state.myRank} מתוך ${totalP}</div>`
+                        ? `<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border border-amber-400 text-amber-950 font-display font-black text-xs sm:text-sm">🏅 הדירוג האישי שלך כרגע: מקום #${state.myRank} מתוך ${totalP}</div>`
                         : '';
 
                     area.innerHTML = `
                         <div class="glass-panel rounded-3xl p-4 sm:p-5 text-center space-y-3.5 pop-in">
                             <div class="text-4xl animate-bounce">${s.phase === 'podium' ? '🏆' : '📱✨'}</div>
-                            <h2 class="font-display font-black text-xl sm:text-2xl text-amber-300">
+                            <h2 class="font-display font-black text-xl sm:text-2xl text-amber-800">
                                 ${s.phase === 'podium' ? '🏆 טקס הפודיום הגדול בשידור חי!' : 'השלט שלך מוכן ודרוך!'}
                             </h2>
-                            <p class="text-xs sm:text-sm text-slate-300 font-bold">
+                            <p class="text-xs sm:text-sm text-slate-600 font-bold">
                                 השאירו את המסך פתוח – ברגע שתעלה שאלה על המסך הגדול, 4 כפתורי המענה יקפצו כאן מיד!
                             </p>
                             ${myRankLine}
 
                             ${top5.length > 0 ? `
-                                <div class="rounded-2xl bg-slate-950/75 border border-slate-700/80 p-3 text-right space-y-1.5">
-                                    <div class="text-xs font-black text-amber-200 mb-1">🏆 מובילי הטבלה כרגע:</div>
+                                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-right space-y-1.5">
+                                    <div class="text-xs font-black text-amber-800 mb-1">🏆 מובילי הטבלה כרגע:</div>
                                     ${top5.map((h, i) => {
                                         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
                                         const isMe = Number(h.id) === Number(state.selectedHouseId);
                                         return `
-                                            <div class="flex items-center justify-between text-xs sm:text-sm px-2.5 py-1.5 rounded-xl ${isMe ? 'bg-amber-400/25 border border-amber-300/70' : 'bg-slate-900/70'}">
-                                                <div class="flex items-center gap-2 font-black text-white truncate">
+                                            <div class="flex items-center justify-between text-xs sm:text-sm px-2.5 py-1.5 rounded-xl ${isMe ? 'bg-amber-100 border-2 border-amber-400' : 'bg-white border border-slate-200'}">
+                                                <div class="flex items-center gap-2 font-black text-slate-900 truncate">
                                                     <span>${medal}</span>
                                                     <span>${h.icon || '🌟'}</span>
                                                     <span class="truncate">${escapeHtml(h.name)}</span>
                                                 </div>
-                                                <span class="font-display font-black text-amber-300 shrink-0">${h.score} נק׳</span>
+                                                <span class="font-display font-black text-amber-800 shrink-0">${h.score} נק׳</span>
                                             </div>
                                         `;
                                     }).join('')}
@@ -1602,15 +1599,15 @@
                             <span class="inline-block px-4 py-1 rounded-full bg-rose-600 text-white font-black text-xs">
                                 🚨 זירת הבאזזר המהיר!
                             </span>
-                            <h2 class="font-display font-black text-xl sm:text-2xl text-amber-300">
+                            <h2 class="font-display font-black text-xl sm:text-2xl text-slate-900">
                                 ${escapeHtml(s.questionTitle || s.questionText || 'אתגר באזזר חי!')}
                             </h2>
 
                             ${locked ? `
-                                <div class="rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-5 space-y-1">
+                                <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-500 p-5 space-y-1">
                                     <div class="text-4xl">${s.buzzerWinner ? s.buzzerWinner.houseIcon : '🚨'}</div>
-                                    <div class="text-xs font-black text-emerald-300">תפיסה ראשונה!</div>
-                                    <div class="font-display text-2xl font-black text-yellow-200">
+                                    <div class="text-xs font-black text-emerald-800">תפיסה ראשונה!</div>
+                                    <div class="font-display text-2xl font-black text-slate-950">
                                         ${escapeHtml(s.buzzerWinner ? s.buzzerWinner.houseName : 'הבאזזר ננעל!')}
                                     </div>
                                 </div>
@@ -1638,39 +1635,39 @@
                     const correctLetter = LETTERS[Math.max(0, parseInt(correctDigit || '1', 10) - 1)] || '';
                     const totalP = state.totalParticipants || state.houses.length;
                     const rankTag = state.myRank
-                        ? `<div class="text-xs font-black text-amber-200 pt-1">🏅 דירוג נוכחי: מקום #${state.myRank} מתוך ${totalP}</div>`
+                        ? `<div class="text-xs font-black text-amber-900 pt-1">🏅 דירוג נוכחי: מקום #${state.myRank} מתוך ${totalP}</div>`
                         : '';
 
                     let resultBox = '';
                     if (myWin) {
                         resultBox = `
-                            <div class="rounded-2xl bg-emerald-950/90 border-2 border-emerald-400 p-4 space-y-1.5 pop-in">
+                            <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-500 p-4 space-y-1.5 pop-in">
                                 <div class="text-4xl">${rev.isPoll ? '💖✨' : '🎉🏆'}</div>
-                                <div class="font-display font-black text-2xl text-emerald-300">
+                                <div class="font-display font-black text-2xl text-emerald-900">
                                     ${rev.isPoll ? 'הצבעתך נקלטה בסקר!' : `כל הכבוד! צדקת במקום #${myWin.rank}!`}
                                 </div>
                                 <div class="flex items-center justify-center gap-2 pt-1">
-                                    <span class="px-3.5 py-1 rounded-xl bg-emerald-400 text-slate-950 font-display font-black text-lg">+${myWin.earnedPoints} נק׳</span>
-                                    <span class="px-3.5 py-1 rounded-xl bg-slate-900 border border-amber-300 text-yellow-200 font-display font-black text-lg">סה״כ: ${myWin.newTotalScore}</span>
+                                    <span class="px-3.5 py-1 rounded-xl bg-emerald-600 text-white font-display font-black text-lg">+${myWin.earnedPoints} נק׳</span>
+                                    <span class="px-3.5 py-1 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 font-display font-black text-lg">סה״כ: ${myWin.newTotalScore}</span>
                                 </div>
                                 ${rankTag}
                             </div>
                         `;
                     } else if (state.myVote) {
                         resultBox = `
-                            <div class="rounded-2xl bg-rose-950/80 border-2 border-rose-400/70 p-4 space-y-1">
+                            <div class="rounded-2xl bg-rose-50 border-2 border-rose-400 p-4 space-y-1">
                                 <div class="text-4xl">😅</div>
-                                <div class="font-display font-black text-xl text-rose-200">הפעם פספסת – קדימה לשאלה הבאה!</div>
-                                <div class="text-xs text-slate-300 font-bold">בחרת באפשרות ${escapeHtml(state.myVote.answer)}</div>
+                                <div class="font-display font-black text-xl text-rose-900">הפעם פספסת – קדימה לשאלה הבאה!</div>
+                                <div class="text-xs text-slate-700 font-bold">בחרת באפשרות ${escapeHtml(state.myVote.answer)}</div>
                                 ${rankTag}
                             </div>
                         `;
                     } else {
                         resultBox = `
-                            <div class="rounded-2xl bg-slate-900/90 border border-slate-700 p-4 space-y-1">
+                            <div class="rounded-2xl bg-slate-100 border border-slate-300 p-4 space-y-1">
                                 <div class="text-4xl">⏱️</div>
-                                <div class="font-display font-black text-xl text-amber-200">הזמן הסתיים!</div>
-                                <div class="text-xs text-slate-300 font-bold">התכוננו מהר לשאלה הבאה...</div>
+                                <div class="font-display font-black text-xl text-slate-900">הזמן הסתיים!</div>
+                                <div class="text-xs text-slate-600 font-bold">התכוננו מהר לשאלה הבאה...</div>
                                 ${rankTag}
                             </div>
                         `;
@@ -1682,12 +1679,12 @@
 
                     area.innerHTML = `
                         <div class="glass-panel phase-glow-reveal rounded-3xl p-4 sm:p-5 text-center space-y-3.5 pop-in">
-                            <div class="rounded-2xl ${rev.isPoll ? 'bg-pink-950/60 border-pink-400/70' : 'bg-emerald-950/70 border-emerald-400/75'} border-2 p-3.5 space-y-1">
+                            <div class="rounded-2xl ${rev.isPoll ? 'bg-gradient-to-l from-pink-700 to-rose-600 border-pink-400' : 'bg-gradient-to-l from-emerald-700 to-emerald-600 border-emerald-400'} border-2 p-3.5 space-y-1 text-white">
                                 <div class="font-display font-black text-lg sm:text-2xl text-white leading-snug">
                                     ${escapeHtml(answerTitle)}
                                 </div>
                                 ${rev.explanation && rev.explanation !== rev.correctText ? `
-                                    <p class="text-xs sm:text-sm font-bold text-yellow-100/95 leading-snug">
+                                    <p class="text-xs sm:text-sm font-bold text-yellow-100 leading-snug">
                                         ${escapeHtml(rev.explanation)}
                                     </p>
                                 ` : ''}
@@ -1715,8 +1712,8 @@
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 ${s.isGolden ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow">⚡ שאלת זהב ×2!</span>' : ''}
-                                ${s.isPoll ? '<span class="px-2.5 py-0.5 rounded-full bg-pink-500/25 border border-pink-400 text-pink-200 font-black text-xs">💖 סקר פרגון</span>' : ''}
-                                <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-amber-200 font-black text-xs">
+                                ${s.isPoll ? '<span class="px-2.5 py-0.5 rounded-full bg-pink-100 border border-pink-400 text-pink-900 font-black text-xs">💖 סקר פרגון</span>' : ''}
+                                <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 font-black text-xs">
                                     ${escapeHtml(s.questionTag || s.stageTitle || 'שאלת קליקרים')}
                                 </span>
                             </div>

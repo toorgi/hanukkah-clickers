@@ -1,14 +1,7 @@
 /* ============================================================================
-   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v6.0 Pro – מלא ומאומת)
-   מנהל המשחק הראשי, כניסת Google ישירה, פאנל אזור אישי ו-Share Sheet: public/js/app.js
-   חושף את האובייקט הגלובלי: window.GameApp
-
-   כולל:
-   1. כניסה ישירה עם Google (או קוד למייל) ישר לתוך האולפן האישי – ללא "פתיחת חדר"
-   2. פאנל אזור אישי נשלף (#proAccountDrawer) עם 4 אריחים נקיים + תיאום מלא מול מגירה B
-   3. חלון הזמנת אורחים אחיד (#proShareSheetModal): QR אחד + כפתור וואטסאפ אחד
-   4. מנוע 3 מצבי התאורה (applyThemeUI / toggleTheme), גלולת 4 הכפתורים (syncFloatingPillUI),
-      לוח ניקוד גמיש (getScoreboardGridClass + Top 10 עד 250 משתתפים), Auto-DJ, AI ושלט-ספה
+   אור האירוע / המרוץ לאור (מהדורת אולפן פרימיום v7.0.2 Pro – מלא ומאומת)
+   מנהל המשחק הראשי, כניסת Google ישירה, פאנל אזור אישי, Dodo Payments וסנכרון ענן
+   קובץ: public/js/app.js | חושף את האובייקט הגלובלי: window.GameApp
    ============================================================================ */
 
 (function () {
@@ -24,9 +17,7 @@
     ];
 
     // =========================================================================
-    // 1. מצב הניווט, Workspace אישי, מגירה, גלולת השליטה וכרזת השלב
-    // =========================================================================
-    // 1. מצב הניווט, Workspace אישי, מגירה, גלולת 4 הכפתורים וכרזת השלב
+    // 1. מצב הניווט, Workspace אישי, מגירות, גלולת השליטה וכרזת השלב
     // =========================================================================
     const appState = {
         currentView: 'home',   // 'lobby' | 'home' | 'stage' | 'summary' | 'podium'
@@ -131,30 +122,8 @@
     }
 
     // =========================================================================
-    // 2B. מנוע Workspace ו-Google Auth ישיר בתוך האולפן (v6.0 Pro)
+    // 2B. מנוע Workspace ו-Google Auth ישיר בתוך האולפן (v7.0 Pro)
     // =========================================================================
-    function openProAuthOverlay() {
-        toggleAccountDrawer(false);
-        const overlay = document.getElementById('proAuthOverlay');
-        if (overlay) overlay.classList.remove('hidden');
-        if (workspaceState.googleClientId) {
-            loadProGoogleSignIn(workspaceState.googleClientId);
-        } else {
-            const otpBox = document.getElementById('proOtpBox');
-            if (otpBox) otpBox.classList.remove('hidden');
-        }
-    }
-
-    function closeProAuthOverlay() {
-        const overlay = document.getElementById('proAuthOverlay');
-        if (overlay) overlay.classList.add('hidden');
-    }
-
-    function toggleProOtpBox() {
-        const box = document.getElementById('proOtpBox');
-        if (box) box.classList.toggle('hidden');
-    }
-
     function setProAuthError(msg) {
         const box = document.getElementById('proAuthErrorBox');
         if (!box) return;
@@ -188,12 +157,12 @@
                     shape: 'pill',
                     text: 'continue_with',
                     locale: 'he',
-                    width: 310
+                    width: 300
                 });
             } catch (err) {}
         };
 
-        if (workspaceState.googleScriptLoaded && window.google) {
+        if (workspaceState.googleScriptLoaded && window.google && window.google.accounts) {
             renderBtn();
             return;
         }
@@ -207,7 +176,35 @@
         document.head.appendChild(script);
     }
 
-    function applyWorkspacePayload(user, token, workspace, openDrawerAfter = false) {
+    function openProAuthOverlay() {
+        toggleAccountDrawer(false);
+        setProAuthError('');
+        const overlay = document.getElementById('proAuthOverlay');
+        if (overlay) overlay.classList.remove('hidden');
+        if (workspaceState.googleClientId) {
+            loadProGoogleSignIn(workspaceState.googleClientId);
+        } else {
+            const otpBox = document.getElementById('proOtpBox');
+            if (otpBox) otpBox.classList.remove('hidden');
+        }
+    }
+
+    function closeProAuthOverlay() {
+        const overlay = document.getElementById('proAuthOverlay');
+        if (overlay) overlay.classList.add('hidden');
+    }
+
+    function toggleProOtpBox(forceShow) {
+        const otpBox = document.getElementById('proOtpBox');
+        if (!otpBox) return;
+        const next = typeof forceShow === 'boolean' ? forceShow : otpBox.classList.contains('hidden');
+        otpBox.classList.toggle('hidden', !next);
+        if (next) {
+            document.getElementById('proAuthEmailInput')?.focus();
+        }
+    }
+
+    function applyWorkspacePayload(user, token, workspace, openDrawerAfter = false, fromExplicitAuth = false) {
         if (token) {
             workspaceState.token = token;
             try { localStorage.setItem(AUTH_TOKEN_KEY, token); } catch (e) {}
@@ -222,18 +219,24 @@
         renderAccountDrawer();
 
         const data = getData();
-        const currentRoom = (data && data.ACTIVE_ROOM_CODE) || '2026';
+        const currentRoom = (data && data.ACTIVE_ROOM_CODE) || 'DEMO';
         const explicitRoom = getExplicitRoomParamFromUrl();
         const activeEv = workspaceState.activeEvent;
 
-        if (activeEv && activeEv.roomCode && (!explicitRoom || explicitRoom !== activeEv.roomCode) && explicitRoom !== 'DEMO' && explicitRoom !== '2026') {
-            if (activeEv.roomCode !== currentRoom) {
-                const nextQs = new URLSearchParams();
-                nextQs.set('room', activeEv.roomCode);
-                if (openDrawerAfter) nextQs.set('panel', 'account');
-                window.location.replace(`/studio?${nextQs.toString()}`);
-                return;
-            }
+        const shouldRedirectToPersonalRoom = Boolean(
+            activeEv &&
+            activeEv.roomCode &&
+            activeEv.roomCode !== currentRoom &&
+            explicitRoom !== '2026' &&
+            (fromExplicitAuth || (!explicitRoom || (explicitRoom !== activeEv.roomCode && explicitRoom !== 'DEMO')))
+        );
+
+        if (shouldRedirectToPersonalRoom) {
+            const nextQs = new URLSearchParams();
+            nextQs.set('room', activeEv.roomCode);
+            if (openDrawerAfter) nextQs.set('panel', 'account');
+            window.location.replace(`/studio?${nextQs.toString()}`);
+            return;
         }
 
         if (activeEv && data && activeEv.roomCode === currentRoom) {
@@ -262,6 +265,65 @@
         }
     }
 
+    async function loadRoomContentFromCloud(roomCodeOverride = '') {
+        const data = getData();
+        const code = String(roomCodeOverride || (data && data.ACTIVE_ROOM_CODE) || '').trim();
+        if (!data || !code || code.toUpperCase() === 'DEMO' || typeof data.applyCloudContentPayload !== 'function') {
+            return false;
+        }
+        try {
+            const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/content`, {
+                headers: authHeaders()
+            });
+            if (!res.ok) return false;
+            const json = await res.json();
+            if (json && json.ok && json.hasContent && json.content) {
+                const applied = data.applyCloudContentPayload(json.content);
+                if (applied) {
+                    syncEventBrandingUI();
+                    renderScoreboard();
+                    refreshCurrentView(true);
+                    return true;
+                }
+            }
+        } catch (err) {}
+        return false;
+    }
+
+    async function saveRoomContentToCloud(options = {}) {
+        const data = getData();
+        if (!data || data.IS_DEMO_ROOM || typeof data.exportCloudContentPayload !== 'function') {
+            return { ok: false, skipped: true };
+        }
+        const code = String(data.ACTIVE_ROOM_CODE || '').trim();
+        if (!code || code.toUpperCase() === 'DEMO') {
+            return { ok: false, skipped: true };
+        }
+        try {
+            const payload = data.exportCloudContentPayload();
+            const settings = data.getSettings ? data.getSettings() : {};
+            const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/content`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({
+                    stages: payload.stages,
+                    branding: payload.branding,
+                    pin: settings.familyPin || code
+                })
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && json.ok) {
+                if (options.showToast) {
+                    showToast('☁️ כל 8 השלבים והמיתוג נשמרו בענן!');
+                }
+                return { ok: true, updatedAt: json.updatedAt };
+            }
+            return { ok: false, error: (json && json.error) || 'שגיאה בשמירה לענן' };
+        } catch (err) {
+            return { ok: false, error: err.message };
+        }
+    }
+
     async function handleProGoogleCredential(response) {
         if (!response || !response.credential) return;
         setProAuthError('');
@@ -280,7 +342,7 @@
                 throw new Error((json && json.error) || 'אימות Google נכשל');
             }
             showToast(`ברוך הבא, ${json.user.name || json.user.email}!`);
-            applyWorkspacePayload(json.user, json.token, json.workspace, false);
+            applyWorkspacePayload(json.user, json.token, json.workspace, false, true);
         } catch (err) {
             setProAuthError(err.message || 'שגיאה בהתחברות עם Google');
         }
@@ -311,7 +373,7 @@
             if (helper) {
                 helper.innerHTML = json.emailSent
                     ? 'קוד כניסה נשלח למייל שלך!'
-                    : `קוד זמני לבדיקה: <strong dir="ltr" class="text-yellow-300 text-base tracking-widest">${escapeHtml(json.devCode || '')}</strong>`;
+                    : `קוד זמני לבדיקה: <strong dir="ltr" class="text-amber-700 text-base tracking-widest">${escapeHtml(json.devCode || '')}</strong>`;
             }
             document.getElementById('proAuthOtpInput')?.focus();
         } catch (err) {
@@ -347,7 +409,7 @@
                 throw new Error((json && json.error) || 'קוד אימות שגוי');
             }
             showToast('התחברת בהצלחה לאולפן האישי!');
-            applyWorkspacePayload(json.user, json.token, json.workspace, false);
+            applyWorkspacePayload(json.user, json.token, json.workspace, false, true);
         } catch (err) {
             setProAuthError(err.message || 'קוד אימות שגוי');
         } finally {
@@ -393,7 +455,7 @@
                 });
                 const boot = await bootRes.json();
                 if (bootRes.ok && boot && boot.ok && boot.user) {
-                    applyWorkspacePayload(boot.user, savedToken, boot, shouldOpenPanel);
+                    applyWorkspacePayload(boot.user, savedToken, boot, shouldOpenPanel, false);
                     return;
                 }
                 workspaceState.token = '';
@@ -410,13 +472,13 @@
     }
 
     // =========================================================================
-    // 2C. פאנל האזור האישי הנשלף (#proAccountDrawer – 4 אריחים נקיים)
+    // 2C. פאנל האזור האישי הנשלף (#proAccountDrawer) + Dodo Payments + Share Sheet
     // =========================================================================
     function renderAccountDrawer() {
         const data = getData();
         const user = workspaceState.user;
         const activeEv = workspaceState.activeEvent;
-        const currentRoom = (data && data.ACTIVE_ROOM_CODE) || '2026';
+        const currentRoom = (data && data.ACTIVE_ROOM_CODE) || 'DEMO';
 
         const topAvatar = document.getElementById('proAvatarCircle');
         const topName = document.getElementById('proAvatarName');
@@ -452,13 +514,13 @@
         if (listEl) {
             if (!user) {
                 listEl.innerHTML = `
-                    <div class="text-xs font-bold text-slate-400 py-2 text-center">
+                    <div class="text-xs font-bold text-slate-500 py-2 text-center">
                         התחבר עם Google כדי לנהל ולשמור את האירועים שלך.
                     </div>
                 `;
             } else if (!workspaceState.events.length) {
                 listEl.innerHTML = `
-                    <div class="text-xs font-bold text-slate-400 py-2 text-center">
+                    <div class="text-xs font-bold text-slate-500 py-2 text-center">
                         לחץ "+ אירוע חדש" לפתיחת האירוע הראשון שלך.
                     </div>
                 `;
@@ -474,7 +536,7 @@
                                     ${ev.paid ? 'אירוע מלא פעיל' : 'הצצה (3 שאלות)'} • ${ev.participantMode === 'individuals' ? 'עד 250' : 'קבוצות'}
                                 </div>
                             </div>
-                            ${isCurrent ? '<span class="text-[10px] font-black text-amber-300 shrink-0">פעיל ✓</span>' : '<span class="text-xs opacity-60 shrink-0">⬅️</span>'}
+                            ${isCurrent ? '<span class="text-[10px] font-black text-amber-700 shrink-0">פעיל ✓</span>' : '<span class="text-xs opacity-60 shrink-0">⬅️</span>'}
                         </button>
                     `;
                 }).join('');
@@ -724,6 +786,7 @@
             } catch (err) {}
         }
 
+        saveRoomContentToCloud({ showToast: false });
         showToast('שם האירוע עודכן!');
     }
 
@@ -927,7 +990,7 @@
         const titleEl = document.getElementById('stageBumperTitle');
         const subEl = document.getElementById('stageBumperSub');
 
-        if (iconEl) iconEl.textContent = theme.icon || stage.icon || '🕯️';
+        if (iconEl) iconEl.textContent = theme.icon || stage.icon || '✨';
         if (tagEl) tagEl.textContent = theme.badge || `שלב ${stage.id}`;
         if (titleEl) titleEl.textContent = theme.title || stage.title;
         if (subEl) subEl.textContent = theme.subtitle || '';
@@ -938,7 +1001,8 @@
         if (audio) {
             audio.playSfx('candle');
             audio.burstGoldSparks(75);
-            if ([1, 2, 5].includes(Number(stage.id))) {
+            const isPrivateHanukkah = Boolean(data && data.IS_PRIVATE_HOME_ROOM && !data.getSettings().commercialMode);
+            if (isPrivateHanukkah && [1, 2, 5].includes(Number(stage.id))) {
                 audio.playHost('host_candle_lit', { interrupt: true });
             }
         }
@@ -1052,18 +1116,11 @@
     }
 
     // =========================================================================
-    // 3D. אכיפת מצב הצצה מבוקר (DEMO – 3 שאלות), שלט-ספה ובדיקת אולפן
+    // 3B. מגירת ההגדרות המתקדמות (#directorDrawer), DEMO, שלט-ספה ושדרן AI
     // =========================================================================
     function showDemoUpgradeModal() {
         const clickers = getClickers();
-        const views = getViews();
-        if (views && typeof views.closeGiantWinnerOverlay === 'function') {
-            views.closeGiantWinnerOverlay(false);
-        }
-        if (clickers && typeof clickers.stopRound === 'function') {
-            clickers.stopRound('idle');
-        }
-
+        if (clickers) clickers.stopRound('idle');
         const modal = document.getElementById('demoUpgradeModal');
         if (modal) {
             modal.classList.remove('hidden');
@@ -1077,7 +1134,6 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         }
-        closeModal();
         const data = getData();
         if (data && typeof data.resetPreviewCounter === 'function') {
             data.resetPreviewCounter();
@@ -1085,79 +1141,66 @@
         goHome();
     }
 
-    function handleRemoteCommand(command) {
-        const cmd = String(command || '').trim();
+    function handleRemoteCommand(cmd) {
         const audio = getAudio();
         const clickers = getClickers();
-        if (!cmd) return;
-
-        if (cmd === 'toggle_freeze') {
-            toggleGlobalFreeze('שלט-ספה');
-            return;
-        }
-        if (cmd === 'toggle_mute') {
-            if (audio) audio.toggleMasterMute();
-            syncFloatingPillUI();
-            return;
-        }
-        if (cmd === 'cycle_theme') {
-            showToast('☀️ עיצוב האולפן הבהיר פעיל קבוע');
-            return;
-        }
-        if (cmd === 'prev') {
-            prevItem();
-            return;
-        }
-        if (cmd === 'skip_read' && clickers) {
-            clickers.skipReadDelay();
-            return;
-        }
-        if (cmd === 'reveal' && clickers) {
-            clickers.closeAndReveal();
-            return;
-        }
-        if (cmd === 'next') {
-            if (appState.globalFrozen) setGlobalFreeze(false);
-            handleSmartAdvanceKey();
+        switch (String(cmd || '').trim()) {
+            case 'toggle_freeze':
+                toggleGlobalFreeze('שלט-ספה');
+                break;
+            case 'next':
+                if (!appState.globalFrozen) handleSmartAdvanceKey();
+                break;
+            case 'prev':
+                if (!appState.globalFrozen && appState.currentView === 'stage') prevItem();
+                break;
+            case 'toggle_mute':
+                if (audio) audio.toggleMasterMute();
+                syncFloatingPillUI();
+                break;
+            case 'skip_read':
+                if (!appState.globalFrozen && clickers) clickers.skipReadDelay();
+                break;
+            case 'reveal':
+                if (!appState.globalFrozen && clickers && clickers.getPhase() === 'answering') {
+                    clickers.closeAndReveal();
+                }
+                break;
+            default:
+                break;
         }
     }
 
     function runStudioQuickTest() {
         const audio = getAudio();
-        const clickers = getClickers();
         if (audio) {
             audio.unlockAudio();
-            audio.playSfx('bonus');
+            audio.playSfx('fanfare');
+            audio.burstConfetti(110);
             audio.burstGoldSparks(65);
         }
-        const wsOk = Boolean(clickers && typeof clickers.isConnected === 'function' && clickers.isConnected());
-        showToast(
-            wsOk
-                ? 'בדיקת אולפן עברה בהצלחה ✅ רמקול, גרפיקה וענן מחוברים!'
-                : 'רמקול וגרפיקה פעילים ✅ (מתחבר לענן...)',
-            4000
-        );
+        showToast('🎬 בדיקת אולפן עברה בהצלחה! שמע + קונפטי + תצוגה פעילים!');
     }
 
     function syncDrawerTogglesUI() {
         const data = getData();
         const s = data ? data.getSettings() : {};
-        const cleanOn = s.cleanTvMode !== false;
-        const roastsOn = s.aiRoastsEnabled !== false;
+        const isClean = s.cleanTvMode !== false;
 
         if (document && document.body) {
-            document.body.classList.toggle('clean-tv-mode', cleanOn);
+            document.body.classList.toggle('clean-tv-mode', isClean);
         }
 
         const cleanBtn = document.getElementById('cleanTvToggleBtn');
         if (cleanBtn) {
-            cleanBtn.textContent = cleanOn ? '📺 מסך נקי: פעיל' : '📺 מסך נקי: כבוי';
+            cleanBtn.textContent = isClean ? '📺 מסך נקי: פעיל' : '📺 מסך נקי: כבוי';
         }
 
         const roastLbl = document.getElementById('roastQuickToggleLabel');
         if (roastLbl) {
-            roastLbl.textContent = roastsOn ? 'עקיצות: פעיל' : 'עקיצות: כבוי';
+            roastLbl.textContent = s.aiRoastsEnabled !== false ? 'עקיצות: פעיל' : 'עקיצות: כבוי';
         }
+        syncHybridAiUI();
     }
 
     function toggleDirectorDrawer(forceOpen) {
@@ -1168,40 +1211,33 @@
         const next = typeof forceOpen === 'boolean' ? forceOpen : !appState.drawerOpen;
         appState.drawerOpen = next;
 
-        drawer.classList.toggle('drawer-open', next);
-        if (backdrop) backdrop.classList.toggle('hidden', !next);
         if (next) {
             toggleAccountDrawer(false);
             syncDrawerTogglesUI();
             syncAutoDjUI();
             syncHybridAiUI();
         }
+
+        drawer.classList.toggle('drawer-open', next);
+        if (backdrop) backdrop.classList.toggle('hidden', !next);
     }
 
-    function toggleCleanTvMode(forceState) {
+    function toggleCleanTvMode() {
         const data = getData();
-        const audio = getAudio();
-        const cur = data ? data.getSettings().cleanTvMode !== false : true;
-        const next = typeof forceState === 'boolean' ? forceState : !cur;
-
-        if (data) data.saveSettings({ cleanTvMode: next });
+        if (!data) return;
+        const cur = data.getSettings().cleanTvMode !== false;
+        data.saveSettings({ cleanTvMode: !cur });
         syncDrawerTogglesUI();
-        if (audio) audio.playSfx('click');
-        showToast(next ? 'מצב מסך נקי הופעל' : 'מוצגים כפתורי שליטה נוספים');
-        return next;
+        showToast(!cur ? '📺 מצב מסך נקי הופעל' : '🖥️ מצב כל הכפתורים הופעל');
     }
 
     function toggleAiRoastsQuick() {
         const data = getData();
-        const audio = getAudio();
-        const cur = data ? data.getSettings().aiRoastsEnabled !== false : true;
-        const next = !cur;
-
-        if (data) data.saveSettings({ aiRoastsEnabled: next });
+        if (!data) return;
+        const cur = data.getSettings().aiRoastsEnabled !== false;
+        data.saveSettings({ aiRoastsEnabled: !cur });
         syncDrawerTogglesUI();
-        if (audio) audio.playSfx('click');
-        showToast(next ? 'עקיצות AI הופעלו' : 'עקיצות AI הושתקו');
-        return next;
+        showToast(!cur ? '😈 עקיצות ההומור הופעלו!' : '🔇 עקיצות ההומור הושתקו');
     }
 
     function syncHybridAiUI(stateOverride) {
@@ -1211,13 +1247,17 @@
 
         const lbl = document.getElementById('hybridAiQuickToggleLabel');
         const pill = document.getElementById('hybridAiQuickStatusPill');
-
-        if (lbl) lbl.textContent = st.enabled ? '🤖 שדרן AI היברידי: פעיל' : '🤖 שדרן AI היברידי: מושהה';
+        if (lbl) {
+            lbl.textContent = st.enabled ? '🤖 שדרן AI היברידי: פעיל' : '🤖 שדרן AI היברידי: כבוי';
+        }
         if (pill) {
-            if (!st.enabled) pill.textContent = 'מושהה';
-            else if (st.status === 'ready') pill.textContent = `מוכן (${st.cachedCount})`;
-            else if (st.status === 'precaching') pill.textContent = 'מכין...';
-            else pill.textContent = 'היברידי';
+            pill.textContent = !st.enabled
+                ? 'כבוי'
+                : st.status === 'ready'
+                    ? `מוכן (${st.cachedCount})`
+                    : st.status === 'precaching'
+                        ? 'מכין...'
+                        : 'היברידי';
         }
     }
 
@@ -1227,7 +1267,6 @@
             return;
         }
         appState.hybridAiBound = true;
-
         const audio = getAudio();
         if (audio && typeof audio.onHybridAiChange === 'function') {
             audio.onHybridAiChange((st) => syncHybridAiUI(st));
@@ -1237,10 +1276,27 @@
 
     function toggleHybridAiQuick() {
         const audio = getAudio();
-        if (!audio || typeof audio.toggleHybridAiHost !== 'function') return false;
-        const next = audio.toggleHybridAiHost();
-        syncHybridAiUI();
-        return next;
+        if (audio && typeof audio.toggleHybridAiHost === 'function') {
+            audio.toggleHybridAiHost();
+            syncHybridAiUI();
+        }
+    }
+
+    function triggerManualRoast() {
+        const data = getData();
+        const clickers = getClickers();
+        const audio = getAudio();
+        if (!data || typeof data.pickRandomRoastHouse !== 'function') return;
+
+        const roast = data.pickRandomRoastHouse();
+        if (!roast) return;
+        data.markHouseRoasted(roast.houseId);
+
+        if (clickers) clickers.showAiRoastBanner(roast, 4600);
+        if (audio && typeof audio.playHybridHouseVoice === 'function') {
+            const roomCode = clickers ? clickers.getRoomCode() : data.ACTIVE_ROOM_CODE;
+            audio.playHybridHouseVoice(roomCode, roast.houseId, 'roast', { interrupt: true });
+        }
     }
 
     function triggerManualAiCommentary() {
@@ -1248,83 +1304,32 @@
         const clickers = getClickers();
         if (!clickers || typeof clickers.triggerLiveAiCommentary !== 'function') return;
 
-        toggleDirectorDrawer(false);
-        const sorted = data && typeof data.getSortedHousesSnapshot === 'function' ? data.getSortedHousesSnapshot() : [];
-        const leader = sorted[0] || null;
-        const runnerUp = sorted[1] || null;
-        const gap = leader && runnerUp ? Math.max(0, Number(leader.score || 0) - Number(runnerUp.score || 0)) : 0;
-
-        showToast('שדרן ה-AI מנסח פרשנות חיה...');
+        const top = data ? data.getTop3Houses() : [];
         clickers.triggerLiveAiCommentary({
-            eventType: gap > 0 && gap <= 25 ? 'close_race' : 'fast_king',
-            winnerName: leader ? (leader.shortName || leader.name) : '',
-            leaderName: leader ? (leader.shortName || leader.name) : '',
-            prevLeaderName: runnerUp ? (runnerUp.shortName || runnerUp.name) : '',
-            gap
+            eventType: 'close_race',
+            leaderName: top[0] ? top[0].shortName : 'המובילים',
+            runnerUpName: top[1] ? top[1].shortName : 'המתחרים',
+            gap: top[0] && top[1] ? Math.max(0, Number(top[0].score || 0) - Number(top[1].score || 0)) : 0
         }, { force: true, interrupt: true });
-    }
-
-    function triggerManualRoast() {
-        const data = getData();
-        const audio = getAudio();
-        const clickers = getClickers();
-        if (!data) return;
-
-        toggleDirectorDrawer(false);
-        const roast = data.pickRandomRoastHouse();
-        if (!roast) return;
-
-        data.markHouseRoasted(roast.houseId);
-        const roomCode = (clickers && typeof clickers.getRoomCode === 'function') ? clickers.getRoomCode() : '2026';
-
-        if (audio && typeof audio.playHybridHouseVoice === 'function') {
-            audio.playHybridHouseVoice(roomCode, roast.houseId, 'roast', {
-                interrupt: true,
-                visualFallbackMs: 4400,
-                onStart: () => { if (clickers) clickers.showAiRoastBanner(roast); },
-                onEnd: () => { if (clickers) clickers.hideAiRoastBanner(); }
-            });
-        } else if (clickers) {
-            clickers.showAiRoastBanner(roast, 4400);
-        }
     }
 
     function startFinaleCeremony() {
         toggleDirectorDrawer(false);
         const views = getViews();
-        const audio = getAudio();
-        const clickers = getClickers();
-
-        if (appState.globalFrozen) setGlobalFreeze(false);
-        if (clickers && typeof clickers.getPhase === 'function' && clickers.getPhase() !== 'idle') {
-            clickers.stopRound('podium');
-        }
-        if (audio && typeof audio.unlockAudio === 'function') audio.unlockAudio();
         if (views && typeof views.startFinaleThanksCeremony === 'function') {
             views.startFinaleThanksCeremony();
         }
     }
 
-    function playSingleThanksClip(clipKey, icon, title, subtitle) {
-        toggleDirectorDrawer(false);
-        const views = getViews();
+    function playSingleThanksClip(clipKey) {
         const audio = getAudio();
-
-        if (appState.globalFrozen) setGlobalFreeze(false);
-        if (views && typeof views.showFinaleCard === 'function') {
-            views.showFinaleCard(icon || '❤️✨', title || 'תודה ענקית!', subtitle || '', 'הוקרה מהלב');
-        }
-        if (audio) {
-            if (typeof audio.unlockAudio === 'function') audio.unlockAudio();
-            if (typeof audio.burstGoldSparks === 'function') audio.burstGoldSparks(65);
-            if (clipKey && typeof audio.playHost === 'function') {
-                audio.playHost(clipKey, { interrupt: true, maxDurationMs: 28000 });
-            }
+        if (audio && clipKey) {
+            audio.playHost(clipKey, { interrupt: true });
         }
     }
 
     // =========================================================================
-    // 3B. חיווט Auto-DJ במגירת ההגדרות המתקדמות
+    // 3C. חיווט Auto-DJ במגירת ההגדרות המתקדמות
     // =========================================================================
     function syncAutoDjUI(stateOverride) {
         const audio = getAudio();
@@ -1482,10 +1487,11 @@
     }
 
     // =========================================================================
-    // 5. הזנקת שידור חי
+    // 5. הזנקת שידור חי (או כניסה שקטה להכנת האירוע)
     // =========================================================================
-    function startStudioBroadcast(enterFullscreen = true, targetView = 'home') {
+    function startStudioBroadcast(enterFullscreen = true, targetView = 'home', options = {}) {
         appState.broadcastStarted = true;
+        const isSilent = Boolean(options && options.silent);
 
         const gate = document.getElementById('studioStartGate');
         if (gate) {
@@ -1493,7 +1499,7 @@
             gate.classList.remove('flex');
         }
 
-        if (enterFullscreen) {
+        if (enterFullscreen && !isSilent) {
             try {
                 if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
                     document.documentElement.requestFullscreen().catch(() => {});
@@ -1502,10 +1508,16 @@
         }
 
         const audio = getAudio();
+        const data = getData();
         if (targetView === 'lobby') {
-            openLobby({ keepHostVoice: true });
+            openLobby({ keepHostVoice: !isSilent });
         } else {
-            goHome({ keepHostVoice: true });
+            goHome({ keepHostVoice: !isSilent });
+        }
+
+        if (isSilent) {
+            showToast('🖥️ נכנסת לאולפן במצב שקט — מוכן להכנת המשחק!');
+            return;
         }
 
         if (audio) {
@@ -1514,7 +1526,10 @@
                 audio.startBgm();
             }
             audio.burstGoldSparks(80);
-            audio.playHost('host_welcome', { interrupt: true, maxDurationMs: 20000 });
+            const isPrivateHanukkah = Boolean(data && data.IS_PRIVATE_HOME_ROOM && !data.getSettings().commercialMode);
+            if (isPrivateHanukkah) {
+                audio.playHost('host_welcome', { interrupt: true, maxDurationMs: 20000 });
+            }
         }
     }
 
@@ -1729,7 +1744,7 @@
                 openPodium();
             } else if (views && typeof views.triggerNoaChoice === 'function') {
                 const st8 = data.getStage(8);
-                const firstChoiceId = (st8 && Array.isArray(st8.choices) && st8.choices[0] && st8.choices[0].id) || 'sufganiya';
+                const firstChoiceId = (st8 && Array.isArray(st8.choices) && st8.choices[0] && st8.choices[0].id) || 'finale_sweet';
                 views.triggerNoaChoice(firstChoiceId);
             }
             return;
@@ -1802,7 +1817,7 @@
         if (houses.length === 0) {
             grid.className = 'w-full';
             grid.innerHTML = `
-                <div class="rounded-xl bg-white/5 border border-white/10 px-4 py-2 text-center text-xs font-bold text-sky-200">
+                <div class="rounded-xl bg-slate-100 border border-slate-300 px-4 py-2 text-center text-xs font-bold text-slate-700">
                     מצב קהל גדול פתוח (עד 250 משתתפים) — לחץ "הזמן אורחים" להצגת הברקוד
                 </div>
             `;
@@ -1819,7 +1834,7 @@
             const isLeading = maxScore > 0 && score === maxScore;
             const hasVoted = appState.votedHouseIds.has(h.id);
             const delta = Number(scoreDeltas[h.id] || 0);
-            const rankPrefix = sb.isTopSlice ? `<span class="text-[10px] font-black text-amber-300 shrink-0">${medals[idx] || `#${idx + 1}`}</span>` : '';
+            const rankPrefix = sb.isTopSlice ? `<span class="text-[10px] font-black text-amber-700 shrink-0">${medals[idx] || `#${idx + 1}`}</span>` : '';
 
             return `
                 <div id="houseCard_${h.id}"
@@ -1839,13 +1854,13 @@
                                 <span class="font-display font-black ${isCompact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'} ${isLeading ? 'text-yellow-300' : 'text-amber-300'}">
                                     ${score}
                                 </span>
-                                ${h.streak >= 2 ? `<span class="text-[10px] font-black text-orange-400">🔥${h.streak}</span>` : ''}
+                                ${h.streak >= 2 ? `<span class="text-[10px] font-black text-orange-600">🔥${h.streak}</span>` : ''}
                             </div>
                         </div>
                     </div>
 
                     <button onclick="event.stopPropagation(); GameApp.adjustScore(${h.id}, -5)"
-                            class="w-5 h-5 rounded-md bg-slate-950/75 hover:bg-rose-600 text-slate-400 hover:text-white text-xs font-black flex items-center justify-center shrink-0 transition"
+                            class="w-5 h-5 rounded-md bg-slate-200 hover:bg-rose-600 text-slate-700 hover:text-white text-xs font-black flex items-center justify-center shrink-0 transition"
                             title="-5 נק׳">
                         −
                     </button>
@@ -1956,7 +1971,7 @@
     }
 
     // =========================================================================
-    // 9. מנוע קיצורי המקלדת
+    // 9. מנוע קיצורי המקלדת ואתחול
     // =========================================================================
     function isBlockingModalOpen() {
         const ids = [
@@ -2123,7 +2138,9 @@
         initFloatingMiniPill();
         renderScoreboard();
         goHome();
-        initWorkspaceAndAuth();
+        initWorkspaceAndAuth().finally(() => {
+            loadRoomContentFromCloud();
+        });
     }
 
     if (document.readyState === 'loading') {
@@ -2147,7 +2164,6 @@
         triggerNoaAction,
         refreshCurrentView,
 
-        // v6.0 Pro: כניסת Google ישירה, פאנל אזור אישי ו-Share Sheet
         openProAuthOverlay,
         closeProAuthOverlay,
         toggleProOtpBox,
@@ -2165,6 +2181,8 @@
         openDodoCheckout,
         handleEventUnlockedFromServer,
         handleEventLockedFromServer,
+        loadRoomContentFromCloud,
+        saveRoomContentToCloud,
         openShareSheet,
         closeShareSheet,
         shareToWhatsApp,
