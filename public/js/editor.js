@@ -903,13 +903,13 @@
         const app = getApp();
         const stages = editorState.builtStages;
         const ctx = editorState.chatContext || {};
-        if (!data || !stages) return;
+        if (!data || !stages) { showToast('שגיאה בטעינת נתוני המשחק - נא לרענן (Ctrl+Shift+R)'); return; }
 
         const isReplace = mode !== 'append';
 
         if (ctx.eventPreset && typeof data.applyEventPreset === 'function') {
             data.applyEventPreset(ctx.eventPreset, {
-                applyDefaultTexts: true,
+                applyDefaultTexts: !Boolean(data.getSettings && data.getSettings().eventTitle && !ctx.eventTitle),
                 eventTitle: ctx.eventTitle || undefined,
                 eventSubtitle: ctx.eventSubtitle || undefined,
                 honoreeName: ctx.honoreeName || undefined

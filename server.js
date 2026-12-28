@@ -2404,10 +2404,11 @@ async function buildFull8StageGameWithGemini(payload = {}) {
                 contents: [{ role: 'user', parts: [{ text: prompt }] }],
                 generationConfig: {
                     temperature: 0.8,
-                    responseMimeType: 'application/json'
+                    responseMimeType: 'application/json',
+                    thinkingConfig: { thinkingBudget: 0 }
                 }
             })
-        }, 28000);
+        }, 55000);
 
         const rawText = json && json.candidates && json.candidates[0] &&
             json.candidates[0].content && json.candidates[0].content.parts &&

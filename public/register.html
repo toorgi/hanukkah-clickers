@@ -139,8 +139,8 @@
             </header>
 
             <!-- שלב בחירת קוד חדר ידנית (מופיע רק אם נכנסו ל-/register ללא קוד חדר או שהחדר לא נמצא) -->
-            <section id="roomLookupSection" class="hidden rounded-2xl bg-slate-900/90 border border-amber-400/50 p-4 space-y-3">
-                <div class="text-xs sm:text-sm font-black text-amber-200 text-center">
+            <section id="roomLookupSection" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-400 p-4 space-y-3">
+                <div class="text-xs sm:text-sm font-black text-amber-950 text-center">
                     הזינו את קוד המשחק שקיבלתם מהמארח (4 ספרות):
                 </div>
                 <div class="flex items-center gap-2">
@@ -163,7 +163,7 @@
             <!-- טופס ההרשמה הראשי -->
             <form id="registerForm" class="hidden space-y-5" onsubmit="RegisterApp.submitRegistration(event)">
                 <!-- מצב קהל גדול / יחידים (עד 250 משתתפים – הצטרפות עצמית עם שם פרטי) -->
-                <div id="individualsRegBanner" class="hidden rounded-2xl bg-sky-500/20 border border-sky-400/60 p-3 text-center text-xs sm:text-sm font-black text-sky-100">
+                <div id="individualsRegBanner" class="hidden rounded-2xl bg-sky-50 border border-sky-300 p-3 text-center text-xs sm:text-sm font-black text-sky-900">
                     🏟️ משחק יחידים פתוח (עד 250 משתתפים)! רשמו את שמכם הפרטי ואת מספר הטלפון הכשר שלכם והיכנסו מיד ללוח!
                 </div>
 
@@ -229,16 +229,16 @@
                     <h2 class="font-display font-black text-2xl sm:text-3xl text-emerald-300">
                         נרשמתם בהצלחה!
                     </h2>
-                    <p id="successSummaryText" class="text-sm sm:text-base font-bold text-white leading-relaxed"></p>
+                    <p id="successSummaryText" class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed"></p>
                 </div>
 
                 <!-- כרטיס הוראות חיוג למשחק -->
-                <div class="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400/70 p-4 space-y-2.5">
-                    <div class="text-xs font-black text-emerald-200">☎️ כשמתחילים לשחק — חייגו מהטלפון שרשמתם:</div>
-                    <div id="successDialNumber" dir="ltr" class="font-display font-black text-3xl text-yellow-300 tracking-wide">
+                <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-500 p-4 space-y-2.5">
+                    <div class="text-xs font-black text-emerald-900">☎️ כשמתחילים לשחק — חייגו מהטלפון שרשמתם:</div>
+                    <div id="successDialNumber" dir="ltr" class="font-display font-black text-3xl text-amber-900 tracking-wide">
                         077-532-9536
                     </div>
-                    <div id="successDialExt" class="font-display font-black text-base text-emerald-200">
+                    <div id="successDialExt" class="font-display font-black text-base text-emerald-900">
                         שלוחה 7
                     </div>
                     <a id="directDialLink" href="tel:0775329536"
@@ -250,11 +250,11 @@
                 <!-- כפתורי המשך -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     <a id="goToPlayLink" href="/play"
-                       class="py-2.5 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-200 font-black text-xs sm:text-sm transition">
+                       class="py-2.5 px-3 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-400 text-sky-900 font-black text-xs sm:text-sm transition">
                         📱 יש לך סמארטפון? לשלט (/play)
                     </a>
                     <button type="button" onclick="RegisterApp.registerAnother()"
-                            class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm transition">
+                            class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs sm:text-sm transition">
                         ➕ רשום טלפון נוסף
                     </button>
                 </div>
