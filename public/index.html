@@ -101,62 +101,195 @@
     <!-- =====================================================================
          שער הפתיחה החכם של האולפן (#studioStartGate)
          ===================================================================== -->
-    <div id="studioStartGate" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 backdrop-blur-md p-4">
-        <div class="studio-gate-card max-w-xl w-full rounded-[2rem] p-6 sm:p-8 text-center space-y-5 pop-bounce-in">
-            <div class="space-y-2">
-                <div id="gateBrandIcon" class="text-5xl sm:text-6xl drop-shadow">✨</div>
-                <span id="gateBrandBadge" class="inline-block px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-xs">
-                    שעשועון קליקרים חי • שידור מלא
-                </span>
-                <h1 id="gateBrandTitle" class="font-display font-black text-3xl sm:text-5xl text-slate-900 leading-tight">
-                    אור האירוע
-                </h1>
-                <p class="text-xs sm:text-sm font-bold text-slate-600 max-w-md mx-auto leading-relaxed">
-                    אפשר להזניק מיד את השידור החי — או להכין את השאלות ב-AI ולהזמין אורחים בשקט לפני שמתחילים.
-                </p>
+    <div id="studioStartGate" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+        <div class="studio-gate-card max-w-2xl w-full rounded-[2rem] p-5 sm:p-7 space-y-5 pop-bounce-in my-auto">
+
+            <!-- תצוגת הצצה נקייה ל-DEMO בלבד -->
+            <div id="wizardDemoView" class="hidden text-center space-y-5">
+                <div class="space-y-2">
+                    <div class="text-5xl sm:text-6xl">👀✨</div>
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-xs">
+                        מצב הצצה חי • 3 שאלות טעימה ללא התחברות
+                    </span>
+                    <h1 class="font-display font-black text-3xl sm:text-4xl text-slate-900">ברוכים הבאים להצצה באולפן!</h1>
+                    <p class="text-xs sm:text-sm font-bold text-slate-600 max-w-md mx-auto">
+                        נסו עכשיו 3 שאלות חיות על המסך הגדול — וכשתרצו ליצור משחק משלכם ב-AI, מתחברים בקליק עם Google.
+                    </p>
+                </div>
+                <div class="flex flex-col gap-2.5 max-w-md mx-auto">
+                    <button type="button" onclick="GameApp.startStudioBroadcast(false, 'home')"
+                            class="pro-cta-primary gold-sheen w-full py-4 rounded-2xl text-base sm:text-lg">
+                        ▶️ התחל הצצה חיה (3 שאלות)!
+                    </button>
+                    <button type="button" onclick="GameApp.openProAuthOverlay()"
+                            class="pro-action-btn w-full py-2.5 rounded-xl text-xs sm:text-sm text-blue-800">
+                        🔐 התחבר עם Google וצור אירוע אישי בחינם
+                    </button>
+                </div>
             </div>
 
-            <div class="flex flex-col gap-2.5">
-                <button type="button" onclick="GameApp.startStudioBroadcast(true, 'home')"
-                        class="pro-cta-primary gold-sheen w-full py-4 rounded-2xl text-base sm:text-lg">
-                    ▶️ הזנק שידור חי למסך המלא!
+            <!-- צעד 1 מתוך 3: מה חוגגים? (ללקוח חדש / יצירת משחק) -->
+            <div id="wizardStep1" class="hidden space-y-4 text-right">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="px-3 py-1 rounded-full bg-blue-100 border border-blue-300 text-blue-900 font-black text-xs">צעד 1 מתוך 3 • הגדרת האירוע</span>
+                    <button type="button" onclick="GameApp.showWizardStep(3)" class="text-xs font-bold text-slate-500 hover:text-slate-800">דלג ללוח הבקרה ✕</button>
+                </div>
+                <div class="text-center space-y-1">
+                    <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-900">איזה אירוע חוגגים? 🎉</h2>
+                    <p class="text-xs sm:text-sm font-bold text-slate-500">בחר סגנון ותן שם קצר — האולפן יתאים את כל התפאורה אוטומטית.</p>
+                </div>
+
+                <div id="wizPresetsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button type="button" data-wiz-preset="birthday_barmitzvah" onclick="GameApp.selectWizardPreset('birthday_barmitzvah')" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 text-center transition space-y-1">
+                        <div class="text-2xl">🎂</div><div class="font-display font-black text-xs text-slate-900">יום הולדת / בר מצווה</div>
+                    </button>
+                    <button type="button" data-wiz-preset="sheva_brachot" onclick="GameApp.selectWizardPreset('sheva_brachot')" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 text-center transition space-y-1">
+                        <div class="text-2xl">🥂</div><div class="font-display font-black text-xs text-slate-900">שבע ברכות / חתונה</div>
+                    </button>
+                    <button type="button" data-wiz-preset="gibush_corporate" onclick="GameApp.selectWizardPreset('gibush_corporate')" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 text-center transition space-y-1">
+                        <div class="text-2xl">🏆</div><div class="font-display font-black text-xs text-slate-900">שבת גיבוש / צוות</div>
+                    </button>
+                    <button type="button" data-wiz-preset="holidays" onclick="GameApp.selectWizardPreset('holidays')" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 text-center transition space-y-1">
+                        <div class="text-2xl">🍷</div><div class="font-display font-black text-xs text-slate-900">חג משפחתי</div>
+                    </button>
+                    <button type="button" data-wiz-preset="hanukkah" onclick="GameApp.selectWizardPreset('hanukkah')" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 text-center transition space-y-1">
+                        <div class="text-2xl">🕎</div><div class="font-display font-black text-xs text-slate-900">חנוכה</div>
+                    </button>
+                    <button type="button" data-wiz-preset="universal" onclick="GameApp.selectWizardPreset('universal')" class="p-3 rounded-2xl border-2 border-amber-400 bg-amber-50 text-center transition space-y-1">
+                        <div class="text-2xl">✨</div><div class="font-display font-black text-xs text-slate-900">כללי / מסיבה</div>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <div>
+                        <label for="wizEventTitleInput" class="block text-xs font-black text-slate-700 mb-1">שם האירוע:</label>
+                        <input id="wizEventTitleInput" type="text" maxlength="60" placeholder="למשל: יום הולדת 50 לאבא!"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-amber-500 text-sm font-bold text-slate-900 focus:outline-none">
+                    </div>
+                    <div>
+                        <div class="text-xs font-black text-slate-700 mb-1">שיטת משחק:</div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" data-wiz-mode="teams" onclick="GameApp.selectWizardMode('teams')" class="py-2.5 px-2 rounded-xl border-2 border-amber-400 bg-amber-50 font-display font-black text-xs text-slate-900 transition">🏠 קבוצות (2–20)</button>
+                            <button type="button" data-wiz-mode="individuals" onclick="GameApp.selectWizardMode('individuals')" class="py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-white font-display font-black text-xs text-slate-700 transition">🏟️ קהל גדול (250)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="GameApp.wizardNextToStep2()"
+                        class="pro-cta-primary gold-sheen w-full py-3.5 rounded-2xl text-base">
+                    המשך לבניית השאלות ⬅️
                 </button>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" onclick="GameApp.startStudioBroadcast(true, 'lobby')"
-                            class="pro-action-btn py-2.5 rounded-xl text-xs sm:text-sm">
-                        🏠 פתח לובי חיבורים
+            </div>
+
+            <!-- צעד 2 מתוך 3: איך בונים את השאלות? -->
+            <div id="wizardStep2" class="hidden space-y-4 text-right">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-xs">צעד 2 מתוך 3 • בניית המשחק</span>
+                    <button type="button" onclick="GameApp.showWizardStep(1)" class="text-xs font-black text-blue-700 hover:underline">➡️ חזרה</button>
+                </div>
+                <div class="text-center space-y-1">
+                    <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-900">איך תרצה לבנות את השאלות?</h2>
+                    <p class="text-xs sm:text-sm font-bold text-slate-500">בחר את הדרך הכי נוחה לך — תמיד אפשר לערוך כל מילה אחר כך.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button type="button" onclick="GameApp.wizardLaunchAi()"
+                            class="text-right p-5 rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 to-yellow-50 hover:shadow-lg transition space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-3xl">🤖✨</span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px]">מומלץ! 60 שנ׳</span>
+                        </div>
+                        <div class="font-display font-black text-base text-slate-900">צ׳אט מפיק AI (כל 8 השלבים)</div>
+                        <p class="text-xs font-bold text-slate-600 leading-relaxed">
+                            ספר למפיק על האנשים והבדיחות הפנימיות — והוא יבנה עבורך משחק שלם ומותאם אישית אוטומטית!
+                        </p>
                     </button>
-                    <button type="button" onclick="GameApp.startStudioBroadcast(false, 'home', { silent: true })"
-                            class="pro-action-btn py-2.5 rounded-xl text-xs sm:text-sm">
-                        🖥️ כניסה שקטה לאולפן
+
+                    <button type="button" onclick="GameApp.wizardLaunchTemplate()"
+                            class="text-right p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-blue-400 hover:shadow-md transition space-y-2">
+                        <div class="text-3xl">📝</div>
+                        <div class="font-display font-black text-base text-slate-900">התחל מתבנית וערוך לבד</div>
+                        <p class="text-xs font-bold text-slate-600 leading-relaxed">
+                            קבל 8 שלבים מוכנים מראש ופתח ישירות את עורך השאלות כדי לכתוב או לשנות ידנית.
+                        </p>
                     </button>
                 </div>
             </div>
 
-            <!-- גישה ישירה להכנת המשחק לפני השידור (ללא הפעלת מוזיקה או מסך מלא!) -->
-            <div class="pt-3 border-t border-slate-200 space-y-2">
-                <div class="text-[11px] font-black text-slate-500">הכנת המשחק לפני האירוע (בשקט, ללא מוזיקה):</div>
-                <div class="grid grid-cols-3 gap-2">
-                    <button id="gateAiBtn" type="button" onclick="QuestionEditor.openModal('ai_wizard')"
-                            class="py-2.5 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 font-black text-xs transition">
-                        🤖 בנה משחק ב-AI
+            <!-- צעד 3 (ולקוח חוזר): לוח הבקרה של האירוע (Event Hub נקי ומרגיע) -->
+            <div id="wizardStep3Hub" class="space-y-4">
+                <div class="text-center space-y-1">
+                    <div class="flex items-center justify-center gap-2">
+                        <span id="gateBrandIcon" class="text-3xl sm:text-4xl drop-shadow">✨</span>
+                        <h1 id="gateBrandTitle" class="font-display font-black text-2xl sm:text-3xl text-slate-900">אור האירוע</h1>
+                    </div>
+                    <span id="gateBrandBadge" class="inline-block px-3 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-[11px]">
+                        שעשועון קליקרים חי • מוכן להפעלה
+                    </span>
+                </div>
+
+                <!-- צ׳קליסט 3 תחנות ברורות -->
+                <div class="space-y-2 text-right">
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span id="wizContentCheckIcon" class="text-lg shrink-0">📝</span>
+                            <div class="min-w-0">
+                                <div id="wizContentStatusText" class="font-display font-black text-xs sm:text-sm text-slate-900">1. תוכן ושאלות המשחק (8 שלבים)</div>
+                                <div class="text-[11px] font-bold text-slate-500">נשמר אוטומטית בענן וזמין מכל מחשב ☁️</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="QuestionEditor.openModal('ai_wizard')" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-black text-[11px] transition">🤖 מפיק AI</button>
+                            <button type="button" onclick="QuestionEditor.openModal('questions')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-900 font-black text-[11px] transition">📝 שאלות</button>
+                            <button type="button" onclick="QuestionEditor.openModal('event')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-black text-[11px] transition">👥 קבוצות</button>
+                        </div>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-lg shrink-0">📲</span>
+                            <div class="min-w-0">
+                                <div class="font-display font-black text-xs sm:text-sm text-slate-900">2. הזמנת האורחים (סמארטפון + כשר)</div>
+                                <div class="text-[11px] font-bold text-slate-500">☎️ <span dir="ltr" class="js-phone-display">077-532-9536</span> (שלוחה <span class="js-ext-display">7</span>)</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="GameApp.openShareSheet()" class="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 text-emerald-950 font-black text-[11px] transition">💬 וואטסאפ ו-QR</button>
+                            <button type="button" onclick="GameApp.startStudioBroadcast(true, 'lobby')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-black text-[11px] transition">🏠 לובי חי</button>
+                        </div>
+                    </div>
+
+                    <div id="wizUpgradeRow" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-300 p-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-lg shrink-0">👑</span>
+                            <div class="min-w-0">
+                                <div class="font-display font-black text-xs sm:text-sm text-amber-950">3. פתיחת האירוע המלא (כל 8 השלבים)</div>
+                                <div class="text-[11px] font-bold text-amber-800">כרגע במצב טיוטה (3 שאלות) — שדרג ונפתח מיד בשידור חי!</div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="GameApp.openAccountOrUpgrade()" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow transition shrink-0">
+                            💳 שדרג עכשיו
+                        </button>
+                    </div>
+                </div>
+
+                <!-- כפתור הזנקה ראשי אחד ברור -->
+                <div class="space-y-2 pt-1">
+                    <button type="button" onclick="GameApp.startStudioBroadcast(true, 'home')"
+                            class="pro-cta-primary gold-sheen w-full py-4 rounded-2xl text-base sm:text-lg">
+                        🚀 הכול מוכן! הזנק שידור חי למקרן ▶️
                     </button>
-                    <button id="gateEditBtn" type="button" onclick="QuestionEditor.openModal('questions')"
-                            class="py-2.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-950 font-black text-xs transition">
-                        📝 עריכת שאלות
-                    </button>
-                    <button id="gateInviteBtn" type="button" onclick="GameApp.openShareSheet()"
-                            class="py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-950 font-black text-xs transition">
-                        📲 הזמן אורחים
-                    </button>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-500 px-1">
+                        <button type="button" onclick="GameApp.startStudioBroadcast(false, 'home', { silent: true })" class="hover:text-slate-800 transition">🖥️ כניסה שקטה לאולפן</button>
+                        <button type="button" onclick="GameApp.showWizardStep(1)" class="text-blue-700 hover:underline font-black">✨ הרץ אשף הגדרה מחדש</button>
+                    </div>
                 </div>
             </div>
 
-            <div class="pt-2 border-t border-slate-200 flex items-center justify-center gap-3 text-[11px] font-bold text-slate-500">
-                <span>☎️ <span dir="ltr" class="text-slate-800 js-phone-display">077-532-9536</span> (שלוחה <span class="js-ext-display">7</span>)</span>
-            </div>
         </div>
     </div>
+
+
 
     <!-- הודעת טוסט צפה לעדכונים מהירים -->
     <div id="appToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[99] hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
@@ -549,7 +682,7 @@
          חלונית 3: עורך המשחק, צ׳אט מפיק AI (8 שלבים), קבוצות וטייס אוטומטי
          ===================================================================== -->
     <div id="settingsModal" class="fixed inset-0 z-[97] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3 sm:p-5">
-        <div class="premium-card w-full max-w-5xl max-h-[92vh] rounded-3xl border border-slate-200 flex flex-col overflow-hidden">
+        <div class="premium-card w-full max-w-6xl max-h-[94vh] rounded-3xl border border-slate-200 flex flex-col overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50">
                 <h3 class="font-display text-lg sm:text-xl font-black text-slate-900">עריכת המשחק והאולפן</h3>
                 <div class="flex flex-wrap items-center gap-1.5">

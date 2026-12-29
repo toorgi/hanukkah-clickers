@@ -181,6 +181,8 @@
         setProAuthError('');
         const overlay = document.getElementById('proAuthOverlay');
         if (overlay) overlay.classList.remove('hidden');
+        const gate = document.getElementById('studioStartGate');
+        if (gate) gate.classList.add('hidden');
         if (workspaceState.googleClientId) {
             loadProGoogleSignIn(workspaceState.googleClientId);
         } else {
@@ -1506,6 +1508,175 @@
     // =========================================================================
     // 5. הזנקת שידור חי (או כניסה שקטה להכנת האירוע)
     // =========================================================================
+    const wizardState = { preset: 'universal', mode: 'teams' };
+
+    function markWizardCompletedForRoom() {
+        try {
+            const data = getData();
+            const code = data && data.ACTIVE_ROOM_CODE;
+            if (code && code !== 'DEMO') {
+                localStorage.setItem(`or_haerua_wiz_done_${code}`, '1');
+            }
+        } catch (e) {}
+    }
+
+    function updateWizardStep1UI() {
+        document.querySelectorAll('#wizPresetsGrid [data-wiz-preset]').forEach((btn) => {
+            const isSel = btn.getAttribute('data-wiz-preset') === wizardState.preset;
+            btn.classList.toggle('border-amber-400', isSel);
+            btn.classList.toggle('bg-amber-50', isSel);
+            btn.classList.toggle('border-slate-200', !isSel);
+            btn.classList.toggle('bg-white', !isSel);
+        });
+        document.querySelectorAll('#wizardStep1 [data-wiz-mode]').forEach((btn) => {
+            const isSel = btn.getAttribute('data-wiz-mode') === wizardState.mode;
+            btn.classList.toggle('border-amber-400', isSel);
+            btn.classList.toggle('bg-amber-50', isSel);
+            btn.classList.toggle('text-slate-900', isSel);
+            btn.classList.toggle('border-slate-200', !isSel);
+            btn.classList.toggle('bg-white', !isSel);
+            btn.classList.toggle('text-slate-700', !isSel);
+        });
+    }
+
+    function updateWizardHubUI() {
+        const data = getData();
+        if (!data) return;
+        const stages = data.getStages ? data.getStages() : [];
+        let totalQ = 0;
+        stages.forEach((s) => {
+            totalQ += Array.isArray(s.items) ? s.items.length : (Array.isArray(s.choices) ? s.choices.length : 0);
+        });
+        const activeEv = workspaceState.activeEvent;
+        const hasCustom = Boolean((activeEv && activeEv.hasCustomContent) || data.IS_PRIVATE_HOME_ROOM || totalQ > 12);
+        const iconEl = document.getElementById('wizContentCheckIcon');
+        const txtEl = document.getElementById('wizContentStatusText');
+        if (iconEl) iconEl.textContent = hasCustom ? '✅' : '📝';
+        if (txtEl) txtEl.textContent = `1. תוכן ושאלות המשחק (${stages.length} שלבים • ${totalQ} פריטים)`;
+
+        const upgRow = document.getElementById('wizUpgradeRow');
+        const isPreview = Boolean(typeof data.isPreviewOnly === 'function' && data.isPreviewOnly());
+        const isAdmin = Boolean(workspaceState.user && workspaceState.user.isAdmin);
+        if (upgRow) {
+            upgRow.classList.toggle('hidden', !isPreview || isAdmin || Boolean(data.IS_PRIVATE_HOME_ROOM));
+        }
+    }
+
+    function syncStartGateMode(forcedStep = null) {
+        const gate = document.getElementById('studioStartGate');
+        const authOv = document.getElementById('proAuthOverlay');
+        if (!gate) return;
+
+        if (authOv && !authOv.classList.contains('hidden')) {
+            gate.classList.add('hidden');
+            return;
+        }
+        if (appState.broadcastStarted && forcedStep === null) return;
+
+        gate.classList.remove('hidden');
+        gate.classList.add('flex');
+
+        const vDemo = document.getElementById('wizardDemoView');
+        const v1 = document.getElementById('wizardStep1');
+        const v2 = document.getElementById('wizardStep2');
+        const v3 = document.getElementById('wizardStep3Hub');
+        [vDemo, v1, v2, v3].forEach((el) => { if (el) el.classList.add('hidden'); });
+
+        const data = getData();
+        const isDemo = Boolean(data && data.IS_DEMO_ROOM);
+        if (isDemo) {
+            if (vDemo) vDemo.classList.remove('hidden');
+            return;
+        }
+
+        let step = forcedStep;
+        if (step === null) {
+            const code = (data && data.ACTIVE_ROOM_CODE) || '';
+            let wizDone = false;
+            try { wizDone = localStorage.getItem(`or_haerua_wiz_done_${code}`) === '1'; } catch (e) {}
+            const activeEv = workspaceState.activeEvent;
+            const hasCloudContent = Boolean(activeEv && activeEv.hasCustomContent);
+            const isNewEvent = Boolean(code && code !== '2026' && !wizDone && !hasCloudContent);
+            step = isNewEvent ? 1 : 3;
+        }
+
+        if (step === 1) {
+            if (data) {
+                const b = data.getEventBranding ? data.getEventBranding() : {};
+                wizardState.preset = b.eventPreset || 'universal';
+                wizardState.mode = (data.isIndividualsMode && data.isIndividualsMode()) ? 'individuals' : 'teams';
+                const titleInp = document.getElementById('wizEventTitleInput');
+                if (titleInp && b.eventTitle && b.eventTitle !== 'אור האירוע') {
+                    titleInp.value = b.eventTitle;
+                }
+            }
+            updateWizardStep1UI();
+            if (v1) v1.classList.remove('hidden');
+        } else if (step === 2) {
+            if (v2) v2.classList.remove('hidden');
+        } else {
+            updateWizardHubUI();
+            if (v3) v3.classList.remove('hidden');
+        }
+    }
+
+    function showWizardStep(stepNum) {
+        const n = Number(stepNum) || 3;
+        if (n === 3) markWizardCompletedForRoom();
+        syncStartGateMode(n);
+    }
+
+    function selectWizardPreset(presetId) {
+        wizardState.preset = String(presetId || 'universal');
+        updateWizardStep1UI();
+        const audio = getAudio();
+        if (audio) audio.playSfx('click');
+    }
+
+    function selectWizardMode(mode) {
+        wizardState.mode = mode === 'individuals' ? 'individuals' : 'teams';
+        updateWizardStep1UI();
+        const audio = getAudio();
+        if (audio) audio.playSfx('click');
+    }
+
+    function wizardNextToStep2() {
+        const data = getData();
+        const titleInp = document.getElementById('wizEventTitleInput');
+        const typedTitle = (titleInp ? titleInp.value : '').trim();
+
+        if (data && typeof data.applyEventPreset === 'function') {
+            data.applyEventPreset(wizardState.preset, {
+                applyDefaultTexts: !typedTitle,
+                eventTitle: typedTitle || undefined
+            });
+        }
+        if (typedTitle && data) {
+            data.saveSettings({ eventTitle: typedTitle });
+            const quickInp = document.getElementById('proQuickEventTitle');
+            if (quickInp) quickInp.value = typedTitle;
+            saveQuickEventTitle();
+        }
+        setWorkspaceParticipantMode(wizardState.mode);
+        syncEventBrandingUI();
+        syncStartGateMode(2);
+    }
+
+    function wizardLaunchAi() {
+        markWizardCompletedForRoom();
+        startStudioBroadcast(false, 'home', { silent: true });
+        if (window.QuestionEditor && typeof window.QuestionEditor.openModal === 'function') {
+            window.QuestionEditor.openModal('ai_wizard');
+        }
+    }
+
+    function wizardLaunchTemplate() {
+        markWizardCompletedForRoom();
+        startStudioBroadcast(false, 'home', { silent: true });
+        if (window.QuestionEditor && typeof window.QuestionEditor.openModal === 'function') {
+            window.QuestionEditor.openModal('questions');
+        }
+    }
     function startStudioBroadcast(enterFullscreen = true, targetView = 'home', options = {}) {
         appState.broadcastStarted = true;
         const isSilent = Boolean(options && options.silent);
@@ -2157,7 +2328,7 @@
         initWorkspaceAndAuth().then((authorized) => {
             if (authorized) {
                 if (clickers && typeof clickers.init === 'function') clickers.init();
-                loadRoomContentFromCloud();
+                loadRoomContentFromCloud().finally(() => syncStartGateMode());
             }
         });
     }
@@ -2173,6 +2344,13 @@
     // =========================================================================
     window.GameApp = {
         startStudioBroadcast,
+        showWizardStep,
+        selectWizardPreset,
+        selectWizardMode,
+        wizardNextToStep2,
+        wizardLaunchAi,
+        wizardLaunchTemplate,
+        syncStartGateMode,
         openLobby,
         goHome,
         openStage,
