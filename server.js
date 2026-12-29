@@ -3181,6 +3181,8 @@ app.post('/api/billing/webhook', async (req, res) => {
 });
 
 // --- הגדרות סליקה Dodo Payments לצד הלקוח (ללא חשיפת Secret) ---
+app.post('/api/billing/redeem-code', (req, res) => { const authUser = getAuthUserFromRequest(req); if (!authUser) return res.status(401).json({ ok: false, error: 'נדרשת התחברות' }); const b = req.body || {}, code = String(b.code || '').trim().toUpperCase(); const valid = String(process.env.FREE_VIP_CODES || 'FRIENDS2026,ORVIP').split(',').map(c => c.trim().toUpperCase()).filter(Boolean); if (!code || !valid.includes(code)) return res.status(400).json({ ok: false, error: 'קוד ההטבה שגוי או לא פעיל' }); const room = getRoom(b.roomCode); if (!room || room.isDemo) return res.status(404).json({ ok: false, error: 'האירוע לא נמצא' }); if (!canAccessRoomAsHost(room, authUser)) return res.status(403).json({ ok: false, error: 'אין הרשאה לאירוע זה' }); room.paid = true; room.previewOnly = false; room.plan = 'studio_499'; room.lastActivityAt = Date.now(); scheduleRoomsPersist(); broadcastToRoomRole(room, 'projector', { type: 'EVENT_UNLOCKED', roomCode: room.code, plan: 'studio_499', planName: 'מתנת חברים VIP', paid: true, previewOnly: false }); broadcastLobbyUpdate(room); broadcastPlayerSync(room); return res.json({ ok: true, roomCode: room.code, paid: true }); });
+
 app.get('/api/billing/config', (req, res) => {
     const dodoConfigured = Boolean(DODO_CHECKOUT_WEB_249 || DODO_CHECKOUT_STUDIO_499 || DODO_CHECKOUT_PRO_1690);
     return res.json({

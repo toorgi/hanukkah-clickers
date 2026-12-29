@@ -821,6 +821,7 @@
         showToast(nextMode === 'individuals' ? 'מצב קהל גדול (עד 250) הופעל!' : 'מצב קבוצות (2–20) הופעל!');
     }
 
+    async function redeemVipCode(){const d=getData(),i=document.getElementById("proVipCodeInput"),c=(i?i.value:"").trim(),rc=(d&&d.ACTIVE_ROOM_CODE)||(workspaceState.activeEvent&&workspaceState.activeEvent.roomCode)||"";if(!c)return showToast("🎁 הזן קוד חברים");if(!rc||rc==="DEMO")return showToast("⚠️ יש להתחבר לאירוע אישי");try{const r=await fetch("/api/billing/redeem-code",{method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({roomCode:rc,code:c})}),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"קוד שגוי");if(i)i.value="";handleEventUnlockedFromServer({roomCode:rc,plan:"studio_499"});}catch(e){showToast("⚠️ "+e.message);}}
     async function unlockCurrentEventAsAdmin() {
         const data = getData();
         if (!data || !workspaceState.user || !workspaceState.user.isAdmin) return;
@@ -2372,7 +2373,7 @@
         switchWorkspaceEvent,
         saveQuickEventTitle,
         setWorkspaceParticipantMode,
-        unlockCurrentEventAsAdmin,
+        unlockCurrentEventAsAdmin, redeemVipCode,
         logoutAccount,
         openAccountOrUpgrade,
         openDodoCheckout,

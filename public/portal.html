@@ -1305,7 +1305,7 @@
                             ${!ev.paid ? `
                                 <div class="rounded-2xl bg-amber-50/85 border border-amber-200/90 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
                                     <div class="text-xs font-extrabold text-amber-950">
-                                        👑 מוכנים לפתוח את כל 8 השלבים באירוע המלא?
+                                        👑 מוכנים לפתוח את כל 8 השלבים באירוע המלא? <span class="inline-flex items-center gap-1 mr-2"><input id="vipInp_${safeCode}" type="text" dir="ltr" placeholder="קוד חברים" class="w-24 px-2 py-1 rounded-lg bg-white border border-purple-300 text-[11px] font-black text-center text-slate-900"><button type="button" onclick="PortalApp.redeemVipCode('${safeCode}')" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-black text-[11px]">🎁 הפעל</button></span>
                                     </div>
                                     ${isAdmin ? `
                                         <button type="button" onclick="PortalApp.unlockEventAsAdmin('${safeCode}')"
@@ -1473,7 +1473,8 @@
             checkHealth();
             bootstrapAuth();
 
-            window.PortalApp = {
+            async function redeemVipCode(rc){const i=document.getElementById("vipInp_"+rc),c=(i?i.value:"").trim();if(!c)return showToast("🎁 הזן קוד חברים");try{const r=await fetch("/api/billing/redeem-code",{method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({roomCode:rc,code:c})}),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"קוד שגוי");showToast("🎉 קוד החברים הופעל! כל 8 השלבים פתוחים חינם!");loadEvents(false);}catch(e){showToast("⚠️ "+e.message);}}
+            window.PortalApp = { redeemVipCode,
                 toggleCreatePanel,
                 openDodoCheckout,
                 requestEmailCode,
