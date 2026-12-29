@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>אור האירוע Pro 🏢 אזור אישי וניהול אירועים (v7.0)</title>
+    <!-- אזור אישי וניהול אירועים – Warm Crystal Glass Pro (v8.1) -->
+    <title>אור האירוע Pro ✨ האזור האישי וניהול האירועים</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,7 +12,7 @@
     <!-- גופנים עבריים פרימיום -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800;900&family=Rubik:wght@700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Rubik:wght@600;700;800;900&display=swap" rel="stylesheet">
 
     <style>
         * {
@@ -19,11 +20,15 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        html {
+            scroll-behavior: smooth;
+        }
+
         html, body {
             margin: 0;
             padding: 0;
-            font-family: 'Heebo', system-ui, sans-serif;
-            background: linear-gradient(168deg, #fffdf9 0%, #f5f2e8 48%, #eaf1fc 100%);
+            font-family: 'Heebo', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(166deg, #fffefb 0%, #faf6ec 44%, #f2f6fd 82%, #fdfbf5 100%);
             color: #0f172a;
             min-height: 100dvh;
             overflow-x: hidden;
@@ -33,124 +38,263 @@
             font-family: 'Rubik', 'Heebo', sans-serif;
         }
 
-        .studio-glow {
+        /* הילות אור אווריריות בפלטת המותג המקורית מאחורי הזכוכית */
+        .warm-glass-backdrop {
             position: fixed;
             inset: 0;
             pointer-events: none;
             z-index: 0;
-            background:
-                radial-gradient(ellipse 84% 48% at 50% -4%, rgba(251, 191, 36, 0.3), transparent 64%),
-                radial-gradient(ellipse 58% 42% at 12% 88%, rgba(56, 189, 248, 0.22), transparent 68%),
-                radial-gradient(ellipse 58% 42% at 88% 88%, rgba(16, 185, 129, 0.16), transparent 68%);
+            overflow: hidden;
         }
 
-        .portal-header {
-            background: rgba(255, 253, 249, 0.94);
-            border-bottom: 1px solid rgba(217, 119, 6, 0.26);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+        .ambient-orb {
+            position: absolute;
+            border-radius: 9999px;
+            filter: blur(92px);
+            will-change: transform;
         }
 
-        .glass-panel {
-            background: rgba(255, 255, 255, 0.96);
-            border: 1.5px solid rgba(217, 119, 6, 0.34);
-            box-shadow: 0 18px 44px -10px rgba(15, 23, 42, 0.11);
-            backdrop-filter: blur(18px);
-            color: #0f172a;
+        .ambient-orb-gold {
+            width: 540px;
+            height: 540px;
+            top: -180px;
+            right: -90px;
+            background: radial-gradient(circle, rgba(251, 191, 36, 0.34) 0%, rgba(253, 230, 138, 0.14) 68%, transparent 100%);
+            animation: orbDriftA 17s ease-in-out infinite alternate;
         }
 
+        .ambient-orb-royal {
+            width: 480px;
+            height: 480px;
+            top: 30%;
+            left: -140px;
+            background: radial-gradient(circle, rgba(96, 165, 250, 0.24) 0%, rgba(191, 219, 254, 0.1) 68%, transparent 100%);
+            animation: orbDriftB 20s ease-in-out infinite alternate;
+        }
+
+        .ambient-orb-champagne {
+            width: 520px;
+            height: 520px;
+            bottom: -180px;
+            right: 22%;
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.2) 0%, rgba(147, 197, 253, 0.14) 68%, transparent 100%);
+            animation: orbDriftA 22s ease-in-out infinite alternate-reverse;
+        }
+
+        @keyframes orbDriftA {
+            0%   { transform: translate3d(0, 0, 0) scale(1); }
+            100% { transform: translate3d(-22px, 18px, 0) scale(1.06); }
+        }
+
+        @keyframes orbDriftB {
+            0%   { transform: translate3d(0, 0, 0) scale(1); }
+            100% { transform: translate3d(24px, -20px, 0) scale(1.06); }
+        }
+
+        /* סרגל עליון: קפסולת זכוכית חלבית צפה */
+        .glass-nav-pill {
+            background: rgba(255, 255, 255, 0.68);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            box-shadow:
+                0 12px 34px -10px rgba(30, 58, 138, 0.11),
+                inset 0 1px 0 rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(22px) saturate(145%);
+            -webkit-backdrop-filter: blur(22px) saturate(145%);
+        }
+
+        /* כרטיסי זכוכית חלבית אווריריים */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.64);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            box-shadow:
+                0 16px 40px -14px rgba(15, 23, 42, 0.09),
+                inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(22px) saturate(145%);
+            -webkit-backdrop-filter: blur(22px) saturate(145%);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+        }
+
+        .glass-card-hover:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.8);
+            border-color: rgba(245, 158, 11, 0.45);
+            box-shadow:
+                0 22px 48px -14px rgba(217, 119, 6, 0.14),
+                inset 0 1.5px 0 rgba(255, 255, 255, 1);
+        }
+
+        /* פאנל זכוכית שמפניה-רויאל מואר למסכים מרכזיים */
+        .crystal-gold-panel {
+            background: linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 251, 235, 0.74) 52%, rgba(239, 246, 255, 0.8) 100%);
+            border: 1.5px solid rgba(251, 191, 36, 0.55);
+            box-shadow:
+                0 24px 60px -18px rgba(180, 83, 9, 0.16),
+                0 0 0 1px rgba(255, 255, 255, 0.88) inset,
+                inset 0 2px 0 rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(26px) saturate(150%);
+            -webkit-backdrop-filter: blur(26px) saturate(150%);
+        }
+
+        /* שדות קלט נקיים */
         .portal-input {
-            background: #ffffff;
+            background: rgba(255, 255, 255, 0.86);
             color: #0f172a;
-            border: 1.5px solid #cbd5e1;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            border: 1.5px solid rgba(148, 163, 184, 0.42);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
         }
 
         .portal-input:focus {
+            background: #ffffff;
             border-color: #f59e0b;
             box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
             outline: none;
         }
 
-        .portal-card-inner {
-            background: #f8fafc;
-            border: 1.5px solid #e2e8f0;
+        /* כפתור פעולה ראשי – זהב-ענבר מואר */
+        .gold-glass-cta {
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            background: linear-gradient(135deg, #fde047 0%, #fbbf24 52%, #f59e0b 100%);
             color: #0f172a;
+            font-family: 'Rubik', 'Heebo', sans-serif;
+            font-weight: 900;
+            border: 1px solid rgba(255, 255, 255, 0.72);
+            box-shadow:
+                0 12px 26px -6px rgba(245, 158, 11, 0.4),
+                inset 0 1.5px 0 rgba(255, 255, 255, 0.82);
+            transition: transform 0.16s ease, box-shadow 0.22s ease, filter 0.2s ease;
         }
 
-        .plan-card, .mode-card {
+        .gold-glass-cta:hover {
+            filter: brightness(1.04);
+            transform: translateY(-1.5px);
+            box-shadow:
+                0 16px 32px -6px rgba(245, 158, 11, 0.48),
+                inset 0 1.5px 0 rgba(255, 255, 255, 0.92);
+        }
+
+        .gold-glass-cta:active {
+            transform: scale(0.97);
+        }
+
+        /* כפתור משני מזכוכית לבנה-רויאל אוורירית */
+        .glass-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            background: rgba(255, 255, 255, 0.74);
+            color: #1e3a8a;
+            border: 1.5px solid rgba(148, 163, 184, 0.34);
+            font-family: 'Rubik', 'Heebo', sans-serif;
+            font-weight: 800;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow:
+                0 8px 20px -8px rgba(30, 58, 138, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.96);
+            transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+        }
+
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.96);
+            border-color: rgba(37, 99, 235, 0.42);
+            transform: translateY(-1px);
+        }
+
+        .glass-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* בחירת חבילה / מצב משתתפים */
+        .select-tile {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1.5px solid rgba(203, 213, 225, 0.85);
             transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
         }
 
-        .plan-card:hover, .mode-card:hover {
-            transform: translateY(-2px);
+        .select-tile:hover {
+            transform: translateY(-1.5px);
+            background: rgba(255, 255, 255, 0.92);
         }
 
-        .card-selected-gold {
+        .tile-selected-gold {
             border-color: #f59e0b !important;
-            background: linear-gradient(145deg, #fffbeb, #fef3c7) !important;
-            box-shadow: 0 8px 22px rgba(245, 158, 11, 0.24);
+            background: linear-gradient(145deg, rgba(255, 251, 235, 0.96), rgba(254, 243, 199, 0.88)) !important;
+            box-shadow: 0 10px 24px -8px rgba(245, 158, 11, 0.3);
         }
 
-        .card-selected-sky {
-            border-color: #0284c7 !important;
-            background: linear-gradient(145deg, #f0f9ff, #e0f2fe) !important;
-            box-shadow: 0 8px 22px rgba(2, 132, 199, 0.2);
+        .tile-selected-sky {
+            border-color: #2563eb !important;
+            background: linear-gradient(145deg, rgba(239, 246, 255, 0.96), rgba(219, 234, 254, 0.88)) !important;
+            box-shadow: 0 10px 24px -8px rgba(37, 99, 235, 0.22);
         }
 
         .pop-in {
-            animation: popIn 0.34s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+            animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
         @keyframes popIn {
-            0% { opacity: 0; transform: scale(0.95) translateY(10px); }
-            100% { opacity: 1; transform: scale(1) translateY(0); }
+            0%   { opacity: 0; transform: translateY(10px) scale(0.98); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
         }
     </style>
 </head>
-<body class="flex flex-col">
-    <div class="studio-glow" aria-hidden="true"></div>
+<body data-design="warm-glass-portal-v8" class="flex flex-col antialiased">
+
+    <!-- שכבת רקע אוורירית בפלטת הצבעים המקורית -->
+    <div class="warm-glass-backdrop" aria-hidden="true">
+        <div class="ambient-orb ambient-orb-gold"></div>
+        <div class="ambient-orb ambient-orb-royal"></div>
+        <div class="ambient-orb ambient-orb-champagne"></div>
+    </div>
 
     <!-- הודעת טוסט צפה (ללא alert) -->
-    <div id="portalToast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-yellow-100 whitespace-nowrap"></div>
+    <div id="portalToast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-white whitespace-nowrap"></div>
 
-    <!-- סרגל עליון -->
-    <header class="portal-header relative z-20 sticky top-0 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <a href="/" class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center text-2xl shadow-md shrink-0">
-                    ✨
+    <!-- 1. סרגל ניווט: קפסולת זכוכית חלבית צפה ונקייה -->
+    <header class="relative z-30 sticky top-3 px-3 sm:px-6">
+        <div class="glass-nav-pill max-w-6xl mx-auto rounded-full px-3.5 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2.5">
+            <a href="/" class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 flex items-center justify-center shadow-[0_6px_16px_rgba(245,158,11,0.35)] shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"></path>
+                    </svg>
                 </div>
                 <div class="leading-tight">
-                    <div class="font-display font-black text-lg sm:text-xl text-slate-900">
-                        אור האירוע <span class="text-amber-600">Pro</span> – ניהול אירועים
-                    </div>
-                    <div class="text-xs text-slate-500 font-bold">
-                        אזור אישי • עד 250 משתתפים • צ׳אט מפיק AI ושמירה בענן
-                    </div>
+                    <span class="font-display font-black text-base sm:text-lg text-slate-900">
+                        אור האירוע <span class="text-amber-600">Pro</span>
+                    </span>
+                    <span class="hidden sm:inline text-xs font-bold text-slate-500 mr-2">• האזור האישי</span>
                 </div>
             </a>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <span id="healthBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-black text-slate-700">
+            <div class="flex items-center gap-2">
+                <span id="healthBadge" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/75 border border-white text-[11px] font-extrabold text-slate-600 shadow-sm">
                     <span id="healthDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span id="healthText">בודק שרת...</span>
+                    <span id="healthText">מחובר</span>
                 </span>
 
                 <button type="button" onclick="PortalApp.openGuideModal()"
-                        class="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-900 text-xs font-black transition">
-                    📖 מדריך בדקה
+                        class="glass-btn px-3 py-1.5 rounded-full text-xs">
+                    📖 מדריך
                 </button>
 
-                <a href="/" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-black text-slate-800 transition">
-                    🌐 דף הבית
+                <a href="/" class="glass-btn px-3 py-1.5 rounded-full text-xs">
+                    דף הבית
                 </a>
 
-                <!-- תגית משתמש מחובר + התנתקות -->
-                <div id="headerUserChip" class="hidden items-center gap-2 px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-400 text-xs font-black text-emerald-950">
-                    <span id="headerUserEmail" class="max-w-[160px] truncate" dir="ltr"></span>
-                    <span id="headerAdminTag" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">מנהל</span>
-                    <button type="button" onclick="PortalApp.logout()" class="px-2 py-0.5 rounded-lg bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white text-[10px] font-black transition">
+                <!-- תגית משתמש מחובר -->
+                <div id="headerUserChip" class="hidden items-center gap-2 pr-1.5 pl-2.5 py-1 rounded-full bg-white/85 border border-amber-200/90 shadow-sm text-xs font-black text-slate-800">
+                    <span id="headerUserAvatar" class="w-6 h-6 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white text-[11px] flex items-center justify-center shrink-0">א</span>
+                    <span id="headerUserEmail" class="hidden sm:inline max-w-[140px] truncate font-bold text-slate-700" dir="ltr"></span>
+                    <span id="headerAdminTag" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">מנהל</span>
+                    <button type="button" onclick="PortalApp.logout()"
+                            class="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-rose-500 text-slate-600 hover:text-white text-[10px] font-black transition">
                         יציאה
                     </button>
                 </div>
@@ -159,328 +303,358 @@
     </header>
 
     <!-- =====================================================================
-         שער התחברות מאובטח (Google Sign-In + קוד חד-פעמי למייל OTP)
+         שער התחברות מאובטח ונקי (Google Sign-In + קוד למייל OTP)
          ===================================================================== -->
     <section id="authGateSection" class="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 pop-in">
+        <div class="crystal-gold-panel rounded-[32px] max-w-md w-full p-6 sm:p-8 space-y-6 pop-in">
             <div class="text-center space-y-2">
-                <div class="text-5xl">🔐✨</div>
-                <span class="inline-block px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-xs">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-2xl shadow-md">
+                    🔐
+                </div>
+                <span class="inline-block px-3.5 py-1 rounded-full bg-white/80 border border-amber-200 text-amber-900 font-black text-[11px]">
                     פרטיות מלאה • כל לקוח רואה רק את האירועים שלו
                 </span>
                 <h1 class="font-display font-black text-2xl sm:text-3xl text-slate-900">
-                    כניסה לאזור האישי – אור האירוע
+                    כניסה לאזור האישי
                 </h1>
-                <p class="text-xs sm:text-sm font-bold text-slate-600 leading-relaxed">
-                    התחברו תוך שנייה עם חשבון Google או עם קוד חד-פעמי למייל, פתחו חדר אירוע אישי וקבלו מיד את כל הקישורים למייל!
+                <p class="text-xs sm:text-sm font-semibold text-slate-600 leading-relaxed">
+                    התחברו בקליק אחד כדי ליצור משחק חדש ב-AI, לנהל את האירועים שלכם ולשדר למקרן.
                 </p>
             </div>
 
             <!-- כפתור Google Sign-In -->
-            <div id="googleSignInWrap" class="hidden space-y-2 text-center">
+            <div id="googleSignInWrap" class="hidden space-y-3 text-center">
                 <div id="googleBtnContainer" class="flex justify-center"></div>
-                <div class="flex items-center gap-3 text-xs font-bold text-slate-500 pt-1">
-                    <span class="flex-1 h-px bg-slate-200"></span>
-                    <span>או כניסה מהירה עם קוד למייל</span>
-                    <span class="flex-1 h-px bg-slate-200"></span>
+                <div class="flex items-center gap-3 text-[11px] font-bold text-slate-500 pt-1">
+                    <span class="flex-1 h-px bg-slate-300/70"></span>
+                    <span>או כניסה עם קוד למייל</span>
+                    <span class="flex-1 h-px bg-slate-300/70"></span>
                 </div>
             </div>
 
             <!-- טופס קוד חד-פעמי למייל (OTP) -->
             <div class="space-y-3.5">
-                <form id="otpRequestForm" class="space-y-3" onsubmit="PortalApp.requestEmailCode(event)">
+                <form id="otpRequestForm" class="space-y-2.5" onsubmit="PortalApp.requestEmailCode(event)">
                     <div>
-                        <label for="authEmailInput" class="block text-xs font-black text-amber-800 mb-1">כתובת המייל שלך:</label>
+                        <label for="authEmailInput" class="block text-xs font-black text-slate-700 mb-1">כתובת המייל שלך:</label>
                         <input id="authEmailInput" type="email" dir="ltr" required placeholder="your.name@gmail.com"
-                               class="portal-input w-full px-4 py-3 rounded-xl font-bold text-base text-center">
+                               class="portal-input w-full px-4 py-3 rounded-2xl font-bold text-sm text-center">
                     </div>
-                    <button id="btnRequestOtp" type="submit"
-                            class="w-full py-3 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-105 active:scale-95 text-slate-950 font-display font-black text-base shadow-lg transition">
-                        📧 שלח לי קוד כניסה למייל
+                    <button id="btnRequestOtp" type="submit" class="gold-glass-cta w-full py-3 rounded-2xl text-sm sm:text-base">
+                        📧 שלח קוד כניסה למייל
                     </button>
                 </form>
 
                 <!-- שלב הזנת הקוד בן 6 הספרות -->
-                <form id="otpVerifyForm" class="hidden space-y-3 pt-2 border-t border-slate-200" onsubmit="PortalApp.verifyEmailCode(event)">
-                    <div id="otpHelperBanner" class="rounded-xl bg-emerald-50 border border-emerald-400 p-3 text-center text-xs font-bold text-emerald-950"></div>
+                <form id="otpVerifyForm" class="hidden space-y-2.5 pt-3 border-t border-amber-200/70" onsubmit="PortalApp.verifyEmailCode(event)">
+                    <div id="otpHelperBanner" class="rounded-2xl bg-emerald-50/90 border border-emerald-300 p-3 text-center text-xs font-bold text-emerald-950"></div>
                     <div>
-                        <label for="authOtpInput" class="block text-xs font-black text-emerald-800 mb-1">הזינו את קוד האימות בן 6 הספרות:</label>
+                        <label for="authOtpInput" class="block text-xs font-black text-emerald-800 mb-1">הזינו את קוד האימות (6 ספרות):</label>
                         <input id="authOtpInput" type="tel" inputmode="numeric" maxlength="6" dir="ltr" required placeholder="123456"
-                               class="portal-input w-full px-4 py-3 rounded-xl font-display font-black text-2xl tracking-[0.4em] text-center">
+                               class="portal-input w-full px-4 py-3 rounded-2xl font-display font-black text-2xl tracking-[0.4em] text-center">
                     </div>
                     <button id="btnVerifyOtp" type="submit"
                             class="w-full py-3 rounded-2xl bg-gradient-to-l from-emerald-500 to-teal-500 hover:brightness-105 active:scale-95 text-white font-display font-black text-base shadow-lg transition">
-                        ✅ אמת קוד והיכנס לאזור האישי!
+                        ✅ אמת והיכנס לאזור האישי
                     </button>
                 </form>
 
-                <div id="authErrorBox" class="hidden rounded-xl bg-rose-50 border border-rose-400 px-3.5 py-2.5 text-center text-xs font-black text-rose-800"></div>
+                <div id="authErrorBox" class="hidden rounded-2xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-center text-xs font-black text-rose-800"></div>
             </div>
 
-            <!-- קישור הצצה מהירה בלי התחברות -->
-            <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600">
-                <span>רוצים רק להציץ קודם?</span>
-                <div class="flex items-center gap-2">
-                    <a href="/studio?room=DEMO" target="_blank" rel="noopener noreferrer"
-                       class="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-900 font-black transition">
-                        👀 הצצה חיה (3 שאלות)
-                    </a>
-                    <a id="authSupportLink" href="mailto:or.haerua.app@gmail.com" class="hover:text-amber-700 underline">
-                        שירות לקוחות
-                    </a>
-                </div>
+            <div class="pt-3 border-t border-amber-200/60 flex items-center justify-between gap-2 text-xs font-bold text-slate-600">
+                <a href="/studio?room=DEMO" target="_blank" rel="noopener noreferrer" class="text-blue-700 hover:underline font-black">
+                    👀 הצצה חיה (3 שאלות)
+                </a>
+                <a id="authSupportLink" href="mailto:or.haerua.app@gmail.com" class="hover:text-amber-700 transition">
+                    שירות לקוחות
+                </a>
             </div>
         </div>
     </section>
 
     <!-- =====================================================================
-         אזור הניהול האישי (מוצג רק לאחר התחברות!)
+         אזור הניהול המסודר והאוורירי (מוצג לאחר התחברות)
          ===================================================================== -->
-    <div id="portalDashboardSection" class="relative z-10 hidden flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+    <main id="portalDashboardSection" class="relative z-10 hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 space-y-6">
 
-        <!-- פס אשף 3 הצעדים הפשוטים למשפחה -->
-        <section class="glass-panel rounded-3xl p-4 sm:p-5">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-right">
-                <div class="portal-card-inner rounded-2xl p-3.5 flex items-start gap-3">
-                    <span class="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 font-display font-black flex items-center justify-center shrink-0">1</span>
-                    <div>
-                        <div class="font-display font-black text-sm text-amber-900">פותחים אירוע ובונים ב-AI (כל 8 השלבים)</div>
-                        <div class="text-xs font-bold text-slate-600">בוחרים קבוצות (2–20) או קהל גדול (עד 250) — המשחק נשמר אוטומטית בענן וזמין מכל מחשב.</div>
-                    </div>
+        <!-- 1. כותרת אישית מרגיעה + כפתור יצירה ראשי אחד -->
+        <section class="glass-card rounded-[28px] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 pop-in">
+            <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 id="dashGreetingTitle" class="font-display font-black text-2xl sm:text-3xl text-slate-900">
+                        האירועים שלי ✨
+                    </h1>
+                    <span id="dashEventsCountPill" class="px-3 py-0.5 rounded-full bg-amber-100/90 border border-amber-300 text-amber-900 font-display font-black text-xs">
+                        0 אירועים
+                    </span>
                 </div>
-                <div class="portal-card-inner rounded-2xl p-3.5 flex items-start gap-3">
-                    <span class="w-8 h-8 rounded-xl bg-sky-500 text-white font-display font-black flex items-center justify-center shrink-0">2</span>
-                    <div>
-                        <div class="font-display font-black text-sm text-sky-900">הודעה אחת לוואטסאפ המשפחתי</div>
-                        <div class="text-xs font-bold text-slate-600">📱 סמארטפון נכנס לשלט `/play` בלי לחייג • ☎️ טלפון כשר נרשם ב-`/register`.</div>
-                    </div>
-                </div>
-                <div class="portal-card-inner rounded-2xl p-3.5 flex items-start gap-3">
-                    <span class="w-8 h-8 rounded-xl bg-emerald-500 text-white font-display font-black flex items-center justify-center shrink-0">3</span>
-                    <div>
-                        <div class="font-display font-black text-sm text-emerald-900">לוחצים פליי ויושבים על הספה!</div>
-                        <div class="text-xs font-bold text-slate-600">טייס אוטומטי מריץ את הערב לבד + שלט-ספה `/remote` ב-4 כפתורים מהנייד.</div>
-                    </div>
-                </div>
+                <p class="text-xs sm:text-sm font-semibold text-slate-600">
+                    כאן מנהלים את כל האירועים בשקט — פותחים אולפן למקרן, משתפים לאורחים או יוצרים משחק חדש ב-AI.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button id="btnToggleCreatePanel" type="button" onclick="PortalApp.toggleCreatePanel()"
+                        class="gold-glass-cta px-6 py-3 rounded-2xl text-sm sm:text-base">
+                    <span>✨ צור אירוע חדש</span>
+                </button>
+                <a href="/studio?room=DEMO" target="_blank" rel="noopener noreferrer"
+                   class="glass-btn px-4 py-3 rounded-2xl text-xs sm:text-sm">
+                    👀 הצצה חיה (DEMO)
+                </a>
+                <button type="button" onclick="PortalApp.loadEvents(true)"
+                        class="glass-btn px-3.5 py-3 rounded-2xl text-xs sm:text-sm" title="רענן רשימה">
+                    🔄
+                </button>
             </div>
         </section>
 
-        <!-- תוכן 2 עמודות: יצירת אירוע חדש + האירועים שלי -->
-        <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-            <!-- עמודה ימנית (5/12): פתיחת אירוע חדש -->
-            <section class="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 space-y-5 pop-in">
+        <!-- 2. פאנל יצירת אירוע חדש (נפתח בלחיצה על "+ צור אירוע חדש", או אוטומטית אם אין עדיין אירועים) -->
+        <section id="createEventPanel" class="hidden crystal-gold-panel rounded-[30px] p-5 sm:p-7 space-y-5 pop-in">
+            <div class="flex items-start justify-between gap-3 pb-3 border-b border-amber-200/70">
                 <div class="space-y-1">
-                    <span class="inline-block px-3 py-0.5 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-900 text-xs font-black">
-                        ✨ כולל שמירה בענן ומייל אישור עם כל הקישורים!
+                    <span class="inline-block px-3 py-0.5 rounded-full bg-white/85 border border-emerald-300 text-emerald-800 text-[11px] font-black">
+                        ✨ התחלה חינם בטיוטה • כולל שמירה בענן ומייל קישורים
                     </span>
-                    <h2 class="font-display font-black text-2xl text-slate-900">
-                        צור אירוע וחדר משחק חדש
+                    <h2 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                        פתיחת אירוע וחדר משחק חדש
                     </h2>
-                    <p class="text-xs text-slate-600 font-bold">
-                        מתחילים חינם בטיוטה להכנת 8 השלבים ב-AI והצצה ב-3 שאלות — ומשדרגים לפתיחה מלאה בלחיצה.
-                    </p>
+                </div>
+                <button type="button" onclick="PortalApp.toggleCreatePanel(false)"
+                        class="w-9 h-9 rounded-full bg-white/80 hover:bg-rose-500 text-slate-600 hover:text-white border border-slate-200 font-black text-sm transition shrink-0"
+                        title="סגור טופס">
+                    ✕
+                </button>
+            </div>
+
+            <form id="createEventForm" class="space-y-5" onsubmit="PortalApp.createEvent(event)">
+                <!-- שלב א׳: שם, תפאורה וכוכב הערב בשורה מסודרת אחת -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    <div class="space-y-1">
+                        <label for="evTitleInput" class="block text-xs font-black text-slate-800">1. שם האירוע / המשפחה:</label>
+                        <input id="evTitleInput" type="text" required maxlength="60"
+                               placeholder="למשל: יום הולדת 50 לאבא / שבע ברכות"
+                               class="portal-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-bold">
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="evPresetSelect" class="block text-xs font-black text-slate-800">2. סוג אירוע ותפאורה:</label>
+                        <select id="evPresetSelect" class="portal-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-bold">
+                            <option value="universal" selected>✨ אוניברסלי – לכל אירוע</option>
+                            <option value="sheva_brachot">🥂 שבע ברכות / חתונה</option>
+                            <option value="birthday_barmitzvah">🎂 יום הולדת / בר מצווה</option>
+                            <option value="gibush_corporate">🏆 שבת גיבוש / מוסדות</option>
+                            <option value="holidays">🍷 חגי ישראל (פורים/פסח)</option>
+                            <option value="hanukkah">🕎 חנוכה – המרוץ לאור</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="evHonoreeInput" class="block text-xs font-black text-slate-800">3. כוכב/י הערב (אופציונלי):</label>
+                        <input id="evHonoreeInput" type="text" maxlength="40"
+                               placeholder="למשל: דניאל / החתן והכלה"
+                               class="portal-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-bold">
+                    </div>
                 </div>
 
-                <form id="createEventForm" class="space-y-4" onsubmit="PortalApp.createEvent(event)">
-                    <!-- 1. שם האירוע -->
-                    <div class="space-y-1">
-                        <label for="evTitleInput" class="block text-xs font-black text-amber-900">1. שם האירוע / המשפחה / המוסד:</label>
-                        <input id="evTitleInput" type="text" required maxlength="60"
-                               placeholder="למשל: שבע ברכות יוסי וריקי / שבת גיבוש ישיבה"
-                               class="portal-input w-full px-3.5 py-2.5 rounded-xl text-sm font-bold">
-                    </div>
-
-                    <!-- 2. סוג האירוע (אוניברסלי כברירת מחדל!) + כוכב הערב -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="space-y-1">
-                            <label for="evPresetSelect" class="block text-xs font-black text-blue-900">2. סוג האירוע והתפאורה:</label>
-                            <select id="evPresetSelect"
-                                    class="portal-input w-full px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold">
-                                <option value="universal" selected>✨ אוניברסלי – לכל אירוע</option>
-                                <option value="sheva_brachot">🥂 שבע ברכות / חתונה</option>
-                                <option value="birthday_barmitzvah">🎂 יום הולדת / בר מצווה</option>
-                                <option value="gibush_corporate">🏆 שבת גיבוש / מוסדות</option>
-                                <option value="holidays">🍷 חגי ישראל (פורים/פסח)</option>
-                                <option value="hanukkah">🕎 חנוכה – המרוץ לאור</option>
-                            </select>
-                        </div>
-                        <div class="space-y-1">
-                            <label for="evHonoreeInput" class="block text-xs font-black text-blue-900">3. שם כוכב/י הערב:</label>
-                            <input id="evHonoreeInput" type="text" maxlength="40"
-                                   placeholder="למשל: דניאל / החתן והכלה"
-                                   class="portal-input w-full px-3.5 py-2.5 rounded-xl text-sm font-bold">
-                        </div>
-                    </div>
-
-                    <!-- 3. שיטת השתתפות: קבוצות (2–20) מול קהל גדול / יחידים (עד 250!) -->
-                    <div class="space-y-2">
-                        <div class="text-xs font-black text-emerald-900">4. איך משחקים באירוע?</div>
-                        <div id="participantModeGrid" class="grid grid-cols-2 gap-2">
-                            <button type="button" data-pmode="teams" onclick="PortalApp.selectParticipantMode('teams')"
-                                    class="mode-card card-selected-sky portal-card-inner text-right rounded-2xl p-3 border-2 space-y-0.5">
-                                <div class="font-display font-black text-xs sm:text-sm text-slate-900">🏠 קבוצות (2–20)</div>
-                                <div class="text-[11px] font-bold text-slate-600">משפחות ושולחנות מוגדרים מראש</div>
-                            </button>
-                            <button type="button" data-pmode="individuals" onclick="PortalApp.selectParticipantMode('individuals')"
-                                    class="mode-card portal-card-inner text-right rounded-2xl p-3 border space-y-0.5">
-                                <div class="font-display font-black text-xs sm:text-sm text-slate-900">🏟️ יחידים (עד 250!)</div>
-                                <div class="text-[11px] font-bold text-slate-600">הצטרפות עצמית + Top 10 חי</div>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 4. בחירת חבילה -->
-                    <div class="space-y-2">
-                        <div class="text-xs font-black text-amber-900">5. בחר חבילת אירוע:</div>
-                        <div id="plansGrid" class="grid grid-cols-1 gap-2">
-                            <button type="button" data-plan="web_249" onclick="PortalApp.selectPlan('web_249')"
-                                    class="plan-card portal-card-inner text-right rounded-2xl p-3 border flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-display font-black text-sm text-slate-900">📱 חבילת סמארטפון וחו״ל (Web)</div>
-                                    <div class="text-[11px] font-bold text-slate-600">שלט `/play` + וידאו חי + מפיק AI + עד 250 שחקנים</div>
-                                </div>
-                                <span class="font-display font-black text-base text-blue-700 shrink-0">249 ₪</span>
-                            </button>
-
-                            <button type="button" data-plan="studio_499" onclick="PortalApp.selectPlan('studio_499')"
-                                    class="plan-card card-selected-gold portal-card-inner text-right rounded-2xl p-3 border-2 flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-display font-black text-sm text-amber-950">👑 אולפן פרימיום (הכי פופולרי!)</div>
-                                    <div class="text-[11px] font-bold text-amber-900">כולל קו טלפון כשר ללא פרסומות + שדרן AI + שלט-ספה</div>
-                                </div>
-                                <span class="font-display font-black text-lg text-amber-800 shrink-0">499 ₪</span>
-                            </button>
-
-                            <button type="button" data-plan="pro_1690" onclick="PortalApp.selectPlan('pro_1690')"
-                                    class="plan-card portal-card-inner text-right rounded-2xl p-3 border flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-display font-black text-sm text-slate-900">🏆 מנוי מפיקים ומוסדות (שנתי)</div>
-                                    <div class="text-[11px] font-bold text-slate-600">אירועים ללא הגבלה + מיתוג לוגו + עד 250 משתתפים</div>
-                                </div>
-                                <span class="font-display font-black text-base text-emerald-700 shrink-0">1,690 ₪</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div id="createErrorBox" class="hidden rounded-xl bg-rose-50 border border-rose-400 px-3.5 py-2 text-center text-xs font-black text-rose-800"></div>
-
-                    <button id="createSubmitBtn" type="submit"
-                            class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-amber-400 via-yellow-300 to-amber-500 hover:brightness-105 active:scale-95 text-slate-950 font-display font-black text-base sm:text-lg shadow-lg transition">
-                        🚀 פתח חדר אירוע ושלח קישורים למייל!
-                    </button>
-                </form>
-
-                <!-- כרטיס חדר שנוצר הרגע -->
-                <div id="justCreatedBox" class="hidden rounded-2xl bg-emerald-50 border-2 border-emerald-500 p-4 space-y-3 pop-in"></div>
-            </section>
-
-            <!-- עמודה שמאלית (7/12): האירועים האישיים שלי -->
-            <section class="lg:col-span-7 space-y-4">
-                <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
-                        <div>
-                            <h2 id="eventsSectionHeading" class="font-display font-black text-xl sm:text-2xl text-slate-900">
-                                📋 האירועים האישיים שלי
-                            </h2>
-                            <p class="text-xs text-slate-600 font-bold">
-                                לכל חדר יש קישור למקרן (`/studio`), שלט סמארטפון (`/play`), רישום כשרים (`/register`) ושלט-ספה (`/remote`).
-                            </p>
-                        </div>
-                        <button type="button" onclick="PortalApp.loadEvents(true)"
-                                class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-black text-slate-800 transition">
-                            🔄 רענן
+                <!-- שלב ב׳: שיטת משחק -->
+                <div class="space-y-2">
+                    <div class="text-xs font-black text-slate-800">4. איך משחקים באירוע?</div>
+                    <div id="participantModeGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" data-pmode="teams" onclick="PortalApp.selectParticipantMode('teams')"
+                                class="select-tile tile-selected-sky text-right rounded-2xl p-3.5 flex items-center gap-3">
+                            <span class="text-2xl shrink-0">🏠</span>
+                            <div>
+                                <div class="font-display font-black text-sm text-slate-900">קבוצות / משפחות (2–20)</div>
+                                <div class="text-xs font-semibold text-slate-600">שולחנות או משפחות מוגדרות מראש על לוח הניקוד</div>
+                            </div>
+                        </button>
+                        <button type="button" data-pmode="individuals" onclick="PortalApp.selectParticipantMode('individuals')"
+                                class="select-tile text-right rounded-2xl p-3.5 flex items-center gap-3">
+                            <span class="text-2xl shrink-0">🏟️</span>
+                            <div>
+                                <div class="font-display font-black text-sm text-slate-900">קהל גדול / יחידים (עד 250!)</div>
+                                <div class="text-xs font-semibold text-slate-600">כל אורח מצטרף עם שמו + לוח Top 10 חי</div>
+                            </div>
                         </button>
                     </div>
-
-                    <div id="eventsListContainer" class="space-y-3">
-                        <div class="py-10 text-center text-sm font-bold text-slate-500">⏳ טוען את האירועים שלך...</div>
-                    </div>
                 </div>
 
-                <!-- כרטיס חדר הדגמה מבוקר + שירות לקוחות -->
-                <div class="glass-panel rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <span class="text-3xl">👀🎮</span>
-                        <div>
-                            <div class="font-display font-black text-base text-blue-900">רוצים להתאמן בחדר ההצצה (#DEMO)?</div>
-                            <div class="text-xs font-bold text-slate-600">
-                                3 שאלות טעימה חיות • שירות לקוחות מהיר: <a id="footerSupportEmail" href="mailto:or.haerua.app@gmail.com" class="text-blue-700 underline">or.haerua.app@gmail.com</a>
+                <!-- שלב ג׳: בחירת חבילה מועדפת -->
+                <div class="space-y-2">
+                    <div class="text-xs font-black text-slate-800">5. חבילת האירוע (מתחילים חינם בהכנה, משלמים רק כשמוכנים):</div>
+                    <div id="plansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <button type="button" data-plan="web_249" onclick="PortalApp.selectPlan('web_249')"
+                                class="select-tile text-right rounded-2xl p-3.5 flex flex-col justify-between gap-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-display font-black text-sm text-slate-900">📱 אולפן Web</span>
+                                <span class="font-display font-black text-base text-blue-700">249 ₪</span>
                             </div>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <a href="/studio?room=DEMO" target="_blank" rel="noopener noreferrer"
-                           class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow transition">
-                            🖥️ אולפן DEMO
-                        </a>
-                        <a href="/play/DEMO?pin=1234" target="_blank" rel="noopener noreferrer"
-                           class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-black text-xs sm:text-sm transition">
-                            📱 שלט DEMO
-                        </a>
-                    </div>
-                </div>
-            </section>
-        </main>
-    </div>
+                            <div class="text-[11px] font-semibold text-slate-600">סמארטפון + מפיק AI + וידאו חו״ל</div>
+                        </button>
 
-    <!-- חלונית QR ושיתוף מהיר (תומכת ב-/play, /register ו-/remote) -->
-    <div id="qrShareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
-        <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center space-y-4 pop-in">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-200">
-                <h3 id="qrModalTitle" class="font-display font-black text-lg text-slate-900">ברקוד QR ושיתוף מהיר</h3>
-                <button type="button" onclick="PortalApp.closeQrModal()" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white font-black text-sm transition">✕</button>
+                        <button type="button" data-plan="studio_499" onclick="PortalApp.selectPlan('studio_499')"
+                                class="select-tile tile-selected-gold text-right rounded-2xl p-3.5 flex flex-col justify-between gap-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-display font-black text-sm text-amber-950">👑 אולפן פרימיום</span>
+                                <span class="font-display font-black text-base text-amber-800">499 ₪</span>
+                            </div>
+                            <div class="text-[11px] font-bold text-amber-900">הכי פופולרי • כולל טלפון כשר + שדרן AI</div>
+                        </button>
+
+                        <button type="button" data-plan="pro_1690" onclick="PortalApp.selectPlan('pro_1690')"
+                                class="select-tile text-right rounded-2xl p-3.5 flex flex-col justify-between gap-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-display font-black text-sm text-slate-900">🏆 Pro שנתי</span>
+                                <span class="font-display font-black text-base text-emerald-700">1,690 ₪</span>
+                            </div>
+                            <div class="text-[11px] font-semibold text-slate-600">אירועים ללא הגבלה לשנה + עד 250</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="createErrorBox" class="hidden rounded-2xl bg-rose-50 border border-rose-300 px-3.5 py-2 text-center text-xs font-black text-rose-800"></div>
+
+                <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+                    <button type="button" onclick="PortalApp.toggleCreatePanel(false)" class="glass-btn px-5 py-3 rounded-2xl text-xs sm:text-sm">
+                        ביטול
+                    </button>
+                    <button id="createSubmitBtn" type="submit" class="gold-glass-cta px-8 py-3 rounded-2xl text-sm sm:text-base">
+                        🚀 פתח חדר אירוע חדש!
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- הודעת אישור נקייה לאחר יצירת אירוע -->
+        <div id="justCreatedBox" class="hidden glass-card rounded-[26px] border-2 border-emerald-400/80 bg-emerald-50/75 p-5 space-y-3 pop-in"></div>
+
+        <!-- 3. לב הדף: רשימת האירועים האישיים (נקייה, אוורירית ומרוכזת) -->
+        <section class="space-y-4">
+            <div class="flex items-center justify-between gap-2 px-1">
+                <h2 id="eventsSectionHeading" class="font-display font-black text-lg sm:text-xl text-slate-800">
+                    📋 האירועים האישיים שלי
+                </h2>
+                <span class="text-xs font-bold text-slate-500">לחץ "פתח אולפן" להכנה ב-AI או להקרנה</span>
             </div>
-            <div class="flex justify-center">
-                <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-lg">
-                    <img id="qrModalImg" src="" alt="QR Code" class="w-48 h-48 block rounded-lg">
+
+            <div id="eventsListContainer" class="grid grid-cols-1 gap-4">
+                <div class="glass-card rounded-[26px] py-12 text-center text-sm font-bold text-slate-500">
+                    ⏳ טוען את האירועים שלך...
                 </div>
             </div>
-            <p id="qrModalSub" class="text-xs font-bold text-slate-600 leading-relaxed"></p>
-            <div class="grid grid-cols-3 gap-1.5">
+        </section>
+    </main>
+
+    <!-- פוטר זכוכית שקט ונקי -->
+    <footer class="relative z-10 mt-auto border-t border-white/85 bg-white/55 backdrop-blur-lg py-5 px-4">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-slate-600">
+            <div>
+                <strong class="text-slate-900">אור האירוע Pro</strong> • שירות לקוחות:
+                <a id="footerSupportEmail" href="mailto:or.haerua.app@gmail.com" class="text-blue-700 hover:underline">or.haerua.app@gmail.com</a>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="/studio?room=DEMO" target="_blank" rel="noopener noreferrer" class="hover:text-amber-700 transition">🖥️ אולפן DEMO</a>
+                <a href="/play/DEMO?pin=1234" target="_blank" rel="noopener noreferrer" class="hover:text-blue-700 transition">📱 שלט DEMO</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         חלונית 1: ברקוד QR, שיתוף וכל קישורי האירוע (מאוחד ונקי!)
+         ===================================================================== -->
+    <div id="qrShareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-md p-4">
+        <div class="crystal-gold-panel rounded-[30px] max-w-md w-full p-6 text-center space-y-4 pop-in">
+            <div class="flex items-center justify-between pb-2.5 border-b border-amber-200/70">
+                <h3 id="qrModalTitle" class="font-display font-black text-lg text-slate-900">שיתוף וברקוד QR</h3>
+                <button type="button" onclick="PortalApp.closeQrModal()"
+                        class="w-8 h-8 rounded-full bg-white/85 hover:bg-rose-500 text-slate-700 hover:text-white border border-slate-200 font-black text-xs transition">
+                    ✕
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 bg-white/60 p-1 rounded-2xl border border-white">
                 <button type="button" onclick="PortalApp.switchQrModalMode('play')" id="qrBtnPlay"
                         class="py-2 rounded-xl bg-blue-600 text-white font-black text-[11px] transition">
                     📱 שלט /play
                 </button>
                 <button type="button" onclick="PortalApp.switchQrModalMode('register')" id="qrBtnReg"
-                        class="py-2 rounded-xl bg-slate-200 text-slate-800 font-black text-[11px] transition">
+                        class="py-2 rounded-xl text-slate-700 font-black text-[11px] transition">
                     ☎️ כשר /register
                 </button>
                 <button type="button" onclick="PortalApp.switchQrModalMode('remote')" id="qrBtnRemote"
-                        class="py-2 rounded-xl bg-slate-200 text-slate-800 font-black text-[11px] transition">
+                        class="py-2 rounded-xl text-slate-700 font-black text-[11px] transition">
                     🛋️ ספה /remote
                 </button>
             </div>
-            <button type="button" onclick="PortalApp.copyCurrentWhatsAppInvite()"
-                    class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow transition">
-                💬 העתק הודעת הזמנה מלאה לוואטסאפ
-            </button>
+
+            <div class="flex justify-center">
+                <div class="bg-white p-3 rounded-2xl border border-amber-200/80 shadow-md">
+                    <img id="qrModalImg" src="" alt="QR Code" class="w-44 h-44 block rounded-lg">
+                </div>
+            </div>
+
+            <p id="qrModalSub" class="text-xs font-bold text-slate-600 leading-relaxed"></p>
+
+            <div class="flex items-center gap-1.5">
+                <input id="qrModalUrlInput" type="text" dir="ltr" readonly
+                       class="portal-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[11px] font-bold text-slate-700">
+                <button type="button" onclick="PortalApp.copyCurrentModalUrl()"
+                        class="glass-btn px-3.5 py-2 rounded-xl text-xs shrink-0">
+                    📋 העתק
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <button type="button" onclick="PortalApp.openCurrentWhatsAppDirect()"
+                        class="py-2.5 px-3 rounded-2xl bg-gradient-to-l from-emerald-500 to-green-600 hover:brightness-105 text-white font-display font-black text-xs sm:text-sm shadow transition">
+                    💬 שלח לוואטסאפ
+                </button>
+                <button type="button" onclick="PortalApp.copyCurrentWhatsAppInvite()"
+                        class="glass-btn py-2.5 px-3 rounded-2xl text-xs sm:text-sm">
+                    📋 העתק נוסח הזמנה
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- חלונית מדריך מארח בדקה אחת -->
-    <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
-        <div class="glass-panel rounded-3xl max-w-xl w-full p-6 space-y-4 pop-in">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-200">
-                <h3 class="font-display font-black text-xl text-slate-900">📖 מדריך הפעלה למארח בדקה אחת!</h3>
-                <button type="button" onclick="PortalApp.closeGuideModal()" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-rose-600 text-slate-800 hover:text-white font-black text-sm transition">✕</button>
+    <!-- =====================================================================
+         חלונית 2: מדריך מארח קצר ב-3 צעדים
+         ===================================================================== -->
+    <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-md p-4">
+        <div class="crystal-gold-panel rounded-[30px] max-w-lg w-full p-6 space-y-4 pop-in">
+            <div class="flex items-center justify-between pb-2.5 border-b border-amber-200/70">
+                <h3 class="font-display font-black text-xl text-slate-900">📖 איך מריצים ערב ב-3 צעדים?</h3>
+                <button type="button" onclick="PortalApp.closeGuideModal()"
+                        class="w-8 h-8 rounded-full bg-white/85 hover:bg-rose-500 text-slate-700 hover:text-white border border-slate-200 font-black text-xs transition">
+                    ✕
+                </button>
             </div>
-            <ol class="space-y-3 text-sm font-bold text-slate-700 list-decimal pr-5 leading-relaxed">
-                <li><strong>5 דקות בצהריים:</strong> פותחים את <strong>מסך האולפן</strong>, לוחצים ישר על <strong>🤖 בנה משחק ב-AI</strong>, מספרים על האירוע ומקבלים את כל 8 השלבים שמורים אוטומטית בענן (זמין מכל מחשב!).</li>
-                <li><strong>הודעה אחת לוואטסאפ:</strong> לוחצים כאן בפורטל על <strong>💬 הזמנה לוואטסאפ</strong>. בעלי סמארטפון נכנסים לשלט החי ב-<code>/play</code> (לא מחייגים!), ובעלי טלפון כשר רושמים את המספר ב-<code>/register</code>.</li>
-                <li><strong>שתי דקות לפני שמתחילים:</strong> מחברים לפטופ למקרן/טלוויזיה ופותחים את <strong>🏠 לובי החיבורים</strong>.</li>
-                <li><strong>יושבים על הספה ומשחקים יחד!</strong> לוחצים פליי והמשחק זורם לבד בטייס אוטומטי. רוצים לעצור לעוגה? פותחים בטלפון את <strong>🛋️ שלט-הספה (4 כפתורים)</strong>.</li>
-            </ol>
-            <div class="pt-2 flex items-center justify-between gap-2 border-t border-slate-200 text-xs font-bold text-slate-600">
-                <span>צריכים עזרה? <a href="mailto:or.haerua.app@gmail.com" class="text-blue-700 underline">or.haerua.app@gmail.com</a></span>
-                <button type="button" onclick="PortalApp.closeGuideModal()" class="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm transition">הבנתי, מעולה! ✓</button>
+            <div class="space-y-2.5 text-sm font-semibold text-slate-700">
+                <div class="rounded-2xl bg-white/75 border border-white p-3.5 flex items-start gap-3">
+                    <span class="w-7 h-7 rounded-full bg-amber-400 text-slate-950 font-display font-black flex items-center justify-center shrink-0 text-xs">1</span>
+                    <div><strong class="text-slate-900">בונים ב-AI (5 דקות בצהריים):</strong> פותחים את האולפן, לוחצים על <strong>מפיק AI</strong> ומקבלים 8 שלבים אישיים שמורים בענן.</div>
+                </div>
+                <div class="rounded-2xl bg-white/75 border border-white p-3.5 flex items-start gap-3">
+                    <span class="w-7 h-7 rounded-full bg-blue-600 text-white font-display font-black flex items-center justify-center shrink-0 text-xs">2</span>
+                    <div><strong class="text-slate-900">שולחים הזמנה אחת לוואטסאפ:</strong> סמארטפונים נכנסים לשלט <code>/play</code> וטלפונים כשרים נרשמים ב-<code>/register</code>.</div>
+                </div>
+                <div class="rounded-2xl bg-white/75 border border-white p-3.5 flex items-start gap-3">
+                    <span class="w-7 h-7 rounded-full bg-emerald-600 text-white font-display font-black flex items-center justify-center shrink-0 text-xs">3</span>
+                    <div><strong class="text-slate-900">לוחצים פליי ויושבים על הספה!</strong> הטייס האוטומטי מריץ את הערב לבד, ומהטלפון שולטים עם שלט-הספה <code>/remote</code>.</div>
+                </div>
+            </div>
+            <div class="pt-2 flex items-center justify-between gap-2 border-t border-amber-200/70 text-xs font-bold text-slate-600">
+                <a href="mailto:or.haerua.app@gmail.com" class="text-blue-700 hover:underline">or.haerua.app@gmail.com</a>
+                <button type="button" onclick="PortalApp.closeGuideModal()" class="gold-glass-cta px-5 py-2 rounded-xl text-xs">מעולה, הבנתי! ✓</button>
             </div>
         </div>
     </div>
 
     <script>
         /* ====================================================================
-           לוגיקת פורטל הלקוחות המאובטח (/portal – v7.0 Bright Luxury Pro)
+           לוגיקת פורטל הלקוחות המאובטח (/portal – v8.1 Warm Crystal Glass)
            Google + OTP למייל, פרטיות מלאה, Dodo Payments, קהל עד 250 ושמירה בענן
            ==================================================================== */
         (function () {
@@ -506,6 +680,7 @@
                 otpEmail: '',
                 selectedPlan: 'studio_499',
                 selectedParticipantMode: 'teams',
+                createPanelOpen: false,
                 events: [],
                 qrEvent: null,
                 qrMode: 'play',
@@ -564,7 +739,28 @@
             }
 
             // ================================================================
-            // 1. חיבור ישיר ל-Dodo Payments
+            // 1. פאנל יצירת אירוע חדש (נפתח/נסגר בצורה חלקה)
+            // ================================================================
+            function toggleCreatePanel(forceOpen) {
+                const panel = document.getElementById('createEventPanel');
+                const btn = document.getElementById('btnToggleCreatePanel');
+                if (!panel) return;
+                const next = typeof forceOpen === 'boolean' ? forceOpen : !state.createPanelOpen;
+                state.createPanelOpen = next;
+                panel.classList.toggle('hidden', !next);
+                if (btn) {
+                    btn.innerHTML = next ? '<span>✕ סגור טופס יצירה</span>' : '<span>✨ צור אירוע חדש</span>';
+                }
+                if (next) {
+                    setTimeout(() => {
+                        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        document.getElementById('evTitleInput')?.focus();
+                    }, 80);
+                }
+            }
+
+            // ================================================================
+            // 2. חיבור ישיר ל-Dodo Payments
             // ================================================================
             async function loadBillingConfig() {
                 try {
@@ -608,7 +804,7 @@
             }
 
             // ================================================================
-            // 2. מנוע התחברות (Google Identity Services + קוד חד-פעמי למייל)
+            // 3. מנוע התחברות (Google Identity Services + קוד חד-פעמי למייל)
             // ================================================================
             function setAuthError(msg) {
                 const box = document.getElementById('authErrorBox');
@@ -634,15 +830,24 @@
 
                 const chip = document.getElementById('headerUserChip');
                 const emailEl = document.getElementById('headerUserEmail');
+                const avatarEl = document.getElementById('headerUserAvatar');
                 const adminTag = document.getElementById('headerAdminTag');
                 const heading = document.getElementById('eventsSectionHeading');
+                const greeting = document.getElementById('dashGreetingTitle');
 
+                const firstName = String(user.name || user.email.split('@')[0] || 'חבר').split(' ')[0];
                 if (chip) {
                     chip.classList.remove('hidden');
                     chip.classList.add('flex');
                 }
                 if (emailEl) emailEl.textContent = user.email;
+                if (avatarEl) {
+                    avatarEl.innerHTML = user.picture
+                        ? `<img src="${escapeHtml(user.picture)}" alt="" referrerpolicy="no-referrer" class="w-full h-full rounded-full object-cover">`
+                        : escapeHtml(firstName.charAt(0).toUpperCase());
+                }
                 if (adminTag) adminTag.classList.toggle('hidden', !user.isAdmin);
+                if (greeting) greeting.textContent = `שלום, ${firstName} ✨`;
                 if (heading) {
                     heading.textContent = user.isAdmin
                         ? '👑 כל האירועים במערכת (מצב מנהל)'
@@ -792,7 +997,7 @@
                 } finally {
                     if (btn) {
                         btn.disabled = false;
-                        btn.textContent = '✅ אמת קוד והיכנס לאזור האישי!';
+                        btn.textContent = '✅ אמת והיכנס לאזור האישי';
                     }
                 }
             }
@@ -839,14 +1044,13 @@
             }
 
             // ================================================================
-            // 3. בחירת חבילה, מצב משתתפים (2–250), שיתוף ו-QR
+            // 4. בחירת חבילה, מצב משתתפים, שיתוף ו-QR
             // ================================================================
             function selectPlan(planId) {
                 state.selectedPlan = planId;
                 document.querySelectorAll('#plansGrid [data-plan]').forEach((btn) => {
                     const isSel = btn.getAttribute('data-plan') === planId;
-                    btn.classList.toggle('card-selected-gold', isSel);
-                    btn.classList.toggle('border-2', isSel);
+                    btn.classList.toggle('tile-selected-gold', isSel);
                 });
             }
 
@@ -854,8 +1058,7 @@
                 state.selectedParticipantMode = mode === 'individuals' ? 'individuals' : 'teams';
                 document.querySelectorAll('#participantModeGrid [data-pmode]').forEach((btn) => {
                     const isSel = btn.getAttribute('data-pmode') === state.selectedParticipantMode;
-                    btn.classList.toggle('card-selected-sky', isSel);
-                    btn.classList.toggle('border-2', isSel);
+                    btn.classList.toggle('tile-selected-sky', isSel);
                 });
             }
 
@@ -881,6 +1084,12 @@
                 const ev = state.events.find((e) => String(e.roomCode) === String(roomCode));
                 if (!ev) return;
                 copyText(buildWhatsAppInviteText(ev), '💬 הודעת ההזמנה לוואטסאפ הועתקה!');
+            }
+
+            function openWhatsAppForEvent(roomCode) {
+                const ev = state.events.find((e) => String(e.roomCode) === String(roomCode));
+                if (!ev) return;
+                window.open(`https://wa.me/?text=${encodeURIComponent(buildWhatsAppInviteText(ev))}`, '_blank', 'noopener,noreferrer');
             }
 
             function copyEventLink(url, label) {
@@ -921,6 +1130,9 @@
 
                 document.getElementById('qrModalTitle').textContent = `${ev.hostTitle} (#${ev.roomCode})`;
                 document.getElementById('qrModalImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(targetUrl)}`;
+                const urlInput = document.getElementById('qrModalUrlInput');
+                if (urlInput) urlInput.value = targetUrl;
+
                 document.getElementById('qrModalSub').textContent = mode === 'register'
                     ? 'סרקו לרישום מהיר של טלפונים כשרים (/register)'
                     : mode === 'remote'
@@ -931,17 +1143,29 @@
                     const el = document.getElementById(id);
                     if (!el) return;
                     el.className = active
-                        ? `py-2 rounded-xl ${activeBg} text-white font-black text-[11px] transition`
-                        : 'py-2 rounded-xl bg-slate-200 text-slate-800 font-black text-[11px] transition';
+                        ? `py-2 rounded-xl ${activeBg} text-white font-black text-[11px] shadow-sm transition`
+                        : 'py-2 rounded-xl text-slate-700 hover:bg-white/70 font-black text-[11px] transition';
                 };
                 setCls('qrBtnPlay', mode === 'play', 'bg-blue-600');
                 setCls('qrBtnReg', mode === 'register', 'bg-emerald-600');
                 setCls('qrBtnRemote', mode === 'remote', 'bg-purple-600');
             }
 
+            function copyCurrentModalUrl() {
+                const urlInput = document.getElementById('qrModalUrlInput');
+                if (urlInput && urlInput.value) {
+                    copyText(urlInput.value, '📋 הקישור הועתק ללוח!');
+                }
+            }
+
             function copyCurrentWhatsAppInvite() {
                 if (!state.qrEvent) return;
                 copyText(buildWhatsAppInviteText(state.qrEvent), '💬 הודעת ההזמנה לוואטסאפ הועתקה!');
+            }
+
+            function openCurrentWhatsAppDirect() {
+                if (!state.qrEvent) return;
+                window.open(`https://wa.me/?text=${encodeURIComponent(buildWhatsAppInviteText(state.qrEvent))}`, '_blank', 'noopener,noreferrer');
             }
 
             function openGuideModal() {
@@ -955,7 +1179,7 @@
             }
 
             // ================================================================
-            // 4. טעינת אירועים, פתיחת אירוע, ושחרור חדר מלא למנהל
+            // 5. טעינת אירועים, פתיחת אירוע ושחרור מנהל
             // ================================================================
             async function checkHealth() {
                 try {
@@ -966,15 +1190,14 @@
                     if (res.ok && json && json.ok) {
                         if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]';
                         if (txt) {
-                            const persistTag = json.hasRedis ? 'Redis ענן' : 'גיבוי פעיל';
-                            txt.textContent = `v${json.version} חי • ${persistTag}`;
+                            txt.textContent = json.hasRedis ? 'ענן פעיל ✓' : 'שרת פעיל ✓';
                         }
                     }
                 } catch (err) {
                     const dot = document.getElementById('healthDot');
                     const txt = document.getElementById('healthText');
                     if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-                    if (txt) txt.textContent = 'אין חיבור לשרת';
+                    if (txt) txt.textContent = 'אין חיבור';
                 }
             }
 
@@ -998,14 +1221,21 @@
 
             function renderEventsList() {
                 const container = document.getElementById('eventsListContainer');
+                const countPill = document.getElementById('dashEventsCountPill');
+                if (countPill) {
+                    countPill.textContent = state.events.length === 1 ? 'אירוע אחד' : `${state.events.length} אירועים`;
+                }
                 if (!container) return;
 
                 if (!state.events.length) {
+                    toggleCreatePanel(true);
                     container.innerHTML = `
-                        <div class="portal-card-inner rounded-2xl p-8 text-center space-y-2">
-                            <div class="text-4xl">🎉</div>
-                            <div class="font-display font-black text-base text-amber-800">עדיין אין לך אירועים פתוחים</div>
-                            <div class="text-xs font-bold text-slate-600">מלא את הטופס מימין ופתח את חדר האירוע הראשון שלך תוך 15 שניות!</div>
+                        <div class="glass-card rounded-[28px] p-10 text-center space-y-3">
+                            <div class="text-5xl">🎉</div>
+                            <div class="font-display font-black text-xl text-slate-900">בוא נפתח את האירוע הראשון שלך!</div>
+                            <p class="text-sm font-semibold text-slate-600 max-w-md mx-auto">
+                                מלא את 3 השדות בטופס למעלה — תוך 15 שניות האולפן האישי שלך יהיה מוכן להכנה ב-AI.
+                            </p>
                         </div>
                     `;
                     return;
@@ -1015,93 +1245,113 @@
 
                 container.innerHTML = state.events.map((ev) => {
                     const presetLabel = PRESET_BADGES[ev.eventPreset] || '✨ אוניברסלי';
-                    const planId = (ev.plan && ev.plan.id) || 'studio_499';
-                    const planName = (ev.plan && ev.plan.name) || 'חבילת אולפן';
-                    const planPrice = (ev.plan && ev.plan.priceNis) || 499;
+                    const planName = (ev.plan && ev.plan.name) || 'אולפן פרימיום';
                     const isIndiv = ev.participantMode === 'individuals';
                     const safeCode = escapeHtml(ev.roomCode);
                     const studioLink = ev.studioUrl || ev.projectorUrl;
 
                     return `
-                        <article class="portal-card-inner rounded-2xl hover:border-amber-400 p-4 space-y-3 transition shadow-sm">
-                            <div class="flex flex-wrap items-start justify-between gap-2">
-                                <div class="space-y-1 min-w-0">
+                        <article class="glass-card glass-card-hover rounded-[28px] p-5 sm:p-6 space-y-4">
+                            <!-- שורה עליונה: שם האירוע, תגיות סטטוס ופעולה ראשית אחת ברורה -->
+                            <div class="flex flex-wrap items-start justify-between gap-4">
+                                <div class="space-y-2 min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-display font-black text-xs">
-                                            חדר #${safeCode}
+                                        <span class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-slate-950 font-display font-black text-[11px] shadow-sm">
+                                            #${safeCode}
                                         </span>
-                                        <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-bold">
+                                        <span class="px-2.5 py-0.5 rounded-full ${ev.paid ? 'bg-emerald-100/90 border-emerald-300 text-emerald-900' : 'bg-amber-100/90 border-amber-300 text-amber-900'} border text-[11px] font-black">
+                                            ${ev.paid ? '✅ אירוע מלא פתוח' : '👀 טיוטה (3 שאלות)'}
+                                        </span>
+                                        <span class="px-2.5 py-0.5 rounded-full bg-white/85 border border-slate-200 text-slate-700 text-[11px] font-bold">
                                             ${presetLabel}
                                         </span>
-                                        <span class="px-2 py-0.5 rounded-lg ${isIndiv ? 'bg-sky-100 border-sky-300 text-sky-900' : 'bg-indigo-100 border-indigo-300 text-indigo-900'} border text-[11px] font-black">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-blue-50/90 border border-blue-200 text-blue-900 text-[11px] font-bold">
                                             ${isIndiv ? '🏟️ יחידים (עד 250)' : '🏠 קבוצות (2–20)'}
                                         </span>
-                                        <span class="px-2 py-0.5 rounded-lg ${ev.paid ? 'bg-emerald-100 border-emerald-400 text-emerald-900' : 'bg-amber-100 border-amber-400 text-amber-900'} border text-[11px] font-black">
-                                            ${ev.paid ? '✅ אירוע מלא פתוח' : '👀 טיוטה (הצצה 3 שאלות)'}
-                                        </span>
-                                        ${ev.hasCustomContent ? '<span class="px-2 py-0.5 rounded-lg bg-blue-100 border border-blue-300 text-blue-900 text-[11px] font-black">☁️ שמור בענן</span>' : ''}
+                                        ${ev.hasCustomContent ? '<span class="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-black">☁️ שמור בענן</span>' : ''}
                                     </div>
-                                    <h3 class="font-display font-black text-base sm:text-lg text-slate-900 truncate">
+
+                                    <h3 class="font-display font-black text-xl sm:text-2xl text-slate-900 truncate">
                                         ${escapeHtml(ev.hostTitle)}
                                     </h3>
-                                    <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600">
-                                        <span>🔑 PIN: <strong class="text-amber-800">${escapeHtml(ev.pin)}</strong></span>
+
+                                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-slate-600">
+                                        <span>🔑 קוד PIN: <strong class="text-slate-900">${escapeHtml(ev.pin)}</strong></span>
                                         <span>👥 משתתפים: <strong class="text-emerald-700">${Number(ev.totalParticipants || 0)}</strong></span>
-                                        <span>☎️ רשומים: <strong class="text-sky-700">${Number(ev.mappedPhones || 0)}</strong></span>
-                                        <span>💎 ${escapeHtml(planName)} (${planPrice} ₪)</span>
-                                        ${isAdmin && ev.ownerEmail ? `<span dir="ltr" class="text-fuchsia-800">📧 ${escapeHtml(ev.ownerEmail)}</span>` : ''}
+                                        <span>☎️ טלפונים רשומים: <strong class="text-blue-700">${Number(ev.mappedPhones || 0)}</strong></span>
+                                        <span class="hidden sm:inline">💎 ${escapeHtml(planName)}</span>
+                                        ${isAdmin && ev.ownerEmail ? `<span dir="ltr" class="text-indigo-700">📧 ${escapeHtml(ev.ownerEmail)}</span>` : ''}
                                     </div>
                                 </div>
 
-                                <div class="flex flex-col items-end gap-1.5 shrink-0">
+                                <!-- פעולות מרכזיות נקיות -->
+                                <div class="flex flex-wrap items-center gap-2 shrink-0">
                                     <a href="${escapeHtml(studioLink)}" target="_blank" rel="noopener noreferrer"
-                                       class="px-4 py-2 rounded-xl bg-gradient-to-l from-amber-400 to-yellow-300 hover:brightness-105 text-slate-950 font-display font-black text-xs sm:text-sm shadow transition">
+                                       class="gold-glass-cta px-5 py-3 rounded-2xl text-sm">
                                         🚀 פתח אולפן למקרן
                                     </a>
-                                    ${!ev.paid && isAdmin ? `
-                                        <button type="button" onclick="PortalApp.unlockEventAsAdmin('${safeCode}')"
-                                                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] shadow transition">
-                                            🔓 שחרר אירוע מלא (מנהל)
-                                        </button>
-                                    ` : !ev.paid ? `
-                                        <button type="button" onclick="PortalApp.openDodoCheckout('${safeCode}', '${escapeHtml(planId)}')"
-                                                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] shadow transition">
-                                            💳 שדרג לאירוע מלא (${planPrice} ₪)
-                                        </button>
-                                    ` : ''}
+                                    <button type="button" onclick="PortalApp.openQrModal('${safeCode}')"
+                                            class="glass-btn px-4 py-3 rounded-2xl text-xs sm:text-sm">
+                                        📲 שתף ו-QR
+                                    </button>
+                                    <button type="button" onclick="PortalApp.openWhatsAppForEvent('${safeCode}')"
+                                            class="px-4 py-3 rounded-2xl bg-emerald-500/90 hover:bg-emerald-600 text-white font-display font-black text-xs sm:text-sm shadow-sm transition">
+                                        💬 וואטסאפ
+                                    </button>
                                 </div>
                             </div>
 
-                            ${!ev.paid && !isAdmin ? `
-                                <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200 text-[11px] font-black">
-                                    <span class="text-slate-600">בחירת חבילה לתשלום מאובטח:</span>
-                                    <button type="button" onclick="PortalApp.openDodoCheckout('${safeCode}', 'web_249')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-slate-300 text-blue-800 transition">📱 Web (249 ₪)</button>
-                                    <button type="button" onclick="PortalApp.openDodoCheckout('${safeCode}', 'studio_499')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 transition">👑 פרימיום (499 ₪)</button>
-                                    <button type="button" onclick="PortalApp.openDodoCheckout('${safeCode}', 'pro_1690')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-emerald-900 transition">🏆 שנתי (1,690 ₪)</button>
+                            <!-- שורת שדרוג נקייה ומאורגנת (מוצגת רק באירוע טיוטה) -->
+                            ${!ev.paid ? `
+                                <div class="rounded-2xl bg-amber-50/85 border border-amber-200/90 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                                    <div class="text-xs font-extrabold text-amber-950">
+                                        👑 מוכנים לפתוח את כל 8 השלבים באירוע המלא?
+                                    </div>
+                                    ${isAdmin ? `
+                                        <button type="button" onclick="PortalApp.unlockEventAsAdmin('${safeCode}')"
+                                                class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow transition">
+                                            🔓 שחרר אירוע מלא (מנהל)
+                                        </button>
+                                    ` : `
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <button type="button" onclick="PortalApp.openDodoCheckout('${safeCode}', 'web_249')"
+                                                    class="px-3 py-1.5 rounded-xl bg-white/90 hover:bg-blue-50 border border-slate-200 text-blue-800 font-black text-xs transition">
+                                                📱 Web • 249 ₪
+                                            </button>
+                                            <button type="button" onclick="PortalApp.openDodoCheckout('${safeCode}', 'studio_499')"
+                                                    class="gold-glass-cta px-3.5 py-1.5 rounded-xl text-xs">
+                                                👑 פרימיום (כשר+AI) • 499 ₪
+                                            </button>
+                                            <button type="button" onclick="PortalApp.openDodoCheckout('${safeCode}', 'pro_1690')"
+                                                    class="px-3 py-1.5 rounded-xl bg-white/90 hover:bg-emerald-50 border border-emerald-200 text-emerald-800 font-black text-xs transition">
+                                                🏆 שנתי • 1,690 ₪
+                                            </button>
+                                        </div>
+                                    `}
                                 </div>
                             ` : ''}
 
-                            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200">
-                                <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.playUrl)}', 'שלט הסמארטפון (/play)')"
-                                        class="px-3 py-1.5 rounded-xl bg-blue-100 hover:bg-blue-200 border border-blue-300 text-blue-900 font-black text-xs transition">
-                                    📱 שלט /play
-                                </button>
-                                <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.registerUrl)}', 'רישום טלפון כשר (/register)')"
-                                        class="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-900 font-black text-xs transition">
-                                    ☎️ רישום /register
-                                </button>
-                                <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.remoteUrl)}', 'שלט-הספה (/remote)')"
-                                        class="px-3 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 border border-purple-300 text-purple-900 font-black text-xs transition">
-                                    🛋️ שלט-ספה /remote
-                                </button>
-                                <button type="button" onclick="PortalApp.copyEventInvite('${safeCode}')"
-                                        class="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 text-emerald-900 font-black text-xs transition">
-                                    💬 הזמנה לוואטסאפ
-                                </button>
-                                <button type="button" onclick="PortalApp.openQrModal('${safeCode}')"
-                                        class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-black text-xs transition">
-                                    🔳 ברקוד QR
-                                </button>
+                            <!-- קיצורי העתקה עדינים (למי שרוצה להעתיק קישור ספציפי בקליק) -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70 text-[11px] font-bold text-slate-500">
+                                <span>העתקה מהירה של קישורי האירוע:</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.playUrl)}', 'שלט הסמארטפון (/play)')"
+                                            class="px-2.5 py-1 rounded-full bg-white/80 hover:bg-blue-50 border border-slate-200 text-blue-900 font-extrabold transition">
+                                        📱 שלט /play
+                                    </button>
+                                    <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.registerUrl)}', 'רישום טלפון כשר (/register)')"
+                                            class="px-2.5 py-1 rounded-full bg-white/80 hover:bg-sky-50 border border-slate-200 text-sky-900 font-extrabold transition">
+                                        ☎️ כשר /register
+                                    </button>
+                                    <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.remoteUrl)}', 'שלט-הספה (/remote)')"
+                                            class="px-2.5 py-1 rounded-full bg-white/80 hover:bg-purple-50 border border-slate-200 text-purple-900 font-extrabold transition">
+                                        🛋️ שלט-ספה /remote
+                                    </button>
+                                    <button type="button" onclick="PortalApp.copyEventInvite('${safeCode}')"
+                                            class="px-2.5 py-1 rounded-full bg-white/80 hover:bg-emerald-50 border border-slate-200 text-emerald-800 font-extrabold transition">
+                                        📋 נוסח הזמנה
+                                    </button>
+                                </div>
                             </div>
                         </article>
                     `;
@@ -1125,7 +1375,7 @@
                 } catch (err) {
                     const container = document.getElementById('eventsListContainer');
                     if (container) {
-                        container.innerHTML = '<div class="py-6 text-center text-xs font-black text-rose-700">⚠️ לא ניתן לטעון את רשימת האירועים כרגע.</div>';
+                        container.innerHTML = '<div class="glass-card rounded-[26px] py-8 text-center text-xs font-black text-rose-700">⚠️ לא ניתן לטעון את רשימת האירועים כרגע.</div>';
                     }
                 }
             }
@@ -1152,7 +1402,7 @@
                 state.creating = true;
                 if (btn) {
                     btn.disabled = true;
-                    btn.textContent = '⏳ פותח חדר מבודד ושולח מייל...';
+                    btn.textContent = '⏳ פותח חדר ושולח מייל...';
                 }
 
                 try {
@@ -1173,33 +1423,31 @@
                     }
 
                     const ev = json.event;
+                    toggleCreatePanel(false);
+
                     const createdBox = document.getElementById('justCreatedBox');
                     if (createdBox) {
                         createdBox.classList.remove('hidden');
                         createdBox.innerHTML = `
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="font-display font-black text-base text-emerald-950">
-                                    ✅ נפתח חדר #${escapeHtml(ev.roomCode)} בהצלחה!
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="space-y-1">
+                                    <div class="font-display font-black text-base sm:text-lg text-emerald-950">
+                                        ✅ האירוע "${escapeHtml(ev.hostTitle)}" מוכן! (חדר #${escapeHtml(ev.roomCode)} • PIN: ${escapeHtml(ev.pin)})
+                                    </div>
+                                    <div class="text-xs font-bold text-emerald-900">
+                                        ${json.emailSent ? `📧 מייל אישור עם כל הקישורים נשלח אל ${escapeHtml(ev.ownerEmail)}.` : 'לחץ עכשיו "פתח אולפן" כדי לבנות את 8 השלבים ב-AI!'}
+                                    </div>
                                 </div>
-                                <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">PIN: ${escapeHtml(ev.pin)}</span>
-                            </div>
-                            <p class="text-xs font-bold text-slate-700 leading-relaxed">
-                                האירוע <strong>${escapeHtml(ev.hostTitle)}</strong> מוכן!
-                                ${json.emailSent ? `📧 מייל מפורט עם כל 4 הקישורים נשלח אל <strong>${escapeHtml(ev.ownerEmail)}</strong>!` : 'השתמש בכפתורים למטה להעתקת הקישורים ולפתיחת האולפן.'}
-                            </p>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <a href="${escapeHtml(ev.studioUrl || ev.projectorUrl)}" target="_blank" rel="noopener noreferrer"
-                                   class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow transition">
-                                    🚀 פתח אולפן עכשיו
-                                </a>
-                                <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.playUrl)}', 'שלט סמארטפון (/play)')"
-                                        class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs transition">
-                                    📱 העתק /play
-                                </button>
-                                <button type="button" onclick="PortalApp.copyEventLink('${escapeHtml(ev.remoteUrl)}', 'שלט-ספה (/remote)')"
-                                        class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs transition">
-                                    🛋️ שלט-ספה
-                                </button>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <a href="${escapeHtml(ev.studioUrl || ev.projectorUrl)}" target="_blank" rel="noopener noreferrer"
+                                       class="gold-glass-cta px-5 py-2.5 rounded-2xl text-xs sm:text-sm">
+                                        🚀 פתח אולפן עכשיו
+                                    </a>
+                                    <button type="button" onclick="document.getElementById('justCreatedBox').classList.add('hidden')"
+                                            class="w-8 h-8 rounded-full bg-white/80 text-slate-600 font-black text-xs border border-slate-200">
+                                        ✕
+                                    </button>
+                                </div>
                             </div>
                         `;
                     }
@@ -1217,7 +1465,7 @@
                     state.creating = false;
                     if (btn) {
                         btn.disabled = false;
-                        btn.textContent = '🚀 פתח חדר אירוע ושלח קישורים למייל!';
+                        btn.textContent = '🚀 פתח חדר אירוע חדש!';
                     }
                 }
             }
@@ -1226,6 +1474,7 @@
             bootstrapAuth();
 
             window.PortalApp = {
+                toggleCreatePanel,
                 openDodoCheckout,
                 requestEmailCode,
                 verifyEmailCode,
@@ -1237,10 +1486,13 @@
                 unlockEventAsAdmin,
                 copyEventLink,
                 copyEventInvite,
+                openWhatsAppForEvent,
                 openQrModal,
                 closeQrModal,
                 switchQrModalMode,
+                copyCurrentModalUrl,
                 copyCurrentWhatsAppInvite,
+                openCurrentWhatsAppDirect,
                 openGuideModal,
                 closeGuideModal
             };
